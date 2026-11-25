@@ -1,0 +1,15 @@
+# Python environment (re-create with: py -3.13 -m venv .venv, then pip install -r requirements.txt)
+.venv/
+__pycache__/
+*.pyc
+
+# Personal data: brain/heart recordings and raw device replies stay on this PC only
+recordings/
+logs/
+*.raw
+*.bin
+*.xdf
+
+# This headband's identity (MAC address, port)
+my_muse.json
+*.local.*
