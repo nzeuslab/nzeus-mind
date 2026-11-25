@@ -1,10 +1,14 @@
-# NZEUS Muse
+# NZEUS Mind
 
-Tools and experiments for the **Muse S Athena** (MS-03) brain-sensing headband: reading its EEG, motion, heart and fNIRS light sensors on Windows, and building things that react to them.
+One Windows app for building things that react to your brain, muscles and heart through an EEG headset: jaw-clench switches, relax lights, heart rate, and brain-state-driven AI.
+
+- **One app, one install:** it talks to the headset itself through [BrainFlow](https://brainflow.org), with no separate streaming program needed.
+- **Any headset BrainFlow supports** (Muse, OpenBCI, Neurosity and more). Each feature checks that your headset has the sensors it needs.
+- First developed and tested on the **Muse S Athena** (MS-03).
 
 > Not affiliated with or endorsed by Interaxon Inc., the maker of Muse. "Muse" is their trademark.
 
-## What's here so far
+## Muse S Athena findings so far
 
 - **The USB-C port streams every sensor.** Officially it only charges. Plugged into a PC, it shows up as a serial port and streams EEG, motion, light sensors and battery as plain-text JSON. See [EXPERIMENTS 2026-11-25.md](EXPERIMENTS%202026-11-25.md).
 - **Bluetooth streaming** with [OpenMuse](https://github.com/DominiqueMakowski/OpenMuse). Connect by MAC address, because the headband advertises with no name on Windows.

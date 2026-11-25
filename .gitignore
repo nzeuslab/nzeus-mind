@@ -9,6 +9,7 @@ logs/
 *.raw
 *.bin
 *.xdf
+*.log
 
 # This headband's identity (MAC address, port)
 my_muse.json
