@@ -19,7 +19,7 @@ import customtkinter as ctk
 
 from nzeus_mind.actions import CHOICES
 from nzeus_mind.colors import relax_color
-from nzeus_mind.device import ADDRESS_HINT, HEADSETS, connection, find_bluetooth, label, saved_address
+from nzeus_mind.device import ADDRESS_HINT, ADDRESS_NEEDED, HEADSETS, connection, find_bluetooth, label, saved_address
 from nzeus_mind.paths import FROZEN, load_settings, save_settings
 from nzeus_mind.engine import Engine, JAW_CAL_SECONDS, RELAX_CAL_SECONDS
 from nzeus_mind.jaw import THRESHOLD
@@ -131,7 +131,7 @@ class App(ctk.CTk):
         else:
             self.focus()                     # let the grey hint show
 
-    def _find(self):
+    def _find(self, then_connect=False):
         """Search for the chosen headset over Bluetooth and put its address in the box.
         The search runs in the background: Windows refuses a Bluetooth scan from the window's own thread."""
         kind = self._kind()
@@ -145,10 +145,10 @@ class App(ctk.CTk):
                 found, error = [], e
             else:
                 error = None
-            self.after(0, lambda: self._found(kind, found, error))
+            self.after(0, lambda: self._found(kind, found, error, then_connect))
         threading.Thread(target=search, daemon=True).start()
 
-    def _found(self, kind, found, error):
+    def _found(self, kind, found, error, then_connect=False):
         self.find_btn.configure(state="normal", text="Find")
         if error:
             self.engine.say(f"Bluetooth search failed: {error}")
@@ -160,7 +160,11 @@ class App(ctk.CTk):
             self.address.insert(0, address)
             self._remember()
             more = f" ({len(found)} found, picked the closest)" if len(found) > 1 else ""
-            self.engine.say(f"Found it: {address}{more}. Now press Connect.")
+            if then_connect:
+                self.engine.say(f"Found it: {address}{more}.")
+                self._toggle_connect()
+            else:
+                self.engine.say(f"Found it: {address}{more}. Now press Connect.")
 
     def _remember(self):
         """Save the chosen headset and its address for next time (and for the keyboard)."""
@@ -256,6 +260,9 @@ class App(ctk.CTk):
 
     def _toggle_connect(self):
         if self.engine.state == "disconnected":
+            if connection(self._kind()) == "mac" and not self.address.get().strip() and self._kind() in ADDRESS_NEEDED:
+                self._find(then_connect=True)        # no address yet: search first, then connect by itself
+                return
             self._remember()
             address = self.address.get().strip() if connection(self._kind()) != "none" else ""
             self.engine.connect(self._kind(), address)
