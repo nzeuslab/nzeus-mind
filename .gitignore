@@ -26,3 +26,7 @@ reel/
 
 # Design-tool settings (local only)
 .impeccable/
+
+# The built app (goes on the GitHub Releases page, not in the code)
+dist/
+build/

@@ -3,8 +3,30 @@
 One Windows app for building things that react to your brain, muscles and heart through an EEG headset: jaw-clench switches, relax lights, heart rate, and brain-state-driven AI.
 
 - **One app, one install:** it talks to the headset itself through [BrainFlow](https://brainflow.org), with no separate streaming program needed.
-- **Any headset BrainFlow supports** (Muse, OpenBCI, Neurosity and more). Each feature checks that your headset has the sensors it needs.
+- **Many headsets:** pick yours in the app (list below). Each feature uses the best sensors your headset has.
 - First developed and tested on the **Muse S Athena** (MS-03).
+
+## Download (Windows, no Python needed)
+
+Get **NZEUS-Mind-v0.1-windows.zip** from the [Releases](../../releases) page, unzip it, and double-click **NZEUS Mind.exe**.
+Windows may say "Windows protected your PC" because the app isn't code-signed: click **More info**, then **Run anyway**.
+No headset yet? Pick **Simulated headset (test)** to look around.
+
+## Headsets
+
+| Headset | What to put in the address box |
+|---|---|
+| Muse S Athena | its Bluetooth address (it doesn't show its name to Windows) |
+| Muse S (Gen 2), Muse 2, Muse (2016) | nothing (optional: Bluetooth address) |
+| Muse S / Muse 2 with a BLED112 dongle | the dongle's COM port, e.g. `COM3` |
+| OpenBCI Ganglion | nothing (optional: Bluetooth address); with the dongle: its COM port |
+| OpenBCI Cyton, Cyton + Daisy | the dongle's COM port |
+| BrainBit, g.tec Unicorn | nothing (optional: serial number) |
+| Enophone | nothing (optional: Bluetooth address) |
+| Neurosity Crown | its device ID |
+| Simulated headset (test) | nothing |
+
+Only the **Muse S Athena** has been tested on real hardware so far; the others connect through [BrainFlow](https://brainflow.org)'s own support for them. If yours works (or doesn't), please open an issue. The hands-free keyboard needs a headset with a motion sensor (Muse, OpenBCI, Unicorn).
 
 > Not affiliated with or endorsed by Interaxon Inc., the maker of Muse. "Muse" is their trademark.
 >
@@ -68,11 +90,19 @@ Check what it can reach: `.\.venv\Scripts\python.exe -m nzeus_mind.govee`. With 
 | `preset_survey.py` | Which sensor presets the headband accepts |
 | `wear_tests.py` | Guided tests: contact, eyes closed/open, blinks, jaw, head, heart rate |
 
-## Setup (Windows)
+## Run from the code (Windows)
 
 ```powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe nzeus_mind_app.py
+```
+
+Build the .exe yourself:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pyinstaller
+.\.venv\Scripts\python.exe -m PyInstaller --noconfirm --distpath dist --workpath build "packaging\NZEUS Mind.spec"
 ```
 
 ## Safety

@@ -319,13 +319,15 @@ def keyboard_mode():
         import ctypes
         ctypes.windll.kernel32.AllocConsole()
         sys.stdout = sys.stderr = open("CONOUT$", "w", encoding="utf-8", buffering=1)
+    import time
     import type_hands_free
     try:
         type_hands_free.main()
-    except Exception as e:                   # keep the message on screen instead of closing at once
+    except Exception as e:
         print("Problem:", e)
-    if FROZEN:
-        input("Press Enter to close this window.")
+    if FROZEN:                               # leave the last message readable for a moment
+        print("This window closes in 8 seconds.")
+        time.sleep(8)
 
 
 def main():
