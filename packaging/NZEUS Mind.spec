@@ -54,3 +54,10 @@ exe = EXE(
     version=None,
 )
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="NZEUS Mind")
+
+# the short how-to sits next to the .exe (Windows line endings so Notepad shows it right)
+import os as _os
+with open(_os.path.join(SPECPATH, "START HERE.txt"), encoding="utf-8") as _f:
+    _text = _f.read()
+with open(_os.path.join(DISTPATH, "NZEUS Mind", "START HERE.txt"), "w", encoding="utf-8", newline="\r\n") as _f:
+    _f.write(_text)

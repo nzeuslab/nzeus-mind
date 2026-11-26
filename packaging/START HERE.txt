@@ -1,0 +1,36 @@
+NZEUS Mind - build things that react to your brain, muscles and heart (Windows)
+Full guide: github.com/nzeuslab/nzeus-mind  (section "How to use")
+
+START
+1. Double-click "NZEUS Mind.exe".
+   Windows may say "Windows protected your PC" (the app isn't code-signed):
+   click "More info", then "Run anyway".
+2. Put the headset on (snug, sensors on skin), turn it on, close its phone app, unplug its USB cable.
+3. Pick your headset at the top, then press Connect (about 15 s).
+   - Bluetooth headsets (Muse, Ganglion, Enophone): found automatically.
+   - USB dongle headsets (OpenBCI Cyton, Ganglion dongle, BLED112): type the COM port, e.g. COM3
+     (Device Manager > Ports).
+   No headset? Pick "Simulated headset (test)" to look around.
+
+JAW SWITCH (a click from a double bite)
+- Calibrate (5 s): keep your face and jaw relaxed.
+- Then bite twice quickly, mouth closed = one click.
+- "Click does": play-pause, lights, next-track, mute, beep,
+  or your own shortcut: type keys:ctrl+shift+m (any keys joined with +) and press Enter.
+  Examples: keys:right = next slide, keys:space = pause a video, keys:win+shift+s = screenshot.
+- Wrong click? press F. Missed one? press M.
+
+RELAX METER (alpha brain waves)
+- Calibrate (45 s): 20 s eyes open, then 20 s eyes closed (two beeps = open them).
+- Higher = more relaxed. "Lights follow my relax level" fades Govee lights red -> blue.
+
+HANDS-FREE KEYBOARD (Arabic, needs a headset with a motion sensor, like a Muse)
+- Disconnect, then press "Hands-free keyboard". Sit still for the first 8 s.
+- Tilt left/right = move, nod down / head back = row, bite = type,
+  left-side bite = delete, right-side bite = space, SEND = bite twice within 3 s.
+- Sent text is copied to the clipboard. Esc closes it.
+
+YOUR DATA
+Recordings are saved in Documents\NZEUS Mind. They never leave your PC.
+
+Not a medical device. Code, help and updates: github.com/nzeuslab/nzeus-mind

@@ -34,6 +34,72 @@ Only the **Muse S Athena** has been tested on real hardware so far; the others c
 
 **Honest note:** with 4 dry sensors on the forehead and behind the ears, most of the "control" signals here (bites, head tilts, glances) are muscle and movement signals that the headset picks up, not thoughts. The real brain signal it reads well is alpha waves (relaxed, eyes closed), which is what the relax meter uses.
 
+## How to use
+
+### 1. Connect
+
+1. Put the headset on: snug, sensors touching skin (on a Muse: forehead, and behind both ears).
+2. Turn it on. Close its phone app (a headset talks to one device at a time) and unplug its USB cable.
+3. Pick your headset at the top and press **Connect**. Bluetooth headsets with no address yet are searched for automatically (or press **Find**). The first connection takes about 15 seconds.
+4. The log at the bottom lists the sensors it found, and says if the headset has no motion sensor.
+
+### 2. Jaw switch: a click from a double bite
+
+- Press **Calibrate (5 s)** and keep your face and jaw relaxed while it measures your quiet level.
+- Then **bite twice quickly** (like a double-click), with your mouth closed. The bar shows your bite strength; crossing the line counts as a bite, two in a row is a click.
+- Chewing and talking are filtered out on purpose (two bites close together, with quiet before and after).
+- Wrong click? Press **F**. A double bite that did nothing? Press **M**. These marks are saved with the session so the detector can be tuned.
+
+**Click does** (the drop-down under the counter):
+
+| Choice | What a click does |
+|---|---|
+| `play-pause` | the media play/pause key: music, YouTube, Netflix, Spotify |
+| `lights` | Govee lights on/off ([setup](#govee-lights-optional)) |
+| `next-track` | the next song |
+| `mute` | mutes/unmutes the PC sound |
+| `beep` | just a beep (to practise) |
+| `keys:...` | presses any keyboard shortcut (below) |
+
+**Your own shortcut:** click in the box, type `keys:` and the keys joined with `+`, then press **Enter**:
+
+| Type this | A double bite will… |
+|---|---|
+| `keys:right` | go to the next slide (PowerPoint, Google Slides) |
+| `keys:space` | pause/play a video (with the video's window in front) |
+| `keys:win+shift+s` | open the Windows screenshot tool |
+| `keys:ctrl+shift+m` | mute/unmute in Microsoft Teams |
+| `keys:ctrl+alt+f9` | anything you link to it: e.g. in OBS, set "Start Recording" to Ctrl+Alt+F9 |
+
+Key names: `ctrl`, `alt`, `shift`, `win`, `enter`, `space`, `tab`, `esc`, `up`, `down`, `left`, `right`, `f1` to `f20`, and any single letter or number. The shortcut goes to whichever window is in front.
+
+### 3. Relax meter: alpha waves
+
+- Press **Calibrate (45 s)**: about 20 s with **eyes open** looking at one spot, then 20 s with **eyes closed**, relaxed. Two beeps tell you to open your eyes.
+- After that the meter shows how relaxed you are (eyes closed, calm breathing = high). The log says how much your alpha rose with eyes closed; a small rise usually means the sensors behind the ears aren't touching well.
+- **Lights follow my relax level**: Govee lights fade from red (alert) to blue (relaxed).
+
+### 4. Hands-free keyboard (Arabic)
+
+Press **Hands-free keyboard** (disconnect first: it connects to the headset by itself). It needs a headset with a motion sensor.
+
+| Do this | It does |
+|---|---|
+| sit still for the first 8 s | measures your quiet level and head position |
+| tilt your head left / right | moves the highlight (hold the tilt to keep moving) |
+| nod down / tip your head back | down / up one row |
+| bite (both sides) | types the highlighted key |
+| bite on the left side only | delete |
+| bite on the right side only | space |
+| top row | word suggestions: bite one to type the whole word |
+| SEND (إرسال) | bite once, then again within 3 s |
+
+A sent message is copied to the clipboard (paste it anywhere) and saved in `Documents\NZEUS Mind\recordings\keyboard\outbox.txt`. **Esc** closes the keyboard; **F** marks a mistake. Words you type often are learned and suggested next time.
+
+### Your data
+
+Every session is recorded (brain signals, motion, your clicks and marks) in **Documents\NZEUS Mind\recordings** when you use the ready-made app, or `recordings\` when you run the code. It never leaves your PC; delete the folder any time.
+
 ## Muse S Athena findings so far
 
 - **The USB-C port streams every sensor.** Officially it only charges. Plugged into a PC, it shows up as a serial port and streams EEG, motion, light sensors and battery as plain-text JSON. See [EXPERIMENTS 2026-11-25.md](EXPERIMENTS%202026-11-25.md).
