@@ -79,9 +79,11 @@ Key names: `ctrl`, `alt`, `shift`, `win`, `enter`, `space`, `tab`, `esc`, `up`, 
 - After that the meter shows how relaxed you are (eyes closed, calm breathing = high). The log says how much your alpha rose with eyes closed; a small rise usually means the sensors behind the ears aren't touching well.
 - **Lights follow my relax level**: Govee lights fade from red (alert) to blue (relaxed).
 
-### 4. Hands-free keyboard (Arabic)
+### 4. Hands-free keyboard (Arabic): types into any app
 
 Press **Hands-free keyboard** (disconnect first: it connects to the headset by itself). It needs a headset with a motion sensor.
+
+**It types into whichever app you click on**, like an on-screen keyboard: WhatsApp, Telegram, Word, Notepad, a browser, a search box. The keyboard sits on the right of the screen, stays on top, and never takes the focus away from your app. Its top bar shows **Typing into: …** with the app's name; if it says **CLICK THE APP TO TYPE IN**, click the text box you want once. Letters typed before that aren't lost: they're typed in as soon as you click an app.
 
 | Do this | It does |
 |---|---|
@@ -92,9 +94,14 @@ Press **Hands-free keyboard** (disconnect first: it connects to the headset by i
 | bite on the left side only | delete |
 | bite on the right side only | space |
 | top row | word suggestions: bite one to type the whole word |
-| SEND (إرسال) | bite once, then again within 3 s |
+| SEND (إرسال) | bite once, then again within 3 s: presses **Enter** (sends the message in chat apps) |
+| click a key with the mouse | types it (if you can use a mouse a little) |
 
-A sent message is copied to the clipboard (paste it anywhere) and saved in `Documents\NZEUS Mind\recordings\keyboard\outbox.txt`. **Esc** closes the keyboard; **F** marks a mistake. Words you type often are learned and suggested next time.
+Close the keyboard with its window's **X**. Words you send often are learned and suggested first next time.
+
+**Privacy:** what you type into other apps is not saved anywhere. The session recording only notes *that* a key was pressed (for tuning the detection), never *which* key.
+
+**Keep the text in the keyboard window instead** (the older mode, code version): `type_hands_free.py --type-into window`. Then SEND copies the message to the clipboard and saves it in `recordings\keyboard\outbox.txt`, and `--whatsapp <number>` also sends it to that WhatsApp chat.
 
 ### Your data
 

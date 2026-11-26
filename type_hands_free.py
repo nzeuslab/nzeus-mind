@@ -9,13 +9,18 @@ NZEUS Mind - HANDS-FREE KEYBOARD. Type Arabic with your head and jaw, no hands.
     SEND                    -> bite once, then bite again within 3 s to send
 
 Uses the live rules from signal_test.py (tuned on your signal test, 2026-11-26).
-Sent messages are saved in recordings/keyboard/outbox.txt and copied to the clipboard.
-With --whatsapp <number> (e.g. 965XXXXXXXX) a sent message also goes to that WhatsApp chat.
+
+TYPES INTO ANY APP (the default): click the app you want to type in (WhatsApp, Word, a browser...) and
+every key you bite is typed there, like an on-screen keyboard. The keyboard window stays on top but never
+takes the focus. SEND presses Enter (sends the message in chat apps).
+--type-into window: the old way - the text stays in this window; SEND copies it to the clipboard and saves it
+in recordings/keyboard/outbox.txt; with --whatsapp <number> (e.g. 965XXXXXXXX) it also goes to that chat.
+Mouse: click a key to type it (handy if you can use a mouse a little, and for testing).
 
 Run:       .venv\Scripts\python.exe type_hands_free.py
 WhatsApp:  .venv\Scripts\python.exe type_hands_free.py --whatsapp 965XXXXXXXX
 Practice with the keyboard (no headset):  --headset fake   (arrows = tilt/nod, Enter = bite)
-Keys: ESC quit · arrows/Enter = manual control · F mark a mistake
+Keys (only when this window has the focus, i.e. --type-into window): ESC quit · arrows/Enter = manual control · F mark a mistake
 """
 import argparse
 import ctypes
@@ -71,6 +76,23 @@ def copy_to_clipboard(text):
         return True
     finally:
         user32.CloseClipboard()
+
+
+def float_without_focus(hwnd, previous):
+    """Keep the keyboard window on top of everything WITHOUT ever taking the keyboard focus, so the app
+    you clicked keeps receiving the typing. Then hand the focus back to the app that had it before."""
+    user32 = ctypes.windll.user32
+    GWL_EXSTYLE, WS_EX_NOACTIVATE, WS_EX_TOPMOST = -20, 0x08000000, 0x00000008
+    user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+    user32.GetWindowLongPtrW.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    user32.SetWindowLongPtrW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_ssize_t]
+    user32.SetWindowPos.argtypes = [ctypes.c_void_p, ctypes.c_void_p] + [ctypes.c_int] * 4 + [ctypes.c_uint]
+    style = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+    user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_NOACTIVATE | WS_EX_TOPMOST)
+    SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE = 0x1, 0x2, 0x10
+    user32.SetWindowPos(hwnd, ctypes.c_void_p(-1), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)   # -1 = always on top
+    if previous:
+        user32.SetForegroundWindow(ctypes.c_void_p(previous))
 
 
 def send_whatsapp(number, text):
@@ -170,12 +192,13 @@ class HeadInput:
 
 
 def demo_plan(kb, text):
-    """For screenshots/tests: the moves that would type `text` (shortest way round each row)."""
+    """For screenshots/tests: the moves that would type `text` (shortest way round each row).
+    Besides letters and spaces: \b = the delete key, \n = SEND (two bites)."""
     plan = []
     sim = Keyboard(words=[])
     sim.row, sim.col = kb.row, kb.col
     for ch in text:
-        target = SPACE if ch == " " else ch
+        target = {" ": SPACE, "\b": DELETE, "\n": SEND}.get(ch, ch)
         r = next(i + 1 for i, row in enumerate(LETTER_ROWS) if target in row)
         while sim.row != r:
             sim.next_row()
@@ -188,6 +211,8 @@ def demo_plan(kb, text):
             sim.move(step)
             plan.append(d)
         plan.append("press")
+        if target == SEND:
+            plan.append("press")          # SEND needs a second bite to confirm
     return plan
 
 
@@ -223,6 +248,9 @@ def run(args):
     W, H = args.size
     pygame.init()
     dw, dh = pygame.display.get_desktop_sizes()[0]
+    into_app = args.type_into == "app"
+    if H > dh - 80:                       # smaller screen: shrink the window to fit, same shape
+        W, H = (dh - 80) * W // H, dh - 80
     if args.big:                          # full screen height, no title bar (for filming)
         H = dh
         W = H * 9 // 16
@@ -230,14 +258,24 @@ def run(args):
         H = dh
         W = min(dw, 3840)
     full = H >= dh - 40
-    os.environ["SDL_VIDEO_WINDOW_POS"] = f"{max(0, (dw - W) // 2)},{0 if full else max(0, (dh - H) // 2)}"
+    # typing into other apps: sit at the right edge so the app you type in stays visible
+    x = (dw - W - 20) if into_app and not full else max(0, (dw - W) // 2)
+    os.environ["SDL_VIDEO_WINDOW_POS"] = f"{x},{0 if full else max(30, (dh - H) // 2)}"
+    previous = ctypes.windll.user32.GetForegroundWindow() if into_app else None
     screen = pygame.display.set_mode((W, H), pygame.NOFRAME if full else 0)
     pygame.display.set_caption("NZEUS Mind - hands-free keyboard")
+    typer = None
+    if into_app:
+        from nzeus_mind.typer import AppTyper
+        float_without_focus(pygame.display.get_wm_info()["window"], previous)
+        typer = AppTyper(own_pids={os.getpid()})
     s = (H / 1100) if args.wide else (W / 720)
     mono = pygame.font.match_font("consolas")
     mono_s = pygame.font.Font(mono, int(15 * s))
     mono_m = pygame.font.Font(mono, int(19 * s))
     mono_l = pygame.font.Font(pygame.font.match_font("consolas", bold=True) or mono, int(30 * s))
+    seg = r"C:\Windows\Fonts\segoeui.ttf"                 # regular Segoe UI (match_font can pick the italic one)
+    ui_s = pygame.font.Font(seg if os.path.exists(seg) else mono, int(15 * s))   # app titles (any language)
 
     def arabic(size):
         f = pygame.font.Font(ARABIC_FONT, int(size * s))
@@ -306,17 +344,31 @@ def run(args):
         elif action in ("delete", "space"):
             kb.delete() if action == "delete" else kb.space()
             rec.event("press", action)
+            if typer:
+                typer.sync(kb.text)
             typed += 1
             toast = ("DELETE" if action == "delete" else "SPACE", now)
         elif action == "press":
             r, c, key = kb.row, kb.col, kb.key()
             result = kb.press(now)
             flash = ((r, c), now)
-            rec.event("press", f"{result}:{key}")
+            # typing into other apps: record what kind of key, never WHAT you typed there
+            rec.event("press", result if typer else f"{result}:{key}")
+            if typer and result != "send":
+                typer.sync(kb.text)
             if result in ("type", "space", "delete", "word"):
                 typed += 1
             if result == "arm-send":
                 toast = ("BITE AGAIN TO SEND", now)
+            elif result == "send" and typer:
+                # type anything still waiting, then Enter (sends in chat apps); nothing is saved or copied
+                if typer.sync(kb.text) and typer.enter():
+                    kb.learn()                                     # remember your words for suggestions
+                    rec.event("sent", f"{len(kb.text.strip())} chars")
+                    toast = ("SENT (ENTER)", now)
+                    kb.text = ""
+                else:
+                    toast = ("CLICK THE APP TO TYPE IN", now)
             elif result == "send":
                 msg = kb.text.strip()
                 OUTBOX.parent.mkdir(parents=True, exist_ok=True)
@@ -330,12 +382,18 @@ def run(args):
                 toast = ("SENT" + (" TO WHATSAPP" if args.whatsapp else " (COPIED)"), now)
                 kb.text = ""
 
+    key_rects = []                        # where each key is on screen (for mouse clicks), filled when drawing
     running = True
     while running:
         now = time.time()
         for e in pygame.event.get():
             if e.type == pygame.QUIT:
                 running = False
+            elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+                hit = next(((ri, ci) for rect, ri, ci in key_rects if rect.collidepoint(e.pos)), None)
+                if hit:                                       # a click = move there + bite
+                    kb.row, kb.col = hit
+                    do("press", now)
             elif e.type == pygame.KEYDOWN:
                 if e.key == pygame.K_ESCAPE:
                     running = False
@@ -408,6 +466,8 @@ def run(args):
                     do(a, now)
             else:
                 head_in.queue.clear()
+        if typer and typer.sent != kb.text:                   # text waiting (another app wasn't in front)
+            typer.sync(kb.text)
         if plan and calibrated and now >= demo_next:          # demo: type by itself
             do(plan.popleft(), now)
             demo_next = now + 0.35
@@ -420,7 +480,14 @@ def run(args):
         text(mono_s, "HANDS-FREE" if calibrated else "CALIBRATING", (0, 0, 0), run_r.centerx,
              run_r.y + int(4 * s), "midtop")
         el = int(now - t_start)
-        text(mono_s, f"{el // 60:02d}:{el % 60:02d}", st.TXT, W - M, int(14 * s), "topright")
+        timer_r = text(mono_s, f"{el // 60:02d}:{el % 60:02d}", st.TXT, W - M, int(14 * s), "topright")
+        if typer:                                             # which app the keys go to
+            where = typer.target()
+            label_ = f"Typing into: {where}" if where else "CLICK THE APP TO TYPE IN"
+            room = timer_r.left - run_r.right - int(24 * s)
+            while label_ and ui_s.size(label_)[0] > room:
+                label_ = label_[:-2]
+            text(ui_s, label_, st.TXT if where else st.TRIG, run_r.right + int(12 * s), int(13 * s))
         pygame.draw.line(screen, st.GRID_HI, (M, int(44 * s)), (W - M, int(44 * s)), 1)
 
         # message box
@@ -448,13 +515,18 @@ def run(args):
         if not kb.text:
             text(mono_m, "tilt to move · nod or look up for rows · bite to type", st.DIMTXT, box.centerx,
                  box.centery - int(10 * s), "midtop")
+            if typer:
+                text(mono_m, "it types into the app you click on", st.DIMTXT, box.centerx,
+                     box.centery + int(22 * s), "midtop")
 
         # keyboard grid (row 0 = suggestions)
+        key_rects = []
         for ri, row in enumerate(kb.rows()):
             n = len(row)
             kw = (grid_w - (n - 1) * gap) / n
             for ci, key in enumerate(row):
                 r = pygame.Rect(int(grid_x + ci * (kw + gap)), top + ri * (row_h + gap), int(kw), row_h)
+                key_rects.append((r, ri, ci))
                 here = (ri, ci) == (kb.row, kb.col)
                 pressed = flash[0] == (ri, ci) and now - flash[1] < 0.25
                 armed = key == SEND and now < kb.send_armed_until
@@ -543,7 +615,9 @@ def run(args):
 def main():
     ap = argparse.ArgumentParser(description="NZEUS Mind hands-free keyboard")
     ap.add_argument("--headset", default="muse-athena")
-    ap.add_argument("--whatsapp", help="phone number with country code (e.g. 965XXXXXXXX): sent messages go there")
+    ap.add_argument("--type-into", choices=["app", "window"], default="app",
+                    help="app = type into whichever app you click (default); window = keep the text here, SEND copies it")
+    ap.add_argument("--whatsapp", help="with --type-into window: phone number with country code (e.g. 965XXXXXXXX), sent messages go there")
     ap.add_argument("--size", default="720x1280")
     ap.add_argument("--big", action="store_true", help="full screen height, no title bar (for filming)")
     ap.add_argument("--wide", action="store_true", help="wide keyboard across the ultrawide (for filming)")

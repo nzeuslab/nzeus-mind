@@ -24,11 +24,14 @@ RELAX METER (alpha brain waves)
 - Calibrate (45 s): 20 s eyes open, then 20 s eyes closed (two beeps = open them).
 - Higher = more relaxed. "Lights follow my relax level" fades Govee lights red -> blue.
 
-HANDS-FREE KEYBOARD (Arabic, needs a headset with a motion sensor, like a Muse)
+HANDS-FREE KEYBOARD (Arabic) - TYPES INTO ANY APP (needs a headset with a motion sensor, like a Muse)
 - Disconnect, then press "Hands-free keyboard". Sit still for the first 8 s.
+- Click the app you want to type in (WhatsApp, Word, a browser...). The keyboard stays on top
+  and its top bar shows "Typing into: ...".
 - Tilt left/right = move, nod down / head back = row, bite = type,
-  left-side bite = delete, right-side bite = space, SEND = bite twice within 3 s.
-- Sent text is copied to the clipboard. Esc closes it.
+  left-side bite = delete, right-side bite = space, top row = word suggestions,
+  SEND = bite twice within 3 s = presses Enter (sends in chat apps).
+- What you type is not saved anywhere. Close the keyboard with its X.
 
 YOUR DATA
 Recordings are saved in Documents\NZEUS Mind. They never leave your PC.

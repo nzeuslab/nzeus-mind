@@ -366,6 +366,7 @@ def keyboard_mode():
     if FROZEN:
         import ctypes
         ctypes.windll.kernel32.AllocConsole()
+        ctypes.windll.kernel32.SetConsoleTitleW("NZEUS Mind - keyboard log")   # starts with NZEUS Mind: never typed into
         sys.stdout = sys.stderr = open("CONOUT$", "w", encoding="utf-8", buffering=1)
     import time
     import type_hands_free
