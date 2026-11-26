@@ -1,14 +1,17 @@
 r"""
 NZEUS Mind - jaw-clench switch.
-Bite twice quickly (like a double-click) -> all Govee lights switch on/off.
+Bite twice quickly (like a double-click) -> an action: Govee lights on/off (default if any are found,
+otherwise play/pause), play/pause, mute, or any keyboard shortcut.
 Every session is recorded automatically (recordings/sessions/...), so we can tune it later.
 
 While it runs, help it learn:
     F = "that click was a mistake"   (false click)
     M = "I double-bit and nothing happened"   (missed)
 
-Run:  .venv\Scripts\python.exe jaw_switch.py                 (Muse S Athena over Bluetooth, lights)
-      .venv\Scripts\python.exe jaw_switch.py --action beep   (just beep, no lights)
+Run:  .venv\Scripts\python.exe jaw_switch.py                 (Muse S Athena over Bluetooth, lights or play/pause)
+      .venv\Scripts\python.exe jaw_switch.py --action play-pause        (pause/play music)
+      .venv\Scripts\python.exe jaw_switch.py --action keys:ctrl+alt+f9  (any shortcut)
+      .venv\Scripts\python.exe jaw_switch.py --action beep   (just beep)
       .venv\Scripts\python.exe jaw_switch.py --headset fake  (test without a headset)
       add --no-record to skip recording
 Stop: Ctrl+C
@@ -30,7 +33,7 @@ TEMPLE_SENSORS = ["TP9", "TP10", "T7", "T8", "FT7", "FT8", "T3", "T4"]
 CALIBRATE_SECONDS = 5
 UPDATE_EVERY = 0.1          # seconds
 
-lights = None               # set in main() when --action lights
+action = None               # set in main(): what a click does
 rec = None                  # set in main() unless --no-record
 
 
@@ -46,13 +49,10 @@ def on_click():
 
 
 def click_action():
-    """What a double bite does: toggle all Govee lights (or just beep)."""
-    if lights:
-        now_on = lights.toggle()
-        log("lights_on" if now_on else "lights_off")
-        print(f"\n   >>> CLICK! lights {'ON' if now_on else 'OFF'} <<<\n")
-    else:
-        print("\n   >>> CLICK! <<<\n")
+    """What a double bite does: the chosen action (lights, media key, shortcut...)."""
+    result = action.run()
+    log("action", result)
+    print(f"\n   >>> CLICK! {result} <<<\n")
     winsound.Beep(1200, 120)
 
 
@@ -91,19 +91,19 @@ def stop_on_break(*_):
 
 
 def main():
-    global lights, rec
+    global action, rec
     signal.signal(signal.SIGBREAK, stop_on_break)
     ap = argparse.ArgumentParser()
     ap.add_argument("--headset", default="muse-athena")
-    ap.add_argument("--action", default="lights", choices=["lights", "beep"],
-                    help="lights = toggle all Govee lights, beep = just beep")
+    ap.add_argument("--action", default="auto",
+                    help="auto (lights if found, else play-pause) | lights | play-pause | next-track | mute | beep | keys:ctrl+alt+f9")
     ap.add_argument("--no-record", action="store_true", help="don't save this session")
+    ap.add_argument("--go", action="store_true", help="no 'press Enter' prompts (for filming): connect, then calibrate after a beep")
     args = ap.parse_args()
 
-    if args.action == "lights":
-        from nzeus_mind.govee import GoveeLights
-        lights = GoveeLights()
-        print(f"Lights ready: {len(lights.ips)} Govee lights. A double bite switches them all on/off.")
+    from nzeus_mind.actions import make_action
+    action = make_action(args.action)
+    print(f"A double bite will: {action.label}")
 
     hs = Headset(args.headset)
     channels = hs.pick_channels(TEMPLE_SENSORS)
@@ -111,7 +111,8 @@ def main():
         # Headset has no temple sensors (e.g. the fake one): use the first two so the app still runs
         channels = hs.eeg_names[:2]
         print(f"Note: no temple sensor on this headset, using {channels} instead.")
-    input(f"Turn on the {args.headset} headset and put it on, then press Enter to connect...")
+    if not args.go:
+        input(f"Turn on the {args.headset} headset and put it on, then press Enter to connect...")
     print("Connecting ...")
     hs.connect()
     print(f"Connected. Using sensors {channels} at {hs.sample_rate} samples/s.")
@@ -125,7 +126,12 @@ def main():
 
     try:
         det = JawDetector(hs.sample_rate)
-        input(f"\nRelax your face and jaw, then press Enter. Calibrating for {CALIBRATE_SECONDS} s...")
+        if args.go:                                        # filming: no keyboard needed
+            print("\nRelax your face and jaw: calibrating in 3 s (after the beep)...")
+            time.sleep(3)
+            winsound.Beep(880, 150)
+        else:
+            input(f"\nRelax your face and jaw, then press Enter. Calibrating for {CALIBRATE_SECONDS} s...")
         log("calibrate_start")
         rest = []
         end = time.time() + CALIBRATE_SECONDS

@@ -11,6 +11,18 @@ logs/
 *.xdf
 *.log
 
+# Third-party pictures (CC BY-SA, fetched by fetch_stimuli.py, not ours to store)
+stimuli/
+
 # This headband's identity (MAC address, port)
 my_muse.json
 *.local.*
+
+# Reel video footage (big files, your face): stays on this PC
+reel/footage/
+
+# Reel work (plan, footage, video editor): personal marketing, stays on this PC
+reel/
+
+# Design-tool settings (local only)
+.impeccable/

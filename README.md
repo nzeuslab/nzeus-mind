@@ -7,6 +7,10 @@ One Windows app for building things that react to your brain, muscles and heart 
 - First developed and tested on the **Muse S Athena** (MS-03).
 
 > Not affiliated with or endorsed by Interaxon Inc., the maker of Muse. "Muse" is their trademark.
+>
+> **Not a medical device.** This is a maker project for fun and learning: don't use it to diagnose, treat or rely on anything health-related.
+
+**Honest note:** with 4 dry sensors on the forehead and behind the ears, most of the "control" signals here (bites, head tilts, glances) are muscle and movement signals that the headset picks up, not thoughts. The real brain signal it reads well is alpha waves (relaxed, eyes closed), which is what the relax meter uses.
 
 ## Muse S Athena findings so far
 
@@ -15,7 +19,45 @@ One Windows app for building things that react to your brain, muscles and heart 
 - **Specs:** [MUSE SPECS.md](MUSE%20SPECS.md)
 - **Tools that already work with the Athena** (so we don't reinvent them): [REPOS - what to reuse.md](REPOS%20-%20what%20to%20reuse.md)
 
-## Scripts
+## The app
+
+```powershell
+.\.venv\Scripts\python.exe nzeus_mind_app.py
+```
+
+One window: connect, calibrate, live **jaw switch** (double bite = play/pause, mute, any keyboard shortcut, or Govee lights) and **relax meter** (alpha waves, lights can follow it). Every session is recorded locally for tuning. Press **F** after a wrong click and **M** after a missed one.
+
+Stand-alone versions: `jaw_switch.py`, `relax_light.py`, `stress_test.py` (try to fool the jaw switch), `review_session.py` (chart of a session).
+
+**Hands-free keyboard** (`type_hands_free.py`): type Arabic with no hands. Tilt your head to move, nod for the next row, bite to type; word suggestions on top; SEND needs two bites. `--whatsapp <number>` sends to a WhatsApp chat. Practice without the headset: `--headset fake` (arrow keys + Enter).
+
+**Signal test** (`signal_test.py`): a guided, screen-recordable test of every signal for hands-free typing: bite (left/right side), double blink, glance left/right, eyebrows, head tilt and nod, eyes-closed alpha. Scores afterwards which ones are reliable. `--analyse <session folder>` re-scores an old one.
+
+## Govee lights (optional)
+
+A double bite (or your relax level) can drive Govee lights over your home network, with no cloud and no API key. Turn on **LAN Control** for each light in the Govee Home app. The app then finds them by itself; if it can't (some routers block the discovery message), list them in `govee_lights.local.json` next to the app:
+
+```json
+{"Desk lamp": "192.168.1.50", "Shelf strip": "192.168.1.51"}
+```
+
+Check what it can reach: `.\.venv\Scripts\python.exe -m nzeus_mind.govee`. With no lights found, the jaw switch defaults to play/pause.
+
+## Tests (no headset needed)
+
+`test_jaw_offline.py` and `test_relax_offline.py` replay a recorded wear test from `recordings/`. Recordings are personal brain data, so they are never in this repo: record your own with `wear_tests.py` first and point the test at that folder. The other tests use made-up signals and run as they are.
+
+| File | Checks |
+|---|---|
+| `tests/test_jaw_offline.py` | Jaw switch on a recorded wear test: no false clicks, a real double bite clicks |
+| `tests/test_relax_offline.py` | Relax meter: eyes closed reads clearly higher than eyes open, on unseen data |
+| `tests/replay_jaw.py`, `tests/tune_jaw.py` | Replay recorded sessions through the detector and compare settings |
+| `tests/replay_signal_live.py <session>` | Replays a recorded signal test through the live rules: which lights fire in which step |
+| `tests/replay_keyboard.py <session>` | Replays a recorded signal test through the keyboard controls: moves, rows and key presses per step |
+| `tests/test_signal_analysis.py` | Signal-test scoring on made-up signals: finds real left/right differences, calls identical ones a coin flip |
+| `nzeus_mind_app.py --headset fake --screenshot <folder>` | Drives the app by itself and saves screenshots |
+
+## Scripts (Muse S Athena USB research)
 
 | File | What it does |
 |---|---|
@@ -39,7 +81,14 @@ If you **wear** the headband while it is plugged into a mains-powered PC by USB,
 
 ## Roadmap
 
-1. Jaw-clench switch (Bluetooth)
-2. Labelled recorder (your own training data)
-3. Relax light and heart rate
-4. Brain-state-driven AI builds
+- [x] Jaw-clench switch (Bluetooth)
+- [x] Relax meter (alpha waves) + lights that follow it
+- [x] Hands-free Arabic keyboard
+- [ ] Faster typing: smarter word prediction, an English layout, typing speed score
+- [ ] Learn each person's own signals from their labelled recordings (blink vs eyebrows vs glance)
+- [ ] Heart rate and stress from the headband's heart sensor
+- [ ] Sleep tracking
+
+## License
+
+[MIT](LICENSE): use it, change it, share it; keep the copyright line.

@@ -95,14 +95,13 @@ The reply is 2 bytes, `01 98`, then JSON text. 0x98 = 152, which is exactly the 
 
 **UPDATE 2026-11-25: it streams ALL sensors over USB** (EEG, motion, light sensors, battery). Commands, data format, presets and build ideas: [EXPERIMENTS 2026-11-25.md](EXPERIMENTS%202026-11-25.md).
 
-
 **Rule for this port:** only read-only requests until we know more. Some commands could put the headband into firmware-update mode or change settings.
 | Weight | about 41 g |
 | Battery | Rechargeable; run time not confirmed yet (check the box or manual) |
 
-## Connecting to the PC (NZEUSLAB)
+## Connecting to a Windows PC
 
-This PC has a **Qualcomm FastConnect 7800** Bluetooth adapter (supports Bluetooth Low Energy) and **Python 3.14**.
+Tested with a **Qualcomm FastConnect 7800** Bluetooth adapter (any Bluetooth Low Energy adapter should work) and **Python 3.13+**.
 
 The Athena sends its data in a **newer format** than older Muse headbands, so the older PC tools (muselsl, BlueMuse) are not built for it. Use **OpenMuse**: a free Python tool made for the Athena.
 

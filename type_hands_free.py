@@ -1,0 +1,554 @@
+r"""
+NZEUS Mind - HANDS-FREE KEYBOARD. Type Arabic with your head and jaw, no hands.
+
+    tilt head LEFT / RIGHT  -> move the highlight (hold the tilt to keep moving)
+    NOD down / head BACK    -> down / up one row (hold it to keep moving)
+    BITE (both sides)       -> type the highlighted key
+    BITE LEFT side only     -> delete          BITE RIGHT side only -> space
+    top row                 -> word suggestions (bite one to type the whole word)
+    SEND                    -> bite once, then bite again within 3 s to send
+
+Uses the live rules from signal_test.py (tuned on your signal test, 2026-11-26).
+Sent messages are saved in recordings/keyboard/outbox.txt and copied to the clipboard.
+With --whatsapp <number> (e.g. 965XXXXXXXX) a sent message also goes to that WhatsApp chat.
+
+Run:       .venv\Scripts\python.exe type_hands_free.py
+WhatsApp:  .venv\Scripts\python.exe type_hands_free.py --whatsapp 965XXXXXXXX
+Practice with the keyboard (no headset):  --headset fake   (arrows = tilt/nod, Enter = bite)
+Keys: ESC quit · arrows/Enter = manual control · F mark a mistake
+"""
+import argparse
+import ctypes
+import os
+import threading
+import time
+import urllib.parse
+import webbrowser
+from collections import deque
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+import signal_test as st
+from nzeus_mind.keyboard import DELETE, LETTER_ROWS, SEND, SPACE, Keyboard
+
+ROOT = Path(__file__).resolve().parent
+OUTBOX = ROOT / "recordings" / "keyboard" / "outbox.txt"
+CALIBRATE_S = 8.0          # sit still at the start: measures your quiet level + head position
+REPEAT_FIRST = 0.7         # holding a tilt: first repeat after 0.7 s...
+REPEAT_EVERY = 0.45        # ...then every 0.45 s
+HOLD_G = 0.30              # tilt (g) that counts as still holding
+HOLD_NOD_G = 0.25          # nod down / head back (g) that counts as still holding
+MAX_REPEATS = 7            # a held move stops after 7 extra steps (a full row is 7 keys)
+RECENTER_S = 3.0           # head still this long, away from "straight"...
+RECENTER_G = 0.15          # ...by more than this (g) -> that position becomes the new "straight"
+STILL_DPS = 25             # head turning slower than this (degrees/s) = still (tuned on his session)
+RECONNECT_AFTER_S = 4.0    # no data this long = reconnect by itself (2026-11-26: Bluetooth dropped mid-take)
+LOST_AFTER_S = 2.0         # no data for this long = show "HEADBAND LOST" (2026-11-26: it switched off mid-test)
+ARABIC_FONT = r"C:\Windows\Fonts\DUBAI-MEDIUM.TTF"
+LABELS = {SEND: "إرسال", SPACE: "مسافة", DELETE: "حذف"}
+
+
+def copy_to_clipboard(text):
+    """Put Unicode text on the Windows clipboard."""
+    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+    kernel32.GlobalAlloc.restype = ctypes.c_void_p
+    kernel32.GlobalLock.restype = ctypes.c_void_p
+    kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+    kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    user32.SetClipboardData.argtypes = [ctypes.c_uint, ctypes.c_void_p]
+    data = text.encode("utf-16-le") + b"\0\0"
+    if not user32.OpenClipboard(None):
+        return False
+    try:
+        user32.EmptyClipboard()
+        h = kernel32.GlobalAlloc(0x0002, len(data))               # GMEM_MOVEABLE
+        ctypes.memmove(kernel32.GlobalLock(h), data, len(data))
+        kernel32.GlobalUnlock(h)
+        user32.SetClipboardData(13, h)                             # CF_UNICODETEXT
+        return True
+    finally:
+        user32.CloseClipboard()
+
+
+def send_whatsapp(number, text):
+    """Open the WhatsApp chat with the message filled in, then press Enter to send it."""
+    url = f"whatsapp://send?phone={number}&text={urllib.parse.quote(text)}"
+    webbrowser.open(url)
+
+    def press_enter():
+        from pynput.keyboard import Controller, Key
+        time.sleep(4.0)                                            # let WhatsApp open the chat
+        k = Controller()
+        k.press(Key.enter)
+        k.release(Key.enter)
+    threading.Thread(target=press_enter, daemon=True).start()
+
+
+def scan_in_thread(max_s):
+    """Look for the headband from a background thread. (Windows refuses a Bluetooth scan from the
+    window's own thread: "callbacks are not working" - that broke the first auto-reconnect.)"""
+    result = {}
+    t = threading.Thread(target=lambda: result.update(ok=st.wait_for_headband(max_s=max_s)), daemon=True)
+    t.start()
+    t.join(max_s + 15)
+    return result.get("ok", False)
+
+
+class HeadInput:
+    """Turns the live detections into keyboard moves: tilt = move (with hold-to-repeat), nod = row, bite = press."""
+
+    def __init__(self, live):
+        self.live = live
+        self.queue = deque()
+        self.hold = None                   # (direction, next repeat time) while a tilt is held
+        self.still_since = None            # last time the head moved (for auto re-center)
+        self.repeats = 0                   # moves made by the current hold
+        orig = live.fire
+
+        def fire(name, now, label, rec):
+            if now - live.last_fire.get(name, -9) >= st.COOLDOWN:
+                self.queue.append(name)
+            orig(name, now, label, rec)
+        live.fire = fire
+
+    def recenter(self, motion, nums, now):
+        """Head STILL for RECENTER_S in a new position = that becomes the new "straight".
+        (2026-11-26: he calibrated looking down, then sat normally = rows kept moving up;
+        his resting head also drifts ~0.2 g during a session.) Returns True when it re-centers."""
+        if self.still_since is None or nums.get("gyro", 0) > STILL_DPS:
+            self.still_since = now
+            return False
+        if (motion is not None and self.hold is None and now - self.still_since > RECENTER_S
+                and abs(nums["head"][1]) * 0.8 > RECENTER_G):
+            # only the forward/back lean is re-centered (that's what drifts when you sit back);
+            # re-centering the side tilt once made a resting head-tilt "stick" (14 stray lefts)
+            live = self.live
+            ax = live.axes[1]
+            live.g0 = live.g0.copy()
+            live.g0[ax] = motion[ax].mean()
+            live.on["tilt"] = live.on["nod"] = live.on["nod_up"] = False
+            self.hold = None
+            self.still_since = now
+            return True
+        return False
+
+    def actions(self, head, now, nod_dy=None):
+        """head = (x, y) from the screen numbers. Returns 'left', 'right', 'up', 'down' or 'press'
+        for everything since the last frame. Holding a tilt OR a nod keeps moving."""
+        out = []
+        moves = {"tilt-left": "left", "tilt-right": "right", "head-move": "down", "head-up": "up"}
+        while self.queue:
+            name = self.queue.popleft()
+            if name == "bite":
+                out.append("press")                  # both sides: type the highlighted key
+            elif name == "bite-left":
+                out.append("delete")                 # left side only: delete
+            elif name == "bite-right":
+                out.append("space")                  # right side only: space
+            elif name in moves:
+                d = moves[name]
+                out.append(d)
+                self.hold = (d, now + REPEAT_FIRST)
+                self.repeats = 0
+        # still holding? (the screen values are g / 0.8, so multiply back)
+        tx, ty = head[0] * 0.8, (nod_dy if nod_dy is not None else head[1] * 0.8)
+        if self.hold:
+            d, t_next = self.hold
+            still = {"left": tx < -HOLD_G, "right": tx > HOLD_G,
+                     "down": ty > HOLD_NOD_G, "up": ty < -HOLD_NOD_G}[d]
+            if not still:
+                self.hold = None
+            elif now >= t_next:
+                out.append(d)
+                self.repeats += 1
+                # a stuck position can't run away: stop after MAX_REPEATS (move again to continue)
+                self.hold = None if self.repeats >= MAX_REPEATS else (d, t_next + REPEAT_EVERY)
+        return out
+
+
+def demo_plan(kb, text):
+    """For screenshots/tests: the moves that would type `text` (shortest way round each row)."""
+    plan = []
+    sim = Keyboard(words=[])
+    sim.row, sim.col = kb.row, kb.col
+    for ch in text:
+        target = SPACE if ch == " " else ch
+        r = next(i + 1 for i, row in enumerate(LETTER_ROWS) if target in row)
+        while sim.row != r:
+            sim.next_row()
+            plan.append("down")
+        n = len(LETTER_ROWS[r - 1])
+        c = LETTER_ROWS[r - 1].index(target)
+        right = (c - sim.col) % n
+        step, d = (1, "right") if right <= n - right else (-1, "left")
+        while sim.col != c:
+            sim.move(step)
+            plan.append(d)
+        plan.append("press")
+    return plan
+
+
+def run(args):
+    import pygame
+    from nzeus_mind.device import Headset
+    from nzeus_mind.recorder import SessionRecorder
+
+    if args.headset != "fake" and not st.wait_for_headband():
+        return
+    hs = Headset(args.headset)
+    print("Connecting the headband (Bluetooth)...")
+    for attempt in range(1, 4):
+        try:
+            hs.connect()
+            break
+        except Exception as e:
+            print(f"  try {attempt}/3 failed: {e}")
+            hs.close()
+            if attempt == 3:
+                print("Couldn't connect.")
+                return
+            time.sleep(3)
+            hs = Headset(args.headset)
+    names = hs.pick_channels(["TP9", "AF7", "AF8", "TP10"]) or hs.eeg_names[:4]
+    fs = hs.sample_rate
+    rec = SessionRecorder("keyboard", hs, settings={"channels": names, "calibrate_s": CALIBRATE_S})
+
+    W, H = args.size
+    pygame.init()
+    dw, dh = pygame.display.get_desktop_sizes()[0]
+    if args.big:                          # full screen height, no title bar (for filming)
+        H = dh
+        W = H * 9 // 16
+    if args.wide:                         # wide keyboard across the ultrawide (camera sees you + keys)
+        H = dh
+        W = min(dw, 3840)
+    full = H >= dh - 40
+    os.environ["SDL_VIDEO_WINDOW_POS"] = f"{max(0, (dw - W) // 2)},{0 if full else max(0, (dh - H) // 2)}"
+    screen = pygame.display.set_mode((W, H), pygame.NOFRAME if full else 0)
+    pygame.display.set_caption("NZEUS Mind - hands-free keyboard")
+    s = (H / 1100) if args.wide else (W / 720)
+    mono = pygame.font.match_font("consolas")
+    mono_s = pygame.font.Font(mono, int(15 * s))
+    mono_m = pygame.font.Font(mono, int(19 * s))
+    mono_l = pygame.font.Font(pygame.font.match_font("consolas", bold=True) or mono, int(30 * s))
+
+    def arabic(size):
+        f = pygame.font.Font(ARABIC_FONT, int(size * s))
+        f.set_script("Arab")
+        f.set_direction(pygame.DIRECTION_RTL)
+        return f
+    ar_msg, ar_key, ar_small = (arabic(70), arabic(66), arabic(44)) if args.wide else (arabic(46), arabic(40), arabic(30))
+
+    # ----- layout: where everything goes (tall 9:16, or wide across the ultrawide) -----
+    M = int(18 * s)
+    GW = W - 2 * M
+    if args.wide:
+        side_w = int(W * 0.18)
+        main_w = W - side_w - 3 * M
+        box = pygame.Rect(M, int(56 * s), main_w, int(200 * s))
+        gap = int(10 * s)
+        top = box.bottom + int(36 * s)
+        row_h = (H - top - M - 6 * gap) // 7
+        grid_x, grid_w = M, main_w
+        pad = pygame.Rect(M + main_w + M, int(56 * s), side_w, (H - int(56 * s) - 3 * M) // 2)
+        meter = pygame.Rect(pad.x, pad.bottom + M, side_w, H - pad.bottom - 2 * M)
+        msg_line_h = int(82 * s)
+    else:
+        box = pygame.Rect(M, int(58 * s), GW, int(250 * s))
+        top, row_h, gap = int(326 * s), int(86 * s), int(8 * s)
+        grid_x, grid_w = M, GW
+        by = top + 7 * (row_h + gap) + int(10 * s)
+        bh = H - by - int(16 * s)
+        pad = pygame.Rect(M, by, int(GW * 0.42), bh)
+        meter = pygame.Rect(pad.right + int(12 * s), by, GW - pad.width - int(12 * s), bh)
+        msg_line_h = int(56 * s)
+
+    live = st.Live(fs)
+    head_in = HeadInput(live)
+    kb = Keyboard()
+    motion_buf = deque(maxlen=60)
+    cal_read, cal_mot = [], []
+    t_start = time.time()
+    last_data = t_start                  # last time EEG arrived
+    last_reconnect = 0.0                 # last automatic reconnect attempt
+    calibrated = False
+    flash = (None, 0.0)                  # (row, col) of the last pressed key, time
+    toast = ("", 0.0)
+    plan = deque(demo_plan(kb, args.demo)) if args.demo else deque()
+    demo_next = t_start + 3.0
+    typed = 0
+    shots = 0
+    clock = pygame.time.Clock()
+
+    def text(f, msg, color, x, y, anchor="topleft"):
+        img = f.render(msg, True, color)
+        r = img.get_rect(**{anchor: (x, y)})
+        screen.blit(img, r)
+        return r
+
+    def do(action, now):
+        nonlocal flash, toast, typed
+        if action == "left":
+            kb.move(-1)
+        elif action == "right":
+            kb.move(+1)
+        elif action == "down":
+            kb.next_row()
+        elif action == "up":
+            kb.prev_row()
+        elif action in ("delete", "space"):
+            kb.delete() if action == "delete" else kb.space()
+            rec.event("press", action)
+            typed += 1
+            toast = ("DELETE" if action == "delete" else "SPACE", now)
+        elif action == "press":
+            r, c, key = kb.row, kb.col, kb.key()
+            result = kb.press(now)
+            flash = ((r, c), now)
+            rec.event("press", f"{result}:{key}")
+            if result in ("type", "space", "delete", "word"):
+                typed += 1
+            if result == "arm-send":
+                toast = ("BITE AGAIN TO SEND", now)
+            elif result == "send":
+                msg = kb.text.strip()
+                OUTBOX.parent.mkdir(parents=True, exist_ok=True)
+                with open(OUTBOX, "a", encoding="utf-8") as f:
+                    f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}\t{msg}\n")
+                copy_to_clipboard(msg)
+                kb.learn()
+                if args.whatsapp:
+                    send_whatsapp(args.whatsapp, msg)
+                rec.event("sent", f"{len(msg)} chars")
+                toast = ("SENT" + (" TO WHATSAPP" if args.whatsapp else " (COPIED)"), now)
+                kb.text = ""
+
+    running = True
+    while running:
+        now = time.time()
+        for e in pygame.event.get():
+            if e.type == pygame.QUIT:
+                running = False
+            elif e.type == pygame.KEYDOWN:
+                if e.key == pygame.K_ESCAPE:
+                    running = False
+                elif e.key == pygame.K_LEFT:
+                    do("left", now)
+                elif e.key == pygame.K_RIGHT:
+                    do("right", now)
+                elif e.key == pygame.K_DOWN:
+                    do("down", now)
+                elif e.key == pygame.K_UP:
+                    do("up", now)
+                elif e.key in (pygame.K_RETURN, pygame.K_SPACE):
+                    do("press", now)
+                elif e.key == pygame.K_f:
+                    rec.event("fail_mark", "")
+                    toast = ("MISTAKE MARKED", now)
+
+        # ----- data -----
+        # Bluetooth dropped (headband still on)? Reconnect by itself, keeping the calibration.
+        if (args.headset != "fake" and now - last_data > RECONNECT_AFTER_S
+                and now - last_reconnect > RECONNECT_AFTER_S * 3):
+            last_reconnect = now
+            screen.fill(st.SCOPE_BG)
+            text(mono_l, "RECONNECTING THE HEADBAND...", st.TRIG, W // 2, H // 2 - int(20 * s), "midtop")
+            pygame.display.flip()
+            rec.event("reconnect_try", "")
+            try:
+                hs.close()
+            except Exception:
+                pass
+            try:
+                if scan_in_thread(30):
+                    hs = Headset(args.headset)
+                    hs.connect()
+                    last_data = time.time()
+                    rec.event("reconnected", "")
+                    toast = ("RECONNECTED", time.time())
+            except Exception as e:
+                rec.event("reconnect_failed", str(e)[:80])
+            now = time.time()
+
+        new = hs.poll()
+        rec.add_data(new)
+        eeg_new = new.get("eeg")
+        if eeg_new is not None and eeg_new.size:
+            last_data = now                  # headband still sending (see "HEADBAND LOST" below)
+        mo = new.get("motion")
+        if mo is not None and mo.size:
+            for col in mo[1:7].T:
+                motion_buf.append(col)
+        nums = {"emg_x": np.zeros(4), "head": (0.0, 0.0)}
+        if hs.recent is not None and hs.recent.shape[1] >= 2 * fs:
+            reading = live.levels(hs.latest_eeg(names, st.WINDOW_S))
+            motion = np.array(list(motion_buf)[-26:]).T if len(motion_buf) >= 4 else None
+            if not calibrated:
+                cal_read.append(reading)
+                if len(motion_buf):
+                    cal_mot.append(motion_buf[-1])
+                if now - t_start > CALIBRATE_S and len(cal_read) > 20:
+                    live.set_rest(cal_read, cal_mot)
+                    calibrated = True
+                    head_in.queue.clear()
+                    rec.event("calibrated", "")
+            nums = live.update(reading, motion, now, rec)
+            if calibrated and head_in.recenter(motion, nums, now):   # auto re-center (see HeadInput)
+                rec.event("recenter", "")
+                toast = ("RE-CENTERED", now)
+            if calibrated and not args.demo:                 # (the demo types by itself instead)
+                for a in head_in.actions(nums["head"], now, nums.get("nod_dy")):
+                    do(a, now)
+            else:
+                head_in.queue.clear()
+        if plan and calibrated and now >= demo_next:          # demo: type by itself
+            do(plan.popleft(), now)
+            demo_next = now + 0.35
+
+        # ----- draw -----
+        screen.fill(st.SCOPE_BG)
+        text(mono_s, "NZEUS MIND", st.TXT, M, int(14 * s))
+        run_r = pygame.Rect(M + int(122 * s), int(10 * s), int(140 * s), int(26 * s))
+        pygame.draw.rect(screen, st.RUN_GREEN if calibrated else st.TRIG, run_r)
+        text(mono_s, "HANDS-FREE" if calibrated else "CALIBRATING", (0, 0, 0), run_r.centerx,
+             run_r.y + int(4 * s), "midtop")
+        el = int(now - t_start)
+        text(mono_s, f"{el // 60:02d}:{el % 60:02d}", st.TXT, W - M, int(14 * s), "topright")
+        pygame.draw.line(screen, st.GRID_HI, (M, int(44 * s)), (W - M, int(44 * s)), 1)
+
+        # message box
+        pygame.draw.rect(screen, (0, 0, 0), box)
+        pygame.draw.rect(screen, st.GRID_HI, box, 1)
+        lines, line = [], ""
+        for w in kb.text.split(" "):
+            trial = (line + " " + w).strip() if line else w
+            if ar_msg.size(trial)[0] > box.width - int(40 * s) and line:
+                lines.append(line)
+                line = w
+            else:
+                line = trial
+        lines.append(line)
+        lines = lines[-(2 if args.wide else 4):]
+        y = box.y + int(16 * s)
+        last_left = box.right - int(20 * s)
+        for ln in lines:
+            r = text(ar_msg, ln, st.TXT, box.right - int(20 * s), y, "topright") if ln else None
+            last_left = r.left if r else box.right - int(20 * s)
+            y += msg_line_h
+        if int(now * 2) % 2 == 0:                                 # blinking cursor at the end (left side)
+            cy = y - msg_line_h + int(8 * s)
+            pygame.draw.rect(screen, st.TRIG, (last_left - int(8 * s), cy, int(4 * s), msg_line_h - int(12 * s)))
+        if not kb.text:
+            text(mono_m, "tilt to move · nod or look up for rows · bite to type", st.DIMTXT, box.centerx,
+                 box.centery - int(10 * s), "midtop")
+
+        # keyboard grid (row 0 = suggestions)
+        for ri, row in enumerate(kb.rows()):
+            n = len(row)
+            kw = (grid_w - (n - 1) * gap) / n
+            for ci, key in enumerate(row):
+                r = pygame.Rect(int(grid_x + ci * (kw + gap)), top + ri * (row_h + gap), int(kw), row_h)
+                here = (ri, ci) == (kb.row, kb.col)
+                pressed = flash[0] == (ri, ci) and now - flash[1] < 0.25
+                armed = key == SEND and now < kb.send_armed_until
+                if pressed:
+                    pygame.draw.rect(screen, (255, 255, 255), r)
+                elif here:
+                    pygame.draw.rect(screen, st.TRIG, r)
+                elif armed:
+                    pygame.draw.rect(screen, (90, 50, 0), r)
+                else:
+                    pygame.draw.rect(screen, (14, 14, 14), r)
+                    pygame.draw.rect(screen, st.GRID_HI if ri else (60, 60, 70), r, 1)
+                label = LABELS.get(key, key)
+                if key == SEND and armed:
+                    label = "أكيد؟"
+                if not label:
+                    continue
+                col = (0, 0, 0) if (here or pressed) else (st.TXT if ri or key else st.DIMTXT)
+                f = ar_small if (ri == 0 or key in LABELS) else ar_key
+                img = f.render(label, True, col)
+                if img.get_width() > r.width - 8:                 # long suggestion: shrink to fit
+                    img = pygame.transform.smoothscale_by(img, (r.width - 8) / img.get_width())
+                screen.blit(img, img.get_rect(center=r.center))
+            if ri == 0:
+                text(mono_s, "SUGGESTIONS", st.DIMTXT, M, top - int(18 * s))
+
+        # bottom: what your head and jaw are doing right now
+        pygame.draw.rect(screen, (0, 0, 0), pad)
+        pygame.draw.rect(screen, st.GRID_HI, pad, 1)
+        text(mono_s, "HEAD", st.DIMTXT, pad.x + int(8 * s), pad.y + int(5 * s))
+        cx, cy = pad.centerx, pad.centery + int(8 * s)
+        pygame.draw.line(screen, st.GRID, (pad.x + 8, cy), (pad.right - 8, cy), 1)
+        pygame.draw.line(screen, st.GRID, (cx, pad.y + 24), (cx, pad.bottom - 8), 1)
+        hx, hy = nums["head"]
+        pygame.draw.circle(screen, st.HEAD_COL, (int(cx + hx * (pad.width / 2 - 16)),
+                                                int(cy + hy * (pad.height / 2 - 26))), int(10 * s))
+        pygame.draw.rect(screen, (0, 0, 0), meter)
+        pygame.draw.rect(screen, st.GRID_HI, meter, 1)
+        text(mono_s, "BITE", st.DIMTXT, meter.x + int(8 * s), meter.y + int(5 * s))
+        ear = float(max(nums["emg_x"][0], nums["emg_x"][3]))
+        fill = min(1.0, ear / (st.BITE_X * 1.5))
+        bar = pygame.Rect(meter.x + int(10 * s), meter.y + int(30 * s), meter.width - int(20 * s), int(26 * s))
+        pygame.draw.rect(screen, st.GRID_HI, bar, 1)
+        pygame.draw.rect(screen, st.TRIG if ear > st.BITE_X else st.CH_COLORS[0],
+                         (bar.x, bar.y, int(bar.width * fill), bar.height))
+        lx = bar.x + int(bar.width * st.BITE_X / (st.BITE_X * 1.5))
+        pygame.draw.line(screen, (255, 255, 255), (lx, bar.y - 4), (lx, bar.bottom + 4), 1)
+        mins = max(1e-6, (now - t_start) / 60)
+        text(mono_s, f"keys typed {typed}   {typed / mins:4.1f}/min", st.DIMTXT, meter.x + int(10 * s),
+             bar.bottom + int(12 * s))
+        text(mono_s, "TILT <> move   NOD v  BACK ^ row", st.TXT, meter.x + int(10 * s),
+             bar.bottom + int(36 * s))
+        text(mono_s, "BITE type  L-BITE del  R-BITE space", st.TXT, meter.x + int(10 * s),
+             bar.bottom + int(58 * s))
+        if not calibrated:
+            text(mono_m, f"Sit like you'll type, look at the middle... {max(0, CALIBRATE_S - (now - t_start)):2.0f}",
+                 st.TRIG,
+                 meter.x + int(10 * s), bar.bottom + int(86 * s))
+
+        if now - last_data > LOST_AFTER_S:   # no data: say so loudly instead of silently doing nothing
+            lost = pygame.Rect(box.x, top + row_h, box.width, int(150 * s))
+            pygame.draw.rect(screen, (90, 0, 0), lost)
+            pygame.draw.rect(screen, (255, 60, 60), lost, 3)
+            text(mono_l, "HEADBAND LOST", (255, 255, 255), lost.centerx, lost.y + int(26 * s), "midtop")
+            text(mono_m, "Is it on? Battery charged? Restart this app.", (255, 200, 200), lost.centerx,
+                 lost.y + int(84 * s), "midtop")
+
+        label, t_ = toast
+        if label and now - t_ < 1.5:
+            img = mono_l.render(label, True, st.TRIG)
+            screen.blit(img, img.get_rect(center=(box.centerx, box.bottom - int(24 * s))))
+
+        pygame.display.flip()
+        if args.shots and shots < 4 and now - t_start > 10 + shots * 4:
+            pygame.image.save(screen, str(Path(args.shots) / f"keyboard_{shots}.png"))
+            shots += 1
+        if args.max_seconds and now - t_start > args.max_seconds:
+            running = False
+        clock.tick(60)
+
+    pygame.quit()
+    hs.close()
+    print("Saved session to", rec.close())
+
+
+def main():
+    ap = argparse.ArgumentParser(description="NZEUS Mind hands-free keyboard")
+    ap.add_argument("--headset", default="muse-athena")
+    ap.add_argument("--whatsapp", help="phone number with country code (e.g. 965XXXXXXXX): sent messages go there")
+    ap.add_argument("--size", default="720x1280")
+    ap.add_argument("--big", action="store_true", help="full screen height, no title bar (for filming)")
+    ap.add_argument("--wide", action="store_true", help="wide keyboard across the ultrawide (for filming)")
+    ap.add_argument("--demo", default="", help=argparse.SUPPRESS)        # type this text by itself
+    ap.add_argument("--shots", help=argparse.SUPPRESS)
+    ap.add_argument("--max-seconds", type=float, default=0, help=argparse.SUPPRESS)
+    args = ap.parse_args()
+    args.size = tuple(int(v) for v in args.size.lower().split("x"))
+    run(args)
+
+
+if __name__ == "__main__":
+    main()

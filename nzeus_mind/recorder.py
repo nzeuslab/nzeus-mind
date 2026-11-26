@@ -34,7 +34,7 @@ class SessionRecorder:
                      "start_unix": self.t0, "settings": settings or {}, **headset.describe()}
         self._save_info()
 
-        self._events = open(self.folder / "events.csv", "w", newline="")
+        self._events = open(self.folder / "events.csv", "w", newline="", encoding="utf-8")   # Arabic-safe
         self._events_csv = csv.writer(self._events)
         self._events_csv.writerow(["time_s", "unix", "event", "detail"])
         self._strength = open(self.folder / "strength.csv", "w", newline="")
