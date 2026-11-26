@@ -21,7 +21,9 @@ from pathlib import Path
 
 import numpy as np
 
-SESSIONS = Path(__file__).resolve().parent.parent / "recordings" / "sessions"
+from nzeus_mind.paths import RECORDINGS  # noqa: E402  (project folder, or Documents\NZEUS Mind in the .exe)
+
+SESSIONS = RECORDINGS / "sessions"
 
 
 class SessionRecorder:

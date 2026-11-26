@@ -12,7 +12,9 @@ common ones need the fewest moves. Every row is stored LEFT-to-RIGHT as you see 
 from pathlib import Path
 
 WORDS_FILE = Path(__file__).resolve().parent / "arabic_words.txt"
-LEARNED_FILE = Path(__file__).resolve().parent.parent / "recordings" / "keyboard" / "learned_words.txt"
+from nzeus_mind.paths import RECORDINGS  # noqa: E402
+
+LEARNED_FILE = RECORDINGS / "keyboard" / "learned_words.txt"
 
 SPACE, DELETE, SEND = "SPACE", "DELETE", "SEND"
 

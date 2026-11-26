@@ -29,7 +29,7 @@ from nzeus_mind.jaw import JawDetector, THRESHOLD
 from nzeus_mind.recorder import SessionRecorder
 
 # Sensors near the temples, best first. Different headsets name them differently.
-TEMPLE_SENSORS = ["TP9", "TP10", "T7", "T8", "FT7", "FT8", "T3", "T4"]
+from nzeus_mind.device import JAW_SENSORS, pick_two
 CALIBRATE_SECONDS = 5
 UPDATE_EVERY = 0.1          # seconds
 
@@ -106,7 +106,7 @@ def main():
     print(f"A double bite will: {action.label}")
 
     hs = Headset(args.headset)
-    channels = hs.pick_channels(TEMPLE_SENSORS)
+    channels = pick_two(hs, JAW_SENSORS)
     if not channels:
         # Headset has no temple sensors (e.g. the fake one): use the first two so the app still runs
         channels = hs.eeg_names[:2]

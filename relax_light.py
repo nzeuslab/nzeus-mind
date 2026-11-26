@@ -20,7 +20,7 @@ from nzeus_mind.device import Headset
 from nzeus_mind.recorder import SessionRecorder
 from nzeus_mind.relax import RelaxMeter, WINDOW
 
-BACK_SENSORS = ["TP9", "TP10", "O1", "O2", "P7", "P8", "T7", "T8"]   # alpha is strongest at the back/sides
+from nzeus_mind.device import RELAX_SENSORS, pick_two   # alpha is strongest at the back/sides
 CAL_SECONDS = 20
 UPDATE_EVERY = 0.5
 LIGHT_EVERY = 1.0           # seconds between colour changes (the lights don't like floods)
@@ -74,7 +74,7 @@ def main():
         lights = GoveeLights()
 
     hs = Headset(args.headset)
-    channels = hs.pick_channels(BACK_SENSORS) or hs.eeg_names[:2]
+    channels = pick_two(hs, RELAX_SENSORS)
     if not args.go:
         input("Headset on and powered? Press Enter to connect...")
     hs.connect()

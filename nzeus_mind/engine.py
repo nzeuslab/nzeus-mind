@@ -17,13 +17,12 @@ import numpy as np
 import nzeus_mind.jaw as jaw_settings
 from nzeus_mind.actions import make_action
 from nzeus_mind.colors import relax_color
-from nzeus_mind.device import Headset
+from nzeus_mind.device import JAW_SENSORS, RELAX_SENSORS, Headset, pick_two
+from nzeus_mind.device import label as device_label
 from nzeus_mind.jaw import JawDetector
 from nzeus_mind.recorder import SessionRecorder
 from nzeus_mind.relax import RelaxMeter, WINDOW as RELAX_WINDOW
 
-TEMPLE_SENSORS = ["TP9", "TP10", "T7", "T8", "FT7", "FT8", "T3", "T4"]
-BACK_SENSORS = ["TP9", "TP10", "O1", "O2", "P7", "P8", "T7", "T8"]
 TICK = 0.1                 # seconds between headset reads
 RELAX_EVERY = 0.5          # seconds between relax readings
 LIGHT_EVERY = 1.0          # seconds between light colour changes
@@ -67,13 +66,13 @@ class Engine:
     def say(self, text):
         self.log.put(time.strftime("%H:%M:%S  ") + text)
 
-    def connect(self, headset="muse-athena"):
+    def connect(self, headset="muse-athena", address=""):
         if self.state != "disconnected":
             return
         self.state = "connecting"
         self.headset_name = headset
         self._stop.clear()
-        self._thread = threading.Thread(target=self._run, args=(headset,), daemon=True)
+        self._thread = threading.Thread(target=self._run, args=(headset, address), daemon=True)
         self._thread.start()
 
     def disconnect(self):
@@ -113,14 +112,15 @@ class Engine:
 
     # ---------- background thread ----------
 
-    def _run(self, headset):
+    def _run(self, headset, address=""):
         try:
-            self.say(f"Connecting to {headset} ...")
-            hs = Headset(headset)
+            self.say(f"Connecting to {device_label(headset)} ...")
+            hs = Headset(headset, address=address or None)
             hs.connect()
             self._hs = hs
-            self._jaw_ch = hs.pick_channels(TEMPLE_SENSORS) or hs.eeg_names[:2]
-            self._relax_ch = hs.pick_channels(BACK_SENSORS) or hs.eeg_names[:2]
+            self.say(f"Sensors: {', '.join(hs.eeg_names)}" + ("" if hs.has_motion else "  (no motion sensor)"))
+            self._jaw_ch = pick_two(hs, JAW_SENSORS)
+            self._relax_ch = pick_two(hs, RELAX_SENSORS)
             settings = {k: getattr(jaw_settings, k) for k in
                         ["THRESHOLD", "RELEASE", "PEAK_DROP", "REARM", "MIN_BITE", "MAX_BITE",
                          "DOUBLE_WINDOW", "QUIET_BEFORE", "QUIET_AFTER", "LOCKOUT", "LAST"]}

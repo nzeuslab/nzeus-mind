@@ -18,7 +18,7 @@ from nzeus_mind.device import Headset
 from nzeus_mind.jaw import JawDetector
 from nzeus_mind.recorder import SessionRecorder
 
-TEMPLE_SENSORS = ["TP9", "TP10", "T7", "T8", "FT7", "FT8", "T3", "T4"]
+from nzeus_mind.device import JAW_SENSORS, pick_two
 UPDATE_EVERY = 0.1
 
 # (name, seconds, what to do, should it click?)
@@ -46,7 +46,7 @@ def main():
     args = ap.parse_args()
 
     hs = Headset(args.headset)
-    channels = hs.pick_channels(TEMPLE_SENSORS) or hs.eeg_names[:2]
+    channels = pick_two(hs, JAW_SENSORS)
     input("Headset on and powered? Press Enter to connect...")
     hs.connect()
     settings = {k: getattr(jaw, k) for k in

@@ -33,8 +33,9 @@ import numpy as np
 import signal_test as st
 from nzeus_mind.keyboard import DELETE, LETTER_ROWS, SEND, SPACE, Keyboard
 
-ROOT = Path(__file__).resolve().parent
-OUTBOX = ROOT / "recordings" / "keyboard" / "outbox.txt"
+from nzeus_mind.paths import RECORDINGS  # noqa: E402  (project folder, or Documents\NZEUS Mind in the .exe)
+
+OUTBOX = RECORDINGS / "keyboard" / "outbox.txt"
 CALIBRATE_S = 8.0          # sit still at the start: measures your quiet level + head position
 REPEAT_FIRST = 0.7         # holding a tilt: first repeat after 0.7 s...
 REPEAT_EVERY = 0.45        # ...then every 0.45 s
@@ -86,11 +87,11 @@ def send_whatsapp(number, text):
     threading.Thread(target=press_enter, daemon=True).start()
 
 
-def scan_in_thread(max_s):
+def scan_in_thread(max_s, kind):
     """Look for the headband from a background thread. (Windows refuses a Bluetooth scan from the
     window's own thread: "callbacks are not working" - that broke the first auto-reconnect.)"""
     result = {}
-    t = threading.Thread(target=lambda: result.update(ok=st.wait_for_headband(max_s=max_s)), daemon=True)
+    t = threading.Thread(target=lambda: result.update(ok=st.wait_for_headband(max_s=max_s, kind=kind)), daemon=True)
     t.start()
     t.join(max_s + 15)
     return result.get("ok", False)
@@ -195,7 +196,7 @@ def run(args):
     from nzeus_mind.device import Headset
     from nzeus_mind.recorder import SessionRecorder
 
-    if args.headset != "fake" and not st.wait_for_headband():
+    if args.headset != "fake" and not st.wait_for_headband(kind=args.headset):
         return
     hs = Headset(args.headset)
     print("Connecting the headband (Bluetooth)...")
@@ -211,6 +212,10 @@ def run(args):
                 return
             time.sleep(3)
             hs = Headset(args.headset)
+    if not hs.has_motion:
+        print(f"The hands-free keyboard moves with head tilts, and the {hs.kind} has no motion sensor.")
+        hs.close()
+        return
     names = hs.pick_channels(["TP9", "AF7", "AF8", "TP10"]) or hs.eeg_names[:4]
     fs = hs.sample_rate
     rec = SessionRecorder("keyboard", hs, settings={"channels": names, "calibrate_s": CALIBRATE_S})
@@ -362,7 +367,7 @@ def run(args):
             except Exception:
                 pass
             try:
-                if scan_in_thread(30):
+                if scan_in_thread(30, args.headset):
                     hs = Headset(args.headset)
                     hs.connect()
                     last_data = time.time()
@@ -377,9 +382,9 @@ def run(args):
         eeg_new = new.get("eeg")
         if eeg_new is not None and eeg_new.size:
             last_data = now                  # headband still sending (see "HEADBAND LOST" below)
-        mo = new.get("motion")
-        if mo is not None and mo.size:
-            for col in mo[1:7].T:
+        mo = hs.motion(new)                  # accel x,y,z + gyro x,y,z, from whichever stream has them
+        if mo is not None:
+            for col in mo.T:
                 motion_buf.append(col)
         nums = {"emg_x": np.zeros(4), "head": (0.0, 0.0)}
         if hs.recent is not None and hs.recent.shape[1] >= 2 * fs:

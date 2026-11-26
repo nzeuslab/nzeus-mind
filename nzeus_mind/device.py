@@ -2,10 +2,12 @@
 Talks to the EEG headset through BrainFlow, so the rest of NZEUS Mind never
 has to care which headset you own.
 
-    hs = Headset("muse-athena")     # or "fake" to test without a headset
+    hs = Headset("muse-athena")                 # or "fake" to test without a headset
+    hs = Headset("cyton", address="COM3")       # headsets on a USB dongle need its COM port
     hs.connect()
     new = hs.poll()                 # collect everything that arrived since last time
     window = hs.latest_eeg(["TP9", "TP10"], seconds=1.0)   # microvolts
+    head = hs.motion(new)           # accel x,y,z + gyro x,y,z (6 x n), or None without a motion sensor
     hs.close()
 
 poll() empties BrainFlow's queue each time. The newest few seconds of EEG are kept
@@ -18,13 +20,39 @@ from pathlib import Path
 import numpy as np
 from brainflow.board_shim import BoardIds, BoardShim, BrainFlowInputParams, BrainFlowPresets
 
-# Friendly names -> BrainFlow board numbers. Add more headsets here.
+from nzeus_mind.paths import load_settings
+
+# Every headset the app offers: short name -> (name on screen, BrainFlow board, how it connects).
+# How it connects decides what the "address" box means:
+#   "mac"    Bluetooth address, like 00:55:DA:12:34:56 (optional for most: BrainFlow searches by name)
+#   "port"   the USB dongle's COM port, like COM3 (needed)
+#   "serial" the device's serial number / ID (optional, except the Neurosity Crown)
+#   "none"   nothing to fill in
+# Only the Muse S Athena has been tried on real hardware; the others use BrainFlow's own support for them.
 HEADSETS = {
-    "muse-athena": BoardIds.MUSE_S_ATHENA_BOARD,
-    "muse-s": BoardIds.MUSE_S_BOARD,
-    "muse-2": BoardIds.MUSE_2_BOARD,
-    "fake": BoardIds.SYNTHETIC_BOARD,      # built-in pretend headset for testing
+    "muse-athena":     ("Muse S Athena",               "MUSE_S_ATHENA_BOARD",   "mac"),
+    "muse-s":          ("Muse S (Gen 2)",              "MUSE_S_BOARD",          "mac"),
+    "muse-2":          ("Muse 2",                      "MUSE_2_BOARD",          "mac"),
+    "muse-2016":       ("Muse (2016)",                 "MUSE_2016_BOARD",       "mac"),
+    "muse-s-dongle":   ("Muse S + BLED112 dongle",     "MUSE_S_BLED_BOARD",     "port"),
+    "muse-2-dongle":   ("Muse 2 + BLED112 dongle",     "MUSE_2_BLED_BOARD",     "port"),
+    "ganglion":        ("OpenBCI Ganglion",            "GANGLION_NATIVE_BOARD", "mac"),
+    "ganglion-dongle": ("OpenBCI Ganglion + dongle",   "GANGLION_BOARD",        "port"),
+    "cyton":           ("OpenBCI Cyton",               "CYTON_BOARD",           "port"),
+    "cyton-daisy":     ("OpenBCI Cyton + Daisy",       "CYTON_DAISY_BOARD",     "port"),
+    "brainbit":        ("BrainBit",                    "BRAINBIT_BOARD",        "serial"),
+    "unicorn":         ("g.tec Unicorn",               "UNICORN_BOARD",         "serial"),
+    "enophone":        ("Enophone",                    "ENOPHONE_BOARD",        "mac"),
+    "crown":           ("Neurosity Crown",             "CROWN_BOARD",           "serial"),
+    "fake":            ("Simulated headset (test)",    "SYNTHETIC_BOARD",       "none"),
 }
+# keep only the headsets this BrainFlow version knows
+HEADSETS = {k: v for k, v in HEADSETS.items() if hasattr(BoardIds, v[1])}
+ADDRESS_NEEDED = {"crown"}       # can't connect at all without the address box filled in
+
+# What to type in the address box, per connection type (shown in the app)
+ADDRESS_HINT = {"mac": "Bluetooth address (optional)", "port": "COM port, e.g. COM3",
+                "serial": "serial number (optional)", "none": ""}
 
 # BrainFlow splits some headsets into several data streams ("presets").
 # On the Muse Athena: default = EEG, auxiliary = motion, ancillary = light sensors + battery.
@@ -36,40 +64,95 @@ PRESETS = {
 
 KEEP_SECONDS = 10          # how much recent EEG to keep for the detectors
 
-# Private file with this headset's Bluetooth address (never uploaded to GitHub)
+# Which sensors each feature prefers, best first (headsets name their sensor spots differently).
+# A jaw clench is a muscle signal: strongest near the temples/ears, also seen on the forehead.
+JAW_SENSORS = ["TP9", "TP10", "T7", "T8", "FT7", "FT8", "T3", "T4", "A1", "A2", "F7", "F8", "Fp1", "Fp2",
+               "AF7", "AF8", "F5", "F6"]
+# Alpha waves (relaxed, eyes closed) are strongest at the back of the head, then the sides.
+RELAX_SENSORS = ["O1", "O2", "Oz", "PO7", "PO8", "PO3", "PO4", "P7", "P8", "Pz", "TP9", "TP10", "T7", "T8",
+                 "T3", "T4", "CP3", "CP4"]
+
+
+def pick_two(hs, wanted):
+    """The two best sensors this headset has for a feature (falls back to its first two)."""
+    return (hs.pick_channels(wanted) or hs.eeg_names)[:2]
+
+# Older private file with this Muse's Bluetooth address (from before the app had an address box)
 MY_HEADSET_FILE = Path(__file__).resolve().parent.parent / "my_muse.json"
 
 
+def label(kind):
+    return HEADSETS[kind][0]
+
+
+def connection(kind):
+    return HEADSETS[kind][2]
+
+
+def saved_address(kind):
+    """The address typed in the app last time for this headset ('' if none)."""
+    address = load_settings().get("addresses", {}).get(kind, "")
+    if not address and kind == "muse-athena" and MY_HEADSET_FILE.exists():
+        address = json.loads(MY_HEADSET_FILE.read_text()).get("ble_mac", "")
+    return address
+
+
 class Headset:
-    def __init__(self, kind="muse-athena", mac=None):
+    def __init__(self, kind="muse-athena", address=None, mac=None):
         if kind not in HEADSETS:
             raise ValueError(f"Unknown headset '{kind}'. Choose from: {', '.join(HEADSETS)}")
         self.kind = kind
-        self.board_id = HEADSETS[kind].value
+        self.board_id = getattr(BoardIds, HEADSETS[kind][1]).value
+        how = connection(kind)
+        address = (address or mac or saved_address(kind) or "").strip()
 
-        # The Athena advertises with no name, so we connect by its address.
-        if mac is None and MY_HEADSET_FILE.exists():
-            mac = json.loads(MY_HEADSET_FILE.read_text()).get("ble_mac")
         params = BrainFlowInputParams()
-        if mac and kind != "fake":
+        if how == "mac" and address:
             # BrainFlow lists addresses in lowercase and compares letter-for-letter,
             # so "00:55:DA:..." never matches "00:55:da:...". Always send lowercase.
-            params.mac_address = mac.lower()
+            params.mac_address = address.lower()
+        elif how == "port":
+            if not address:
+                raise ValueError(f"{label(kind)} needs its dongle's COM port (like COM3): see Device Manager > Ports")
+            params.serial_port = address.upper()
+        elif how == "serial":
+            if not address and kind in ADDRESS_NEEDED:
+                raise ValueError(f"{label(kind)} needs its device ID in the address box")
+            params.serial_number = address
         params.timeout = 20                  # seconds to wait while connecting
+        self.address = address
 
         BoardShim.disable_board_logger()     # keep the screen clean
         self.board = BoardShim(self.board_id, params)
 
         self.sample_rate = BoardShim.get_sampling_rate(self.board_id)
         self.eeg_rows = BoardShim.get_eeg_channels(self.board_id)   # rows in BrainFlow's data table
-        self.eeg_names = BoardShim.get_eeg_names(self.board_id)     # e.g. TP9, AF7, AF8, TP10
+        try:
+            self.eeg_names = BoardShim.get_eeg_names(self.board_id)  # e.g. TP9, AF7, AF8, TP10
+        except Exception:
+            # some headsets (OpenBCI Ganglion) have no fixed sensor positions: number them instead
+            self.eeg_names = [f"Ch{i + 1}" for i in range(len(self.eeg_rows))]
 
         # Which of the streams this headset has. Ask BrainFlow for its list: asking about a
         # stream that doesn't exist leaves BrainFlow unable to start (found the hard way).
         available = set(BoardShim.get_board_presets(self.board_id))
         self.streams = {name: p for name, p in PRESETS.items() if int(p) in available}
 
+        # Where the motion sensor's numbers are (Muse: own stream; OpenBCI: inside the EEG stream)
+        self.motion_stream, self.accel_rows, self.gyro_rows = None, [], []
+        for name, preset in self.streams.items():
+            descr = BoardShim.get_board_descr(self.board_id, preset)
+            if descr.get("accel_channels"):
+                self.motion_stream = name
+                self.accel_rows = descr["accel_channels"][:3]
+                self.gyro_rows = descr.get("gyro_channels", [])[:3]
+                break
+
         self.recent = None                   # newest KEEP_SECONDS of EEG-stream data (all rows)
+
+    @property
+    def has_motion(self):
+        return self.motion_stream is not None
 
     def describe(self):
         """Everything a recording needs to be read back later."""
@@ -100,6 +183,16 @@ class Headset:
             self.recent = eeg if self.recent is None else np.hstack([self.recent, eeg])
             self.recent = self.recent[:, -KEEP_SECONDS * self.sample_rate:]
         return new
+
+    def motion(self, new):
+        """Head motion from one poll(): accel x,y,z + gyro x,y,z as a (6 x samples) array.
+        Headsets without a gyro get zeros there. None if this headset has no motion sensor or nothing arrived."""
+        data = new.get(self.motion_stream) if self.motion_stream else None
+        if data is None or not data.size:
+            return None
+        acc = data[self.accel_rows]
+        gyr = data[self.gyro_rows] if len(self.gyro_rows) == 3 else np.zeros_like(acc)
+        return np.vstack([acc, gyr])
 
     def pick_channels(self, wanted):
         """Return the wanted channel names this headset actually has, in order."""

@@ -7,13 +7,19 @@ your relax level. Every session is recorded automatically.
 
 Run:  .venv\Scripts\python.exe nzeus_mind_app.py
       .venv\Scripts\python.exe nzeus_mind_app.py --headset fake   (test without a headset)
+      .venv\Scripts\python.exe nzeus_mind_app.py --keyboard       (the hands-free keyboard; the .exe uses this)
 """
 import argparse
+import subprocess
+import sys
+from pathlib import Path
 
 import customtkinter as ctk
 
 from nzeus_mind.actions import CHOICES
 from nzeus_mind.colors import relax_color
+from nzeus_mind.device import ADDRESS_HINT, HEADSETS, connection, label, saved_address
+from nzeus_mind.paths import FROZEN, load_settings, save_settings
 from nzeus_mind.engine import Engine, JAW_CAL_SECONDS, RELAX_CAL_SECONDS
 from nzeus_mind.jaw import THRESHOLD
 
@@ -21,7 +27,7 @@ from nzeus_mind.jaw import THRESHOLD
 BG, CARD, TEXT, DIM = "#0d1117", "#161b22", "#e6edf3", "#8b949e"
 CYAN, RED, GREEN, AMBER = "#22d3ee", "#f85149", "#3fb950", "#f0a020"
 TRACK = "#21262d"          # empty part of the meters
-HEADSETS = ["muse-athena", "muse-s", "muse-2", "fake"]
+LABEL_TO_KIND = {label(k): k for k in HEADSETS}     # the drop-down shows names, the code uses short keys
 
 
 def hex_color(rgb):
@@ -48,13 +54,14 @@ class App(ctk.CTk):
         ctk.set_appearance_mode("dark")
         self.engine = Engine()
         self.title("NZEUS Mind")
-        self.geometry("940x640")
-        self.minsize(860, 600)
+        self.geometry("960x700")
+        self.minsize(900, 660)
         self.configure(fg_color=BG)
         self.grid_columnconfigure((0, 1), weight=1, uniform="cards")
-        self.grid_rowconfigure(3, weight=1)
+        self.grid_rowconfigure(4, weight=1)
 
         self._header(headset)
+        self._headset_row(headset)
         self._banner()
         self._jaw_card()
         self._relax_card()
@@ -76,24 +83,63 @@ class App(ctk.CTk):
         self.status.grid(row=0, column=1, sticky="w", padx=18)
         self.battery = ctk.CTkLabel(bar, text="", font=ui_font(14), text_color=DIM)
         self.battery.grid(row=0, column=2, padx=10)
-        self.headset = ctk.CTkOptionMenu(bar, values=HEADSETS, width=140, fg_color="#21262d",
-                                         button_color="#30363d", button_hover_color="#3d444d",
-                                         dropdown_fg_color=CARD)
-        self.headset.set(headset)
-        self.headset.grid(row=0, column=3, padx=8)
         self.connect_btn = ctk.CTkButton(bar, text="Connect", width=120, fg_color=CYAN, text_color=BG,
                                          hover_color="#67e8f9", command=self._toggle_connect)
         self.connect_btn.grid(row=0, column=4)
+
+    def _headset_row(self, headset):
+        """Which headset + its address (Bluetooth address, COM port or serial number, depending on the headset)."""
+        row = ctk.CTkFrame(self, fg_color=BG)
+        row.grid(row=1, column=0, columnspan=2, sticky="ew", padx=20, pady=(0, 2))
+        row.grid_columnconfigure(3, weight=1)
+        ctk.CTkLabel(row, text="Headset", font=ui_font(13), text_color=DIM).grid(row=0, column=0, padx=(0, 8))
+        self.headset = ctk.CTkOptionMenu(row, values=list(LABEL_TO_KIND), width=230, fg_color="#21262d",
+                                         button_color="#30363d", button_hover_color="#3d444d",
+                                         dropdown_fg_color=CARD, command=lambda _: self._headset_changed())
+        self.headset.set(label(headset))
+        self.headset.grid(row=0, column=1)
+        self.address = ctk.CTkEntry(row, width=230, fg_color="#21262d", border_color="#30363d", text_color=TEXT)
+        self.address.grid(row=0, column=2, padx=8)
+        self.keyboard_btn = ctk.CTkButton(row, text="Hands-free keyboard", width=170, fg_color="#21262d",
+                                          hover_color="#30363d", command=self._open_keyboard)
+        self.keyboard_btn.grid(row=0, column=4, sticky="e")
+        self._headset_changed()
+
+    def _kind(self):
+        return LABEL_TO_KIND[self.headset.get()]
+
+    def _headset_changed(self):
+        """Show the address box only when this headset uses one, with what to type in it."""
+        kind = self._kind()
+        how = connection(kind)
+        self.address.delete(0, "end")
+        if how == "none":
+            self.address.grid_remove()
+            return
+        self.address.grid()
+        self.address.configure(placeholder_text=ADDRESS_HINT[how])
+        if saved_address(kind):
+            self.address.insert(0, saved_address(kind))
+        else:
+            self.focus()                     # let the grey hint show
+
+    def _remember(self):
+        """Save the chosen headset and its address for next time (and for the keyboard)."""
+        settings = load_settings()
+        settings["headset"] = self._kind()
+        if connection(self._kind()) != "none":
+            settings.setdefault("addresses", {})[self._kind()] = self.address.get().strip()
+        save_settings(settings)
 
     def _banner(self):
         self.banner = ctk.CTkLabel(self, text="Turn on the headset, put it on, then press Connect.",
                                    font=ui_font(16), text_color=TEXT, fg_color=CARD,
                                    corner_radius=10, height=44)
-        self.banner.grid(row=1, column=0, columnspan=2, sticky="ew", padx=20, pady=6)
+        self.banner.grid(row=2, column=0, columnspan=2, sticky="ew", padx=20, pady=6)
 
     def _card(self, column, title):
         card = ctk.CTkFrame(self, fg_color=CARD, corner_radius=14)
-        card.grid(row=2, column=column, sticky="nsew", padx=(20 if column == 0 else 8, 8 if column == 0 else 20), pady=8)
+        card.grid(row=3, column=column, sticky="nsew", padx=(20 if column == 0 else 8, 8 if column == 0 else 20), pady=8)
         card.grid_columnconfigure(0, weight=1)
         top = ctk.CTkFrame(card, fg_color=CARD)
         top.grid(row=0, column=0, sticky="ew", padx=18, pady=(16, 4))
@@ -164,16 +210,32 @@ class App(ctk.CTk):
     def _log_box(self):
         self.log = ctk.CTkTextbox(self, height=120, fg_color=CARD, text_color=DIM, font=("Consolas", 12),
                                   corner_radius=12)
-        self.log.grid(row=3, column=0, columnspan=2, sticky="nsew", padx=20, pady=(6, 18))
+        self.log.grid(row=4, column=0, columnspan=2, sticky="nsew", padx=20, pady=(6, 18))
         self.log.configure(state="disabled")
 
     # ---------- actions ----------
 
     def _toggle_connect(self):
         if self.engine.state == "disconnected":
-            self.engine.connect(self.headset.get())
+            self._remember()
+            address = self.address.get().strip() if connection(self._kind()) != "none" else ""
+            self.engine.connect(self._kind(), address)
         else:
             self.engine.disconnect()
+
+    def _open_keyboard(self):
+        """Open the hands-free keyboard in its own window. A headset talks to one program at a time,
+        so this window lets go of it first."""
+        if self.engine.state != "disconnected":
+            self.engine.say("Disconnect first: the headset can only talk to one program at a time.")
+            return
+        self._remember()
+        if FROZEN:                           # the .exe starts itself in keyboard mode
+            cmd = [sys.executable, "--keyboard", "--headset", self._kind()]
+        else:
+            cmd = [sys.executable, str(Path(__file__).resolve().parent / "type_hands_free.py"), "--headset", self._kind()]
+        subprocess.Popen(cmd)
+        self.engine.say("Opening the hands-free keyboard (it connects to the headset by itself).")
 
     def _toggle_lights(self):
         if not self.engine.set_drive_lights(bool(self.lights_box.get())):
@@ -198,6 +260,8 @@ class App(ctk.CTk):
         self.status.configure(text=f"●  {e.state.capitalize()}", text_color=colors[e.state])
         self.connect_btn.configure(text="Disconnect" if e.state != "disconnected" else "Connect")
         self.headset.configure(state="disabled" if e.state != "disconnected" else "normal")
+        self.address.configure(state="disabled" if e.state != "disconnected" else "normal")
+        self.keyboard_btn.configure(state="disabled" if e.state != "disconnected" else "normal")
         self.battery.configure(text=f"battery {e.battery:.0f} %" if e.battery is not None else "")
         busy = e.state != "running"
         self.jaw_cal.configure(state="disabled" if busy else "normal")
@@ -247,16 +311,34 @@ class App(ctk.CTk):
         self.after(100, self._refresh)
 
 
+def keyboard_mode():
+    """NZEUS Mind.exe --keyboard: run the hands-free keyboard. It prints its progress ("looking for the
+    headband...") before its window opens, so give it a console window to print into."""
+    sys.argv.remove("--keyboard")
+    if FROZEN:
+        import ctypes
+        ctypes.windll.kernel32.AllocConsole()
+        sys.stdout = sys.stderr = open("CONOUT$", "w", encoding="utf-8", buffering=1)
+    import type_hands_free
+    try:
+        type_hands_free.main()
+    except Exception as e:                   # keep the message on screen instead of closing at once
+        print("Problem:", e)
+    if FROZEN:
+        input("Press Enter to close this window.")
+
+
 def main():
+    if "--keyboard" in sys.argv:
+        keyboard_mode()
+        return
     ap = argparse.ArgumentParser()
-    ap.add_argument("--headset", default="muse-athena", choices=HEADSETS)
+    ap.add_argument("--headset", default=load_settings().get("headset", "muse-athena"), choices=list(HEADSETS))
     ap.add_argument("--screenshot", help=argparse.SUPPRESS)          # for automatic visual checks
     ap.add_argument("--demo", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
     app = App(args.headset)
     if args.demo or args.screenshot:
-        import sys
-        from pathlib import Path
         sys.path.insert(0, str(Path(__file__).parent / "tests"))
         import app_selftest
         app_selftest.drive(app, args.screenshot)

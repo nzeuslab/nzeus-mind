@@ -341,12 +341,16 @@ class Live:
         return out
 
 
-def wait_for_headband(max_s=120):
+def wait_for_headband(max_s=120, kind="muse-athena"):
     """Look for the headband over Bluetooth until it shows up (it switches itself off when idle).
-    Windows also connects more reliably right after a scan has seen it."""
+    Windows also connects more reliably right after a scan has seen it.
+    Only for Bluetooth headsets with a known address; others go straight to connecting."""
     import asyncio
     from bleak import BleakScanner
-    mac = json.loads((ROOT / "my_muse.json").read_text())["ble_mac"]
+    from nzeus_mind.device import connection, saved_address
+    mac = saved_address(kind)
+    if connection(kind) != "mac" or not mac:
+        return True
     print("Looking for the headband... (switch it on: press the button until the light comes on)")
     end = time.time() + max_s
     while time.time() < end:
@@ -364,7 +368,7 @@ def run(args):
     from nzeus_mind.recorder import SessionRecorder
 
     # ----- connect -----
-    if args.headset != "fake" and not wait_for_headband():
+    if args.headset != "fake" and not wait_for_headband(kind=args.headset):
         return
     hs = Headset(args.headset)
     print("Connecting the headband (Bluetooth)... USB unplugged, phone app closed.")
@@ -478,9 +482,9 @@ def run(args):
         # ----- data -----
         new = hs.poll()
         rec.add_data(new)
-        mo = new.get("motion")
-        if mo is not None and mo.size:
-            for col in mo[1:7].T:                              # accel x,y,z + gyro x,y,z
+        mo = hs.motion(new)                                    # accel x,y,z + gyro x,y,z (None: no motion sensor)
+        if mo is not None:
+            for col in mo.T:
                 motion_buf.append(col)
         reading, screen_nums = None, {"emg_x": np.zeros(4), "eye": (0, 0), "head": (0, 0), "gyro": 0}
         eeg = None
