@@ -365,7 +365,9 @@ def keyboard_mode():
     sys.argv.remove("--keyboard")
     if FROZEN:
         import ctypes
+        before = ctypes.windll.user32.GetForegroundWindow()     # the app you were in
         ctypes.windll.kernel32.AllocConsole()
+        ctypes.windll.user32.SetForegroundWindow(before)        # the log window must not take the focus from it
         ctypes.windll.kernel32.SetConsoleTitleW("NZEUS Mind - keyboard log")   # starts with NZEUS Mind: never typed into
         sys.stdout = sys.stderr = open("CONOUT$", "w", encoding="utf-8", buffering=1)
     import time
