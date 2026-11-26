@@ -31,7 +31,7 @@ HANDS-FREE KEYBOARD (Arabic) - TYPES INTO ANY APP (needs a headset with a motion
 - Tilt left/right = move, nod down / head back = row, bite = type,
   left-side bite = delete, right-side bite = space, top row = word suggestions,
   SEND = bite twice within 3 s = presses Enter (sends in chat apps).
-- What you type is not saved anywhere. Close the keyboard with its X.
+- Your messages are not saved (only new words, for suggestions). Close the keyboard with its X.
 
 YOUR DATA
 Recordings are saved in Documents\NZEUS Mind. They never leave your PC.

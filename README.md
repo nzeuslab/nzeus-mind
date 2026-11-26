@@ -99,7 +99,7 @@ Press **Hands-free keyboard** (disconnect first: it connects to the headset by i
 
 Close the keyboard with its window's **X**. Words you send often are learned and suggested first next time.
 
-**Privacy:** what you type into other apps is not saved anywhere. The session recording only notes *that* a key was pressed (for tuning the detection), never *which* key.
+**Privacy:** your messages are not saved. Two things stay on your PC: new words you send are added to your word-suggestion list (`recordings\keyboard\learned_words.txt`, delete it any time), and the session recording notes *that* a key was pressed (for tuning the detection), never *which* key.
 
 **Keep the text in the keyboard window instead** (the older mode, code version): `type_hands_free.py --type-into window`. Then SEND copies the message to the clipboard and saves it in `recordings\keyboard\outbox.txt`, and `--whatsapp <number>` also sends it to that WhatsApp chat.
 
