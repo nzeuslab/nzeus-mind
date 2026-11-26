@@ -114,7 +114,7 @@ class Engine:
 
     def _run(self, headset, address=""):
         try:
-            self.say(f"Connecting to {device_label(headset)} ...")
+            self.say(f"Connecting to {device_label(headset)}" + (f" ({address})" if address else "") + " ...")
             hs = Headset(headset, address=address or None)
             hs.connect()
             self._hs = hs

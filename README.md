@@ -16,7 +16,7 @@ No headset yet? Pick **Simulated headset (test)** to look around.
 
 | Headset | What to put in the address box |
 |---|---|
-| Muse S Athena | its Bluetooth address (it doesn't show its name to Windows) |
+| Muse S Athena | its Bluetooth address: turn it on and press **Find** (it doesn't show its name to Windows) |
 | Muse S (Gen 2), Muse 2, Muse (2016) | nothing (optional: Bluetooth address) |
 | Muse S / Muse 2 with a BLED112 dongle | the dongle's COM port, e.g. `COM3` |
 | OpenBCI Ganglion | nothing (optional: Bluetooth address); with the dongle: its COM port |
@@ -26,7 +26,7 @@ No headset yet? Pick **Simulated headset (test)** to look around.
 | Neurosity Crown | its device ID |
 | Simulated headset (test) | nothing |
 
-Only the **Muse S Athena** has been tested on real hardware so far; the others connect through [BrainFlow](https://brainflow.org)'s own support for them. If yours works (or doesn't), please open an issue. The hands-free keyboard needs a headset with a motion sensor (Muse, OpenBCI, Unicorn).
+Only the **Muse S Athena** has been tested on real hardware so far; the others connect through [BrainFlow](https://brainflow.org)'s own support for them. If yours works (or doesn't), please open an issue. The **Find** button searches Bluetooth for Muse, Ganglion and Enophone headsets and fills in the address. The hands-free keyboard needs a headset with a motion sensor (Muse, OpenBCI, Unicorn).
 
 > Not affiliated with or endorsed by Interaxon Inc., the maker of Muse. "Muse" is their trademark.
 >

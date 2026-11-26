@@ -12,13 +12,14 @@ Run:  .venv\Scripts\python.exe nzeus_mind_app.py
 import argparse
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import customtkinter as ctk
 
 from nzeus_mind.actions import CHOICES
 from nzeus_mind.colors import relax_color
-from nzeus_mind.device import ADDRESS_HINT, HEADSETS, connection, label, saved_address
+from nzeus_mind.device import ADDRESS_HINT, HEADSETS, connection, find_bluetooth, label, saved_address
 from nzeus_mind.paths import FROZEN, load_settings, save_settings
 from nzeus_mind.engine import Engine, JAW_CAL_SECONDS, RELAX_CAL_SECONDS
 from nzeus_mind.jaw import THRESHOLD
@@ -91,7 +92,7 @@ class App(ctk.CTk):
         """Which headset + its address (Bluetooth address, COM port or serial number, depending on the headset)."""
         row = ctk.CTkFrame(self, fg_color=BG)
         row.grid(row=1, column=0, columnspan=2, sticky="ew", padx=20, pady=(0, 2))
-        row.grid_columnconfigure(3, weight=1)
+        row.grid_columnconfigure(4, weight=1)
         ctk.CTkLabel(row, text="Headset", font=ui_font(13), text_color=DIM).grid(row=0, column=0, padx=(0, 8))
         self.headset = ctk.CTkOptionMenu(row, values=list(LABEL_TO_KIND), width=230, fg_color="#21262d",
                                          button_color="#30363d", button_hover_color="#3d444d",
@@ -99,10 +100,13 @@ class App(ctk.CTk):
         self.headset.set(label(headset))
         self.headset.grid(row=0, column=1)
         self.address = ctk.CTkEntry(row, width=230, fg_color="#21262d", border_color="#30363d", text_color=TEXT)
-        self.address.grid(row=0, column=2, padx=8)
+        self.address.grid(row=0, column=2, padx=(8, 4))
+        self.find_btn = ctk.CTkButton(row, text="Find", width=60, fg_color="#21262d", hover_color="#30363d",
+                                      command=self._find)
+        self.find_btn.grid(row=0, column=3, sticky="w")
         self.keyboard_btn = ctk.CTkButton(row, text="Hands-free keyboard", width=170, fg_color="#21262d",
                                           hover_color="#30363d", command=self._open_keyboard)
-        self.keyboard_btn.grid(row=0, column=4, sticky="e")
+        self.keyboard_btn.grid(row=0, column=5, sticky="e")
         self._headset_changed()
 
     def _kind(self):
@@ -113,6 +117,10 @@ class App(ctk.CTk):
         kind = self._kind()
         how = connection(kind)
         self.address.delete(0, "end")
+        if how == "mac":
+            self.find_btn.grid()
+        else:
+            self.find_btn.grid_remove()          # only Bluetooth headsets can be searched for
         if how == "none":
             self.address.grid_remove()
             return
@@ -122,6 +130,37 @@ class App(ctk.CTk):
             self.address.insert(0, saved_address(kind))
         else:
             self.focus()                     # let the grey hint show
+
+    def _find(self):
+        """Search for the chosen headset over Bluetooth and put its address in the box.
+        The search runs in the background: Windows refuses a Bluetooth scan from the window's own thread."""
+        kind = self._kind()
+        self.find_btn.configure(state="disabled", text="...")
+        self.engine.say(f"Searching for a {label(kind)} for 8 s (turn it on; close its phone app)...")
+
+        def search():
+            try:
+                found = find_bluetooth(kind)
+            except Exception as e:
+                found, error = [], e
+            else:
+                error = None
+            self.after(0, lambda: self._found(kind, found, error))
+        threading.Thread(target=search, daemon=True).start()
+
+    def _found(self, kind, found, error):
+        self.find_btn.configure(state="normal", text="Find")
+        if error:
+            self.engine.say(f"Bluetooth search failed: {error}")
+        elif not found:
+            self.engine.say("None found. Is it on, unplugged from USB, and not connected to the phone app?")
+        elif kind == self._kind():
+            address = found[0][0]                    # the strongest signal = the closest one
+            self.address.delete(0, "end")
+            self.address.insert(0, address)
+            self._remember()
+            more = f" ({len(found)} found, picked the closest)" if len(found) > 1 else ""
+            self.engine.say(f"Found it: {address}{more}. Now press Connect.")
 
     def _remember(self):
         """Save the chosen headset and its address for next time (and for the keyboard)."""
@@ -261,6 +300,8 @@ class App(ctk.CTk):
         self.connect_btn.configure(text="Disconnect" if e.state != "disconnected" else "Connect")
         self.headset.configure(state="disabled" if e.state != "disconnected" else "normal")
         self.address.configure(state="disabled" if e.state != "disconnected" else "normal")
+        if self.find_btn.cget("text") == "Find":
+            self.find_btn.configure(state="disabled" if e.state != "disconnected" else "normal")
         self.keyboard_btn.configure(state="disabled" if e.state != "disconnected" else "normal")
         self.battery.configure(text=f"battery {e.battery:.0f} %" if e.battery is not None else "")
         busy = e.state != "running"

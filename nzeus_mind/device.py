@@ -48,7 +48,9 @@ HEADSETS = {
 }
 # keep only the headsets this BrainFlow version knows
 HEADSETS = {k: v for k, v in HEADSETS.items() if hasattr(BoardIds, v[1])}
-ADDRESS_NEEDED = {"crown"}       # can't connect at all without the address box filled in
+# can't connect at all without the address box filled in (the Athena shows no name over Bluetooth,
+# so BrainFlow can't find it by itself on Windows: press Find in the app)
+ADDRESS_NEEDED = {"crown", "muse-athena"}
 
 # What to type in the address box, per connection type (shown in the app)
 ADDRESS_HINT = {"mac": "Bluetooth address (optional)", "port": "COM port, e.g. COM3",
@@ -79,6 +81,29 @@ def pick_two(hs, wanted):
 
 # Older private file with this Muse's Bluetooth address (from before the app had an address box)
 MY_HEADSET_FILE = Path(__file__).resolve().parent.parent / "my_muse.json"
+
+
+def find_bluetooth(kind, seconds=8):
+    """Search for this kind of headset over Bluetooth. Returns [(address, name, signal strength)], strongest first.
+    Muse headbands are recognised by their address: every Muse starts with 00:55:DA (Interaxon's block),
+    even the Athena, which shows no name. Others by the name they show."""
+    import asyncio
+    import bleak
+    found = asyncio.run(bleak.BleakScanner.discover(timeout=seconds, return_adv=True))
+    out = []
+    for address, (dev, adv) in found.items():
+        name = dev.name or ""
+        if kind.startswith("muse"):
+            ok = address.upper().startswith("00:55:DA") or name.lower().startswith("muse")
+        elif kind.startswith("ganglion"):
+            ok = "ganglion" in name.lower()
+        elif kind == "enophone":
+            ok = "enophone" in name.lower()
+        else:
+            ok = False
+        if ok:
+            out.append((address.upper(), name, adv.rssi))
+    return sorted(out, key=lambda d: -d[2])
 
 
 def label(kind):
@@ -118,6 +143,8 @@ class Headset:
         elif how == "serial":
             if not address and kind in ADDRESS_NEEDED:
                 raise ValueError(f"{label(kind)} needs its device ID in the address box")
+        if how == "mac" and not address and kind in ADDRESS_NEEDED:
+            raise ValueError(f"{label(kind)} needs its Bluetooth address: press Find (headset on) or type it in")
             params.serial_number = address
         params.timeout = 20                  # seconds to wait while connecting
         self.address = address
