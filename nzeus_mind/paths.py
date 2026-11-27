@@ -20,6 +20,8 @@ else:
     SETTINGS_FILE = DATA / "nzeus_settings.local.json"     # *.local.* is never uploaded to GitHub
 
 RECORDINGS = DATA / "recordings"
+# your gestures (what each does, the ones you taught, combos): next to the settings
+GESTURES_FILE = SETTINGS_FILE.parent / ("gestures.json" if FROZEN else "nzeus_gestures.local.json")
 
 
 def load_settings():

@@ -78,6 +78,7 @@ PRESETS = {
 }
 
 KEEP_SECONDS = 10          # how much recent EEG to keep for the detectors
+LIGHT_SECONDS = 12         # recent heart-sensor light kept (heart rate uses 10 s)
 
 # Which sensors each feature prefers, best first (headsets name their sensor spots differently).
 # A jaw clench is a muscle signal: strongest near the temples/ears, also seen on the forehead.
@@ -179,13 +180,14 @@ class Headset:
         self.streams = {name: p for name, p in PRESETS.items() if int(p) in available}
 
         # Where the motion sensor's numbers are (Muse: own stream; OpenBCI: inside the EEG stream)
-        self.motion_stream, self.accel_rows, self.gyro_rows = None, [], []
+        self.motion_stream, self.accel_rows, self.gyro_rows, self.motion_rate = None, [], [], 0
         for name, preset in self.streams.items():
             descr = BoardShim.get_board_descr(self.board_id, preset)
             if descr.get("accel_channels"):
                 self.motion_stream = name
                 self.accel_rows = descr["accel_channels"][:3]
                 self.gyro_rows = descr.get("gyro_channels", [])[:3]
+                self.motion_rate = descr["sampling_rate"]
                 break
 
         # Where the battery level is. Only some headsets report it (Muse S Athena); others: None.
@@ -196,6 +198,16 @@ class Headset:
                 self.battery_stream, self.battery_row = name, row
                 break
         self.battery_level = None            # last battery % seen (None = not known)
+
+        # Heart (light) sensors: Muse S Athena "optical", Muse 2 / S "ppg". Others: none.
+        self.light_stream, self.light_rows, self.light_rate = None, [], 0
+        for name, preset in self.streams.items():
+            descr = BoardShim.get_board_descr(self.board_id, preset)
+            rows = descr.get("optical_channels") or descr.get("ppg_channels")
+            if rows:
+                self.light_stream, self.light_rows, self.light_rate = name, rows, descr["sampling_rate"]
+                break
+        self.recent_light = None             # newest LIGHT_SECONDS of light data (light rows only)
 
         self.recent = None                   # newest KEEP_SECONDS of EEG-stream data (all rows)
 
@@ -231,7 +243,16 @@ class Headset:
         if eeg is not None and eeg.size:
             self.recent = eeg if self.recent is None else np.hstack([self.recent, eeg])
             self.recent = self.recent[:, -KEEP_SECONDS * self.sample_rate:]
+        light = new.get(self.light_stream) if self.light_stream else None
+        if light is not None and light.size:
+            light = light[self.light_rows]
+            self.recent_light = light if self.recent_light is None else np.hstack([self.recent_light, light])
+            self.recent_light = self.recent_light[:, -LIGHT_SECONDS * self.light_rate:]
         return new
+
+    @property
+    def has_heart(self):
+        return self.light_stream is not None
 
     def motion(self, new):
         """Head motion from one poll(): accel x,y,z + gyro x,y,z as a (6 x samples) array.

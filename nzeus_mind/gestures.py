@@ -1,0 +1,67 @@
+"""
+Head gestures as switches: tilt left, tilt right, nod (down and back up), look up (tip your head back).
+
+Read from the accelerometer, which feels which way gravity pulls: tilting or nodding the head changes
+that direction. The thresholds are the ones tested on his head in the signal test (2026-11-26,
+see signal_test.py Live). On the Muse S Athena: accelerometer axis 1 = sideways (right = +),
+axis 0 = forward/back (down = +).
+
+"Straight" is learned by itself: it slowly follows where your head rests (so sitting back or leaning
+in doesn't count as a gesture), but it stops moving while a gesture is happening.
+"""
+import numpy as np
+
+TILT_ON_G, TILT_OFF_G = 0.35, 0.15      # head tilt sideways (g = gravity units)
+NOD_ON_G, NOD_OFF_G = 0.30, 0.12        # nod down
+UP_ON_G = 0.25                          # head tipped back
+COOLDOWN = 1.0                          # seconds before the same gesture can fire again
+FOLLOW = 0.02                           # how fast "straight" follows a resting head (per update, ~10/s)
+
+NAMES = {"tilt-left": "Tilt left", "tilt-right": "Tilt right", "nod": "Nod", "look-up": "Look up"}
+
+
+class HeadGestures:
+    def __init__(self, side_axis=1, nod_axis=0):
+        self.side_axis, self.nod_axis = side_axis, nod_axis
+        self.g0 = None                   # the head's "straight" gravity direction
+        self.on = {"tilt": False, "nod": False, "up": False}
+        self.last = {}                   # gesture -> time it last fired
+        self.head = (0.0, 0.0)           # (sideways, forward) in g, for drawing a dot
+
+    def update(self, motion, now):
+        """motion = accel x,y,z (+ gyro) as (rows x samples) from the newest poll. Returns gestures fired."""
+        if motion is None or motion.shape[1] == 0:
+            return []
+        acc = motion[:3].mean(axis=1)
+        if self.g0 is None:
+            self.g0 = acc.copy()
+        d = acc - self.g0
+        tx, ty = float(d[self.side_axis]), float(d[self.nod_axis])
+        self.head = (tx, ty)
+        fired = []
+
+        def fire(name):
+            if now - self.last.get(name, -9) >= COOLDOWN:
+                self.last[name] = now
+                fired.append(name)
+
+        if not self.on["tilt"] and abs(tx) > TILT_ON_G:
+            self.on["tilt"] = True
+            fire("tilt-left" if tx < 0 else "tilt-right")
+        elif self.on["tilt"] and abs(tx) < TILT_OFF_G:
+            self.on["tilt"] = False
+        if not self.on["nod"] and ty > NOD_ON_G and abs(tx) < TILT_OFF_G * 1.5:
+            self.on["nod"] = True
+            fire("nod")
+        elif self.on["nod"] and ty < NOD_OFF_G:
+            self.on["nod"] = False
+        if not self.on["up"] and ty < -UP_ON_G and abs(tx) < TILT_OFF_G * 1.5:
+            self.on["up"] = True
+            fire("look-up")
+        elif self.on["up"] and ty > -NOD_OFF_G:
+            self.on["up"] = False
+
+        # follow a resting head slowly, never during a gesture
+        if not any(self.on.values()) and abs(tx) < TILT_OFF_G and abs(ty) < NOD_OFF_G:
+            self.g0 = (1 - FOLLOW) * self.g0 + FOLLOW * acc
+        return fired

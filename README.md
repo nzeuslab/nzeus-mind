@@ -1,6 +1,6 @@
 # NZEUS Mind
 
-One Windows app for building things that react to your brain, muscles and heart through an EEG headset: jaw-clench switches, relax lights, heart rate, and brain-state-driven AI.
+One Windows app for building things that react to your brain, muscles and heart through an EEG headset: see your brain waves live, control your PC with bites and head gestures (including ones you teach it), type hands-free in Arabic or English, watch your relax level and heart rate, and stream it all to TouchDesigner, Unity and more.
 
 - **One app, one install:** it talks to the headset itself through [BrainFlow](https://brainflow.org), with no separate streaming program needed.
 - **Many headsets:** pick yours in the app (list below). Each feature uses the best sensors your headset has.
@@ -36,53 +36,79 @@ Only the **Muse S Athena** has been tested on real hardware so far; the others c
 
 ## How to use
 
+The app is a wall of live tiles, one per signal: **brain**, **gestures**, **relax**, **heart**, **hands-free keyboard**, **send to apps**, **log** and **how to use**. Each tile shows its live value; click it to open its page, and **Esc** (or **tiles** at the top left) brings you back. Until you're set up, the tiles say what to do next ("connect first", "calibrate bite").
+
 ### 1. Connect
 
 1. Put the headset on: snug, sensors touching skin (on a Muse: forehead, and behind both ears).
 2. Turn it on. Close its phone app (a headset talks to one device at a time) and unplug its USB cable.
-3. Pick your headset at the top and press **Connect**. Bluetooth headsets with no address yet are searched for automatically (or press **Find**). The first connection takes about 15 seconds.
-4. The log at the bottom lists the sensors it found, and says if the headset has no motion sensor.
-5. **Battery** (headsets that report it, like the Muse S Athena): shown at the top. At 15 % it turns amber and warns you to charge soon; at 5 % it turns red (it will switch off any minute). The hands-free keyboard shows the same level and warning.
+3. Pick your headset at the top right and press **Connect**. Bluetooth headsets with no address yet are searched for automatically (or press **Find**). The first connection takes about 15 seconds.
+4. **Battery** (headsets that report it, like the Muse S Athena): shown under the name. At 15 % it turns amber and warns you to charge soon; at 5 % it turns red (it will switch off any minute). The hands-free keyboard shows the same level and warning.
 
-### 2. Jaw switch: a click from a double bite
+### 2. Brain: see your signals
 
-- Press **Calibrate (5 s)** and keep your face and jaw relaxed while it measures your quiet level.
-- Then **bite twice quickly** (like a double-click), with your mouth closed. The bar shows your bite strength; crossing the line counts as a bite, two in a row is a click.
-- Chewing and talking are filtered out on purpose (two bites close together, with quiet before and after).
-- Wrong click? Press **F**. A double bite that did nothing? Press **M**. These marks are saved with the session so the detector can be tuned.
+Four live waves (one per sensor) and five bars for the brain-wave bands: delta, theta, **alpha** (rises when you close your eyes and relax), beta and gamma (on a forehead headset gamma is mostly muscle). A dot per sensor shows the signal: **green** = steady, **amber** = busy or noisy, **red** = no signal or very noisy. Press an amber or red sensor onto your skin. A good first test: close your eyes for 10 s and watch alpha rise.
 
-**Click does** (the drop-down under the counter):
+### 3. Gestures: what your body controls
 
-| Choice | What a click does |
+One page for every gesture, each with a drop-down for what it does:
+
+| Gesture | How |
 |---|---|
-| `play-pause` | the media play/pause key: music, YouTube, Netflix, Spotify |
-| `lights` | Govee lights on/off ([setup](#govee-lights-optional)) |
-| `next-track` | the next song |
-| `mute` | mutes/unmutes the PC sound |
-| `beep` | just a beep (to practise) |
-| `keys:...` | presses any keyboard shortcut (below) |
+| double bite | two quick bites, mouth closed (press **Calibrate bite (5 s)** first, face relaxed) |
+| tilt left / tilt right | ear to shoulder |
+| nod | down and back up |
+| look up | tip your head back |
 
-**Your own shortcut:** click in the box, type `keys:` and the keys joined with `+`, then press **Enter**:
+Head gestures work as soon as you connect (they need a headset with a motion sensor). New head gestures start as "nothing" so nothing happens by surprise; the double bite starts as play/pause. Chewing and talking are filtered out of the double bite on purpose. Wrong click? Press **F**. A double bite that did nothing? Press **M** (both are saved for tuning). The **gestures on** switch pauses them all.
 
-| Type this | A double bite will… |
+**What a gesture can do:**
+
+| Choice | Does |
 |---|---|
-| `keys:right` | go to the next slide (PowerPoint, Google Slides) |
-| `keys:space` | pause/play a video (with the video's window in front) |
-| `keys:win+shift+s` | open the Windows screenshot tool |
-| `keys:ctrl+shift+m` | mute/unmute in Microsoft Teams |
-| `keys:ctrl+alt+f9` | anything you link to it: e.g. in OBS, set "Start Recording" to Ctrl+Alt+F9 |
+| play / pause, next track, previous track, mute | media keys: music, YouTube, Netflix, Spotify |
+| lights on / off | Govee lights ([setup](#govee-lights-optional)) |
+| **record a shortcut…** | press the keys you want (e.g. Ctrl+Shift+M to mute in Teams, → for the next slide, Win+Shift+S for a screenshot); it goes to whichever window is in front |
+| **open an app or website…** | e.g. `https://youtube.com` or `notepad` |
+| **type text…** | types it into whichever app is in front, e.g. "On my way!" |
+| beep, nothing | to practise, or off |
 
-Key names: `ctrl`, `alt`, `shift`, `win`, `enter`, `space`, `tab`, `esc`, `up`, `down`, `left`, `right`, `f1` to `f20`, and any single letter or number. The shortcut goes to whichever window is in front.
+**Teach your own head gesture** (**+ teach a head gesture**): name it, do it 5 times after the beeps, then a 10-try test shows how many it **caught** and how often it **fired by itself** while you sat still. It's only saved if the test looks reliable. Pick movements you can repeat the same way, in one smooth go: a head shake, a double nod, turning your head to one side and back. If your tries are too different from each other it says so instead of saving a gesture that would misfire (a held tilt is two movements: use the built-in tilt). Tested on the author's recordings: a taught nod caught every new nod and fired 0 times in 7 minutes.
 
-### 3. Relax meter: alpha waves
+**Combos** (**+ make a combo**): two gestures in a row, e.g. **nod, then double bite** within 2 s, become one more switch. Two deliberate moves rarely happen by accident, so combos are very reliable. If you only want the combo, set its two parts to "nothing".
 
-- Press **Calibrate (45 s)**: about 20 s with **eyes open** looking at one spot, then 20 s with **eyes closed**, relaxed. Two beeps tell you to open your eyes.
-- After that the meter shows how relaxed you are (eyes closed, calm breathing = high). The log says how much your alpha rose with eyes closed; a small rise usually means the sensors behind the ears aren't touching well.
-- **Lights follow my relax level**: Govee lights fade from red (alert) to blue (relaxed).
+Your gestures are saved on your PC (`%APPDATA%\NZEUS Mind\gestures.json` in the ready-made app) and are there next time.
 
-### 4. Hands-free keyboard (Arabic + English): types into any app
+### 4. Relax meter: alpha waves
 
-Press **Hands-free keyboard** (disconnect first: it connects to the headset by itself). It needs a headset with a motion sensor.
+- Press **Calibrate relax (45 s)**: about 20 s with **eyes open** looking at one spot, then 20 s with **eyes closed**, relaxed. A yellow bar at the top tells you what to do; two beeps tell you to open your eyes.
+- After that the tile shows how relaxed you are (eyes closed, calm breathing = high), and changes colour from red (alert) to blue (relaxed). A small rise with eyes closed usually means the sensors behind the ears aren't touching well.
+- **Govee lights follow my relax level**: the lights fade the same red-to-blue.
+
+### 5. Heart rate
+
+Read from the light sensor on your forehead (blood flow changes how much light bounces back with each heartbeat). Sit still: moving or talking hides the pulse, and then it shows **--** rather than guess. Needs a headset with a heart sensor (Muse S Athena, Muse 2, Muse S). On the author's 20 recorded sessions it read a steady 66-98 bpm, and a headband lying on the desk is rejected; it hasn't been compared with a watch yet. Not a medical device.
+
+### 6. Send to apps (OSC): build with it
+
+Turn on **sending** and every signal streams to other programs over OSC, 10 times a second: TouchDesigner, Unity, Unreal, Max, Pure Data, Processing, Resolume… Point the other program's OSC input at the address and port shown (default `127.0.0.1` port `9000`).
+
+| Address | Type | What |
+|---|---|---|
+| `/nzeus/bite` | float | bite strength (a bite is about 4 and up) |
+| `/nzeus/click` | int | count, sent at each double bite |
+| `/nzeus/gesture` | string | the gesture's name when one happens (yours and combos too) |
+| `/nzeus/relax` | float | 0-1 relax level (after calibrating) |
+| `/nzeus/heart` | float | heart rate in bpm (when the pulse is clear) |
+| `/nzeus/bands` | 5 floats | share of delta, theta, alpha, beta, gamma (add up to 1) |
+| `/nzeus/head` | 2 floats | head tilt sideways and forward (g) |
+| `/nzeus/battery` | float | battery % |
+
+Check it's arriving: `.\.venv\Scripts\python.exe -m nzeus_mind.osc` prints what it receives for 10 s.
+
+### 7. Hands-free keyboard (Arabic + English): types into any app
+
+Open the **hands-free keyboard** tile and press **Open the keyboard** (disconnect first: it connects to the headset by itself). It needs a headset with a motion sensor.
 
 **It types into whichever app you click on**, like an on-screen keyboard: WhatsApp, Telegram, Word, Notepad, a browser, a search box. The keyboard sits on the right of the screen, stays on top, and never takes the focus away from your app. Its top bar shows **Typing into: …** with the app's name; if it says **CLICK THE APP TO TYPE IN**, click the text box you want once. Letters typed before that aren't lost: they're typed in as soon as you click an app.
 
@@ -124,7 +150,7 @@ Every session is recorded (brain signals, motion, your clicks and marks) in **Do
 .\.venv\Scripts\python.exe nzeus_mind_app.py
 ```
 
-One window: connect, calibrate, live **jaw switch** (double bite = play/pause, mute, any keyboard shortcut, or Govee lights) and **relax meter** (alpha waves, lights can follow it). Every session is recorded locally for tuning. Press **F** after a wrong click and **M** after a missed one.
+One window of live tiles: brain view, gestures (double bite, head gestures, your own taught gestures and combos, each doing whatever you pick), relax meter, heart rate, the hands-free keyboard and OSC output. Every session is recorded locally for tuning.
 
 Stand-alone versions: `jaw_switch.py`, `relax_light.py`, `stress_test.py` (try to fool the jaw switch), `review_session.py` (chart of a session).
 
@@ -154,6 +180,8 @@ Check what it can reach: `.\.venv\Scripts\python.exe -m nzeus_mind.govee`. With 
 | `tests/replay_signal_live.py <session>` | Replays a recorded signal test through the live rules: which lights fire in which step |
 | `tests/replay_keyboard.py <session>` | Replays a recorded signal test through the keyboard controls: moves, rows and key presses per step |
 | `tests/test_signal_analysis.py` | Signal-test scoring on made-up signals: finds real left/right differences, calls identical ones a coin flip |
+| `tests/test_new_features.py` | Brain bands, heart rate, head gestures, OSC, custom actions, combos; plus (if you have recordings) gestures and taught gestures replayed from a real signal test, and heart rate on real sessions |
+| `tests/test_keyboard_lang.py` | Arabic + English keyboard: every key reachable, language switch, capitals, suggestions |
 | `nzeus_mind_app.py --headset fake --screenshot <folder>` | Drives the app by itself and saves screenshots |
 
 ## Scripts (Muse S Athena USB research)
@@ -191,9 +219,10 @@ If you **wear** the headband while it is plugged into a mains-powered PC by USB,
 - [x] Jaw-clench switch (Bluetooth)
 - [x] Relax meter (alpha waves) + lights that follow it
 - [x] Hands-free keyboard, Arabic + English
+- [x] Live brain view, heart rate, head gestures, teach-your-own gestures, combos, OSC output
 - [ ] Faster typing: smarter word prediction, numbers, typing speed score
 - [ ] Learn each person's own signals from their labelled recordings (blink vs eyebrows vs glance)
-- [ ] Heart rate and stress from the headband's heart sensor
+- [ ] Stress from heart-rate variability
 - [ ] Sleep tracking
 
 ## License

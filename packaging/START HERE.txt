@@ -6,27 +6,31 @@ START
    Windows may say "Windows protected your PC" (the app isn't code-signed):
    click "More info", then "Run anyway".
 2. Put the headset on (snug, sensors on skin), turn it on, close its phone app, unplug its USB cable.
-3. Pick your headset at the top, then press Connect (about 15 s).
+3. Pick your headset at the top right, then press Connect (about 15 s).
    - Bluetooth headsets (Muse, Ganglion, Enophone): found automatically.
    - USB dongle headsets (OpenBCI Cyton, Ganglion dongle, BLED112): type the COM port, e.g. COM3
      (Device Manager > Ports).
    No headset? Pick "Simulated headset (test)" to look around.
-4. Battery (Muse S Athena): shown at the top; amber + a warning at 15 %, red at 5 %. Charge it then.
+4. Battery (Muse S Athena): shown under the name; amber + a warning at 15 %, red at 5 %. Charge it then.
 
-JAW SWITCH (a click from a double bite)
-- Calibrate (5 s): keep your face and jaw relaxed.
-- Then bite twice quickly, mouth closed = one click.
-- "Click does": play-pause, lights, next-track, mute, beep,
-  or your own shortcut: type keys:ctrl+shift+m (any keys joined with +) and press Enter.
-  Examples: keys:right = next slide, keys:space = pause a video, keys:win+shift+s = screenshot.
-- Wrong click? press F. Missed one? press M.
+THE TILES
+Every tile shows a live signal. Click a tile to open its page; Esc goes back. Until you're set up,
+the tiles say what to do next ("connect first", "calibrate bite").
 
-RELAX METER (alpha brain waves)
-- Calibrate (45 s): 20 s eyes open, then 20 s eyes closed (two beeps = open them).
-- Higher = more relaxed. "Lights follow my relax level" fades Govee lights red -> blue.
+BRAIN       your 4 sensors' waves + the alpha/beta/... bands. Green dot = good contact; amber/red = press it on.
+GESTURES    double bite, tilt left/right, nod, look up: pick what each does.
+            - Calibrate bite (5 s, face relaxed) before using the double bite. Wrong click? F. Missed? M.
+            - Actions: media keys, lights, RECORD A SHORTCUT (press the keys), OPEN an app or website,
+              TYPE TEXT into the app in front.
+            - + teach a head gesture: do your own movement 5 times, then a 10-try test; saved only if reliable.
+            - + make a combo: two gestures in a row (e.g. nod, then double bite) = one more switch.
+RELAX       Calibrate (45 s): 20 s eyes open, then 20 s eyes closed (two beeps = open them).
+            Higher = more relaxed. Govee lights can follow it (red -> blue).
+HEART       heart rate from the forehead light sensor; sit still. Shows -- when the pulse isn't clear.
+SEND TO APPS  streams every signal over OSC (default 127.0.0.1 : 9000) to TouchDesigner, Unity, Max...
 
 HANDS-FREE KEYBOARD (Arabic + English) - TYPES INTO ANY APP (needs a headset with a motion sensor, like a Muse)
-- Disconnect, then press "Hands-free keyboard". Sit still for the first 8 s.
+- Disconnect, then open the keyboard tile and press "Open the keyboard". Sit still for the first 8 s.
 - Click the app you want to type in (WhatsApp, Word, a browser...). The keyboard stays on top
   and its top bar shows "Typing into: ...".
 - Tilt left/right = move, nod down / head back = row, bite = type,
@@ -36,6 +40,7 @@ HANDS-FREE KEYBOARD (Arabic + English) - TYPES INTO ANY APP (needs a headset wit
 - Your messages are not saved (only new words, for suggestions). Close the keyboard with its X.
 
 YOUR DATA
-Recordings are saved in Documents\NZEUS Mind. They never leave your PC.
+Recordings are saved in Documents\NZEUS Mind; your gestures and settings in %APPDATA%\NZEUS Mind.
+They never leave your PC.
 
 Not a medical device. Code, help and updates: github.com/nzeuslab/nzeus-mind

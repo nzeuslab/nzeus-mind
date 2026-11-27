@@ -2,47 +2,58 @@
 The NZEUS Mind engine: everything that happens behind the app window.
 
 It runs in its own background thread so the window never freezes:
-    connect -> every 0.1 s: read the headset, save the data, run the jaw switch,
-               and every 0.5 s the relax meter (+ light colours).
+    connect -> every 0.1 s: read the headset, save the data, run the jaw switch and head gestures,
+               every 0.25 s the brain view, every 0.5 s the relax meter (+ light colours),
+               every 1 s the heart rate; and (if turned on) send it all to other apps over OSC.
 The window only reads the engine's public values (state, strength, relax...) and
 calls its methods (connect, calibrate_jaw, ...). Messages for the user go to `log`.
 """
 import queue
+from collections import deque
 import threading
 import time
 import winsound
 
 import nzeus_mind.jaw as jaw_settings
-from nzeus_mind.actions import make_action
+from nzeus_mind.brain import BrainView
 from nzeus_mind.colors import relax_color
 from nzeus_mind.device import JAW_SENSORS, RELAX_SENSORS, Headset, battery_warning, pick_two
 from nzeus_mind.device import label as device_label
+from nzeus_mind.custom_gestures import MotionEvents
+from nzeus_mind.gesture_board import GestureBoard
+from nzeus_mind.gestures import HeadGestures
+from nzeus_mind.heart import HeartRate
 from nzeus_mind.jaw import JawDetector
+from nzeus_mind.osc import OscSender
 from nzeus_mind.recorder import SessionRecorder
 from nzeus_mind.relax import RelaxMeter, WINDOW as RELAX_WINDOW
 
 TICK = 0.1                 # seconds between headset reads
 RELAX_EVERY = 0.5          # seconds between relax readings
 LIGHT_EVERY = 1.0          # seconds between light colour changes
+BRAIN_EVERY = 0.25         # seconds between brain-view updates
+HEART_EVERY = 1.0          # seconds between heart-rate readings
+OSC_EVERY = 0.1            # seconds between OSC messages
+VIEW_SENSORS = ["TP9", "AF7", "AF8", "TP10"]     # shown in the brain view (Muse); else the first 4
 JAW_CAL_SECONDS = 5
 RELAX_CAL_SECONDS = 20
 
 
 class Engine:
-    def __init__(self):
+    def __init__(self, gestures_file=None):
         self.log = queue.Queue()          # text messages for the window
         self.state = "disconnected"       # disconnected / connecting / running / calibrating
         self.instruction = ""             # what the user should do right now (during calibration)
+        self.cal_what, self.cal_start, self.cal_total = "", 0.0, 1.0     # for progress bars
         self.headset_name = ""
         self.battery = None
 
         # Jaw switch
-        self.jaw_enabled = True
+        self.jaw_enabled = True           # (older switch; gestures_enabled now covers the double bite)
         self.jaw = None                   # JawDetector once calibrated
         self.strength = 0.0
         self.biting = False
         self.clicks = 0
-        self.action = make_action("beep")
         self.last_action = ""
 
         # Relax meter
@@ -52,6 +63,31 @@ class Engine:
         self.relax_rise = None
         self.drive_lights = False
         self._lights = None
+
+        # Brain view
+        self.view_names = []              # the sensors shown
+        self.bands = None                 # {"delta": share, ...} (adds up to 1)
+        self.waves = None                 # (sensors x points) cleaned waves in uV, for drawing
+        self.quality = None               # per sensor: steady / busy / noisy / flat
+
+        # Heart rate
+        self.has_heart = False
+        self.heart = None                 # bpm, or None while the pulse isn't clear
+        self.heart_wave = None            # the pulse itself (last 4 s), for drawing
+        self.osc_rate = 0.0               # OSC messages per second
+
+        # Gestures: double bite, head gestures, the ones you taught, combos (see gesture_board.py)
+        self.board = GestureBoard(gestures_file) if gestures_file else GestureBoard()
+        self.has_motion = False
+        self.gestures_enabled = True
+        self.teaching = False             # while teaching/testing a gesture, nothing is acted on
+        self.head = (0.0, 0.0)            # sideways, forward (g)
+        self.last_gesture = ("", 0.0)     # (gesture, time)
+        self.recent_moves = deque(maxlen=60)   # (time, movement) for teaching your own gestures
+        self.motion_rate = 0
+
+        # Send to other apps (OSC)
+        self.osc = None                   # OscSender while turned on
 
         self._hs = None
         self._rec = None
@@ -77,11 +113,8 @@ class Engine:
         self._stop.set()
 
     def set_action(self, spec):
-        try:
-            self.action = make_action(spec)
-            self.say(f"Double bite will now: {self.action.label}")
-        except Exception as e:
-            self.say(f"Can't use action '{spec}': {e}")
+        """What a double bite does (older name, kept for scripts)."""
+        self.set_gesture_action("double-bite", spec)
 
     def set_drive_lights(self, on):
         if on and self._lights is None:
@@ -93,6 +126,35 @@ class Engine:
                 return False
         self.drive_lights = on
         return True
+
+    def set_gesture_action(self, gesture, spec):
+        """What a gesture does: an action like 'keys:right', 'open:...', 'type:...', or 'none'.
+        Returns True if it worked."""
+        try:
+            self.board.set_action(gesture, spec)
+            act = self.board.action(gesture)
+            self.say(f"{self.board.label(gesture)} will now: {act.label if act else 'do nothing'}")
+            return True
+        except Exception as e:
+            self.say(f"Can't use that: {e}")
+            return False
+
+    def moves_since(self, t):
+        """Head movements that finished after time t: [(time, movement)] (for teaching)."""
+        return [(u, seg) for u, seg in list(self.recent_moves) if u > t]
+
+    def set_osc(self, on, host="127.0.0.1", port=9000):
+        """Turn sending to other apps on/off. Returns True if it's on."""
+        if self.osc:
+            self.osc.close()
+            self.osc = None
+        if on:
+            try:
+                self.osc = OscSender(host, int(port))
+                self.say(f"Sending live signals to {host}:{port} over OSC (/nzeus/...).")
+            except Exception as e:
+                self.say(f"Can't send to {host}:{port}: {e}")
+        return self.osc is not None
 
     def calibrate_jaw(self):
         if self.state == "running":
@@ -119,6 +181,14 @@ class Engine:
             self.say(f"Sensors: {', '.join(hs.eeg_names)}" + ("" if hs.has_motion else "  (no motion sensor)"))
             self._jaw_ch = pick_two(hs, JAW_SENSORS)
             self._relax_ch = pick_two(hs, RELAX_SENSORS)
+            self.view_names = hs.pick_channels(VIEW_SENSORS) or hs.eeg_names[:4]
+            self._brain = BrainView(hs.sample_rate)
+            self.has_heart = hs.has_heart
+            self._heart = HeartRate(hs.light_rate) if hs.has_heart else None
+            self.has_motion = hs.has_motion
+            self._gestures = HeadGestures() if hs.has_motion else None
+            self.motion_rate = hs.motion_rate
+            self._moves = MotionEvents(hs.motion_rate) if hs.has_motion else None
             settings = {k: getattr(jaw_settings, k) for k in
                         ["THRESHOLD", "RELEASE", "PEAK_DROP", "REARM", "MIN_BITE", "MAX_BITE",
                          "DOUBLE_WINDOW", "QUIET_BEFORE", "QUIET_AFTER", "LOCKOUT", "LAST"]}
@@ -127,7 +197,7 @@ class Engine:
             self._battery_warned = None       # last battery warning said ('low' / 'empty')
             self.state = "running"
             self.say(f"Connected. Recording to {self._rec.folder.name}")
-            self.say("Next: press 'Calibrate' on each card.")
+            self.say("Next: calibrate the bite (gestures tile) and relax (relax tile).")
             self._loop()
         except Exception as e:
             self.say(f"Connection problem: {e}")
@@ -140,6 +210,8 @@ class Engine:
             self._hs = self._rec = None
             self.jaw = self.relax = None
             self.relax_score, self.strength, self.battery = None, 0.0, None
+            self.bands = self.waves = self.quality = self.heart = self.heart_wave = None
+            self.head = (0.0, 0.0)
             self.state = "disconnected"
             self.instruction = ""
             self.say("Disconnected.")
@@ -148,6 +220,7 @@ class Engine:
         """Read new headset data, save it, update the battery (and warn once when it gets low)."""
         new = self._hs.poll()
         self._rec.add_data(new)
+        self._new = new
         self.battery = self._hs.battery(new)
         warn = battery_warning(self.battery)
         if warn and warn != self._battery_warned:
@@ -170,6 +243,7 @@ class Engine:
         return out
 
     def _calibrate_jaw(self):
+        self.cal_what, self.cal_start, self.cal_total = "jaw", time.time(), JAW_CAL_SECONDS
         self.state = "calibrating"
         self.instruction = "Relax your face and jaw"
         self._rec.event("jaw_cal_start")
@@ -180,10 +254,12 @@ class Engine:
         det.calibrate(rest)
         self.jaw = det
         self._rec.event("jaw_cal_end", f"rest_level_uV={det.rest_level:.2f}")
-        self.say(f"Jaw switch ready (rest level {det.rest_level:.1f} uV). Double bite = {self.action.label}.")
+        self.say(f"Jaw switch ready (rest level {det.rest_level:.1f} uV). Now try a double bite.")
         winsound.Beep(1000, 120)
 
     def _calibrate_relax(self):
+        self.cal_what, self.cal_start = "relax", time.time()
+        self.cal_total = RELAX_WINDOW + 2 * RELAX_CAL_SECONDS + 1
         self.state = "calibrating"
         self.instruction = "Eyes OPEN, look at one spot"
         self._wait(RELAX_WINDOW)                       # make sure a full window exists
@@ -209,7 +285,7 @@ class Engine:
         self.say(f"Relax meter ready: your alpha rises x{self.relax_rise:.1f} with eyes closed{tip}.")
 
     def _loop(self):
-        last_relax = last_light = 0.0
+        last_relax = last_light = last_brain = last_heart = last_osc = 0.0
         last_rgb = None
         t0 = time.time()
         while not self._stop.is_set():
@@ -223,7 +299,7 @@ class Engine:
             self._read()
             now = time.time()
 
-            if self.jaw and self.jaw_enabled:
+            if self.jaw and self.gestures_enabled:
                 self.strength, events = self.jaw.update(self._hs.latest_eeg(self._jaw_ch, 1.0), now - t0)
                 self.biting = self.jaw.biting
                 self._rec.strength(self.strength, self.biting)
@@ -231,7 +307,46 @@ class Engine:
                     self._rec.event("click" if e == "double" else e, f"strength={self.strength:.2f}")
                 if "double" in events:
                     self.clicks += 1
-                    threading.Thread(target=self._do_action, daemon=True).start()
+                    if self.osc:
+                        self.osc.send("/nzeus/click", self.clicks)
+                    self._gesture("double-bite", now)
+
+            motion = self._hs.motion(self._new) if self.has_motion else None
+            if self._gestures:
+                fired = self._gestures.update(motion, now)
+                self.head = self._gestures.head
+                if self.gestures_enabled:
+                    for g in fired:
+                        self._gesture(g, now)
+            if self._moves is not None:
+                for seg in self._moves.feed(motion):
+                    self.recent_moves.append((now, seg))
+                    if self.gestures_enabled and not self.teaching and self.board.taught:
+                        # the closest of your taught gestures, if it's close enough
+                        score, name = min((g.score(seg, self.motion_rate), n) for n, g in self.board.taught.items())
+                        if score <= self.board.taught[name].threshold:
+                            self._gesture(name, now)
+
+            if now - last_brain >= BRAIN_EVERY:
+                last_brain = now
+                eeg = self._hs.latest_eeg(self.view_names, 4.0)
+                if eeg.shape[1] >= 2 * self._hs.sample_rate:
+                    self.bands = self._brain.bands(eeg[:, -2 * self._hs.sample_rate:])
+                    self.waves = self._brain.waves(eeg)
+                    self.quality = self._brain.quality(eeg)
+                if self._heart:                                    # the pulse wave, same rhythm as the waves
+                    self.heart_wave = self._heart.wave(self._hs.recent_light)
+
+            if now - last_heart >= HEART_EVERY:                    # once a second
+                last_heart = now
+                if self._heart:
+                    self.heart = self._heart.update(self._hs.recent_light)
+                sent = self.osc.sent if self.osc else 0
+                self.osc_rate, self._osc_count = sent - getattr(self, "_osc_count", 0), sent
+
+            if self.osc and now - last_osc >= OSC_EVERY:
+                last_osc = now
+                self._send_osc()
 
             if self.relax and self.relax_enabled and now - last_relax >= RELAX_EVERY:
                 last_relax = now
@@ -244,13 +359,41 @@ class Engine:
                         threading.Thread(target=self._lights.color, args=rgb, daemon=True).start()
                         last_light, last_rgb = now, rgb
 
-    def _do_action(self):
+    def _gesture(self, name, now):
+        """A gesture happened: note it, tell other apps, and do its action (and any combo it completes)."""
+        for n in self.board.happened(name, now):
+            self.last_gesture = (n, now)
+            if self._rec:
+                self._rec.event("gesture", n)
+            if self.osc:
+                self.osc.send("/nzeus/gesture", n)
+            act = None if self.teaching else self.board.action(n)
+            if act:
+                threading.Thread(target=self._do_action, args=(act, self.board.label(n).upper() + "!"),
+                                 daemon=True).start()
+
+    def _send_osc(self):
+        o = self.osc
+        if self.jaw:
+            o.send("/nzeus/bite", float(self.strength))
+        if self.relax_score is not None:
+            o.send("/nzeus/relax", float(self.relax_score))
+        if self.heart is not None:
+            o.send("/nzeus/heart", float(self.heart))
+        if self.bands:
+            o.send("/nzeus/bands", *[float(v) for v in self.bands.values()])
+        if self.has_motion:
+            o.send("/nzeus/head", float(self.head[0]), float(self.head[1]))
+        if self.battery is not None:
+            o.send("/nzeus/battery", float(self.battery))
+
+    def _do_action(self, action, what):
         try:
-            result = self.action.run()
+            result = action.run()
         except Exception as e:
             result = f"action failed: {e}"
         self.last_action = result
         if self._rec:
             self._rec.event("action", result)
-        self.say(f"CLICK! {result}")
+        self.say(f"{what} {result}")
         winsound.Beep(1200, 100)

@@ -1,6 +1,7 @@
 r"""
-Drives the NZEUS Mind window by itself with the FAKE headset and saves screenshots,
-so the window can be checked without anyone clicking.
+Drives the NZEUS Mind window by itself with the SIMULATED headset and saves a screenshot of every page,
+so the window can be checked without anyone clicking. Uses a throwaway gestures file and never saves
+settings (see App(testing=True)).
 
 Run:  .venv\Scripts\python.exe nzeus_mind_app.py --headset fake --screenshot recordings\app_shots
 """
@@ -13,43 +14,96 @@ from PIL import ImageGrab
 import nzeus_mind.engine as engine_module
 
 
+def grab_window(app, path):
+    """Screenshot of the app window only. A plain screen grab copies whatever is on top of that part of
+    the screen (2026-11-27: two shots caught the owner's browser instead), so pin the window on top while
+    grabbing, then check the picture really is the app (its black ground) before keeping it."""
+    app.lift()
+    app.attributes("-topmost", True)
+    app.update()
+    time.sleep(0.25)
+    x, y = app.winfo_rootx(), app.winfo_rooty()
+    img = ImageGrab.grab(bbox=(x, y, x + app.winfo_width(), y + app.winfo_height()))
+    app.attributes("-topmost", False)
+    r, g, b = img.convert("RGB").getpixel((20, 20))[:3]
+    black = max(r, g, b) < 30
+    amber = abs(r - 240) < 30 and abs(g - 160) < 30 and b < 80          # the "calibrating" bar
+    if not (black or amber):
+        raise RuntimeError(f"screenshot {path} doesn't show the app (another window was in front); not saved")
+    img.save(path)
+
+
 def drive(app, folder):
     winsound.Beep = lambda *a: None          # keep the test quiet
     engine_module.RELAX_CAL_SECONDS = 3      # short calibration for the test
     out = Path(folder or "recordings/app_shots")
     out.mkdir(parents=True, exist_ok=True)
     e = app.engine
-    app.action.set("beep")                   # don't switch the real lights during a test
-    e.set_action("beep")
     t0 = time.time()
-    steps = []                               # (name, condition, what to do)
+    n = [0]
 
     def shot(name):
-        app.update()
-        x, y = app.winfo_rootx(), app.winfo_rooty()
-        w, h = app.winfo_width(), app.winfo_height()
-        ImageGrab.grab(bbox=(x, y, x + w, y + h)).save(out / f"{name}.png")
+        n[0] += 1
+        grab_window(app, out / f"{n[0]:02d}_{name}.png")
         print(f"screenshot {name} at {time.time() - t0:.1f} s")
 
+    def edit_action():
+        app._action_chosen("tilt-right", "type text…")
+
+    def cancel_edit():
+        app._build_gesture_rows()
+
     steps = [
-        ("start",        lambda: True,                                   lambda: shot("1_start")),
-        ("connect",      lambda: True,                                   lambda: app.connect_btn.invoke()),
-        ("connected",    lambda: e.state == "running",                   lambda: shot("2_connected")),
-        ("cal jaw",      lambda: True,                                   lambda: app.jaw_cal.invoke()),
-        ("calibrating",  lambda: e.state == "calibrating",               lambda: shot("3_calibrating")),
-        ("cal relax",    lambda: e.state == "running" and e.jaw,         lambda: app.relax_cal.invoke()),
-        ("relax eyes",   lambda: "CLOSED" in e.instruction,              lambda: shot("4_eyes_closed")),
-        ("all set",      lambda: e.state == "running" and e.relax and e.relax_score is not None,
-                                                                         lambda: None),
-        ("click",        lambda: True,                                   lambda: (setattr(e, "clicks", e.clicks + 1), e._do_action())),
-        ("running",      lambda: time.time() - t0 > 2,                   lambda: shot("5_running")),
-        ("disconnect",   lambda: True,                                   lambda: app.connect_btn.invoke()),
-        ("disconnected", lambda: e.state == "disconnected",              lambda: shot("6_disconnected")),
-        ("quit",         lambda: True,                                   lambda: app.destroy()),
+        ("start",         lambda: True,                              lambda: shot("home_disconnected")),
+        ("help",          lambda: True,                              lambda: app.show("help")),
+        ("help shot",     lambda: True,                              lambda: shot("help")),
+        ("home",          lambda: True,                              lambda: app.show("home")),
+        ("connect",       lambda: True,                              lambda: app.connect_btn.invoke()),
+        ("connected",     lambda: e.state == "running" and e.bands,  lambda: shot("home_connected")),
+        ("brain",         lambda: True,                              lambda: app.show("brain")),
+        ("brain shot",    lambda: True,                              lambda: shot("brain")),
+        ("gestures",      lambda: True,                              lambda: app.show("gestures")),
+        ("cal jaw",       lambda: True,                              lambda: app.jaw_cal.invoke()),
+        ("calibrating",   lambda: e.state == "calibrating",          lambda: shot("gestures_calibrating")),
+        ("jaw ready",     lambda: e.state == "running" and e.jaw,    lambda: e._gesture("nod", time.time())),
+        ("gestures shot", lambda: True,                              lambda: shot("gestures")),
+        ("edit action",   lambda: True,                              edit_action),
+        ("edit shot",     lambda: True,                              lambda: shot("gestures_type_text")),
+        ("cancel edit",   lambda: True,                              cancel_edit),
+        ("teach",         lambda: True,                              app._start_teach),
+        ("teach shot",    lambda: True,                              lambda: shot("teach_name")),
+        ("combo",         lambda: True,                              app._start_combo),
+        ("combo shot",    lambda: True,                              lambda: shot("combo")),
+        ("relax",         lambda: True,                              lambda: app.show("relax")),
+        ("cal relax",     lambda: True,                              lambda: app.relax_cal.invoke()),
+        ("relax eyes",    lambda: "CLOSED" in e.instruction,         lambda: shot("relax_calibrating")),
+        ("relax ready",   lambda: e.state == "running" and e.relax_score is not None, lambda: shot("relax")),
+        ("heart",         lambda: True,                              lambda: app.show("heart")),
+        ("heart shot",    lambda: True,                              lambda: shot("heart")),
+        ("send",          lambda: True,                              lambda: app.show("send")),
+        ("send on",       lambda: True,                              lambda: (app.osc_switch.select(), app._toggle_osc())),
+        ("send shot",     lambda: True,                              lambda: shot("send")),
+        ("keyboard",      lambda: True,                              lambda: app.show("keyboard")),
+        ("keyboard shot", lambda: True,                              lambda: shot("keyboard")),
+        ("log",           lambda: True,                              lambda: app.show("log")),
+        ("log shot",      lambda: True,                              lambda: shot("log")),
+        ("home again",    lambda: True,                              lambda: app.show("home")),
+        ("keyboard focus", lambda: True,                             lambda: app.t_send.focus_set()),
+        ("focus shot",    lambda: True,                              lambda: shot("home_keyboard_focus")),
+        ("back focus",    lambda: True,                              lambda: (app.show("heart"), app.after(300, lambda: app.page["heart"].winfo_children()[0].focus_set()))),
+        ("back shot",     lambda: True,                              lambda: shot("heart_back_focused")),
+        ("switch focus",  lambda: True,                              lambda: (app.show("send"), app.after(300, app.osc_switch.focus_set))),
+        ("switch shot",   lambda: True,                              lambda: shot("send_switch_focused")),
+        ("home again 2",  lambda: True,                              lambda: app.show("home")),
+        ("gesture flash", lambda: True,                              lambda: e._gesture("tilt-left", time.time())),
+        ("home shot",     lambda: True,                              lambda: shot("home_running")),
+        ("disconnect",    lambda: True,                              lambda: app.connect_btn.invoke()),
+        ("disconnected",  lambda: e.state == "disconnected",         lambda: shot("home_after")),
+        ("quit",          lambda: True,                              lambda: app.destroy()),
     ]
 
     def tick():
-        if time.time() - t0 > 90:
+        if time.time() - t0 > 150:
             print("TIMEOUT waiting for:", steps[0][0])
             app.destroy()
             return
@@ -59,6 +113,6 @@ def drive(app, folder):
             steps.pop(0)
             act()
         if steps:
-            app.after(700, tick)
+            app.after(800, tick)
 
-    app.after(1200, tick)
+    app.after(1500, tick)

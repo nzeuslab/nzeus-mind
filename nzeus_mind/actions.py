@@ -90,4 +90,61 @@ def make_action(spec):
         import winsound
         return Action("Beep", lambda: winsound.Beep(1200, 120) or "beep")
 
+    if spec.startswith("open:"):
+        # an app, file, folder or website: Windows opens it the same way as a double-click would
+        target = spec[5:].strip()
+        if not target:
+            raise ValueError("Say what to open, e.g. open:https://youtube.com or open:notepad")
+
+        def open_it():
+            import os
+            import subprocess
+            if "://" in target or os.path.exists(target):
+                os.startfile(target)
+            else:
+                subprocess.Popen(target, shell=True)        # a program name like notepad or calc
+            return f"opened {target}"
+        return Action(f"Open {target}", open_it)
+
+    if spec.startswith("type:"):
+        text = spec[5:]
+        if not text:
+            raise ValueError("Say what to type, e.g. type:On my way!")
+
+        def type_it():
+            from nzeus_mind.typer import type_text
+            type_text(text)                                 # into whichever app is in front
+            return f"typed {text!r}"
+        return Action(f"Type \"{text}\"", type_it)
+
+    if spec in ("none", ""):
+        return None                                         # the gesture does nothing
+
     raise ValueError(f"Unknown action '{spec}'. Try: {', '.join(CHOICES)}")
+
+
+def describe(spec):
+    """A short friendly name for an action, for the screen: 'keys:ctrl+right' -> 'shortcut: ctrl + right'."""
+    if not spec or spec == "none":
+        return "nothing"
+    if spec.startswith("keys:"):
+        return "shortcut: " + " + ".join(spec[5:].split("+"))
+    if spec.startswith("open:"):
+        return "open: " + spec[5:]
+    if spec.startswith("type:"):
+        return f"type: \"{spec[5:]}\""
+    return {"play-pause": "play / pause", "next-track": "next track", "prev-track": "previous track",
+            "mute": "mute", "lights": "lights on / off", "beep": "beep"}.get(spec, spec)
+
+
+def keys_from_tk(keysym, state):
+    """Turn a key pressed in the window (Tk's name + modifier state) into a 'keys:...' spec.
+    Returns None while only a modifier (ctrl, shift...) is held."""
+    name = keysym.lower()
+    if name.startswith(("control", "shift", "alt", "win", "super", "meta")):
+        return None
+    name = {"return": "enter", "escape": "esc", "prior": "page_up", "next": "page_down"}.get(name, name)
+    if name not in KEY_NAMES and len(name) != 1:
+        return None
+    mods = [m for m, bit in (("ctrl", 0x4), ("shift", 0x1), ("alt", 0x20000)) if state & bit]
+    return "keys:" + "+".join(mods + [name])

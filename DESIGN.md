@@ -1,0 +1,355 @@
+---
+name: NZEUS Mind
+description: One black wall of live tiles that turns an EEG headset into switches and live signals.
+colors:
+  void-black: "#000000"
+  field-ink: "#0d1117"
+  tile-graphite: "#161b22"
+  tile-raised: "#202833"
+  hairline: "#30363d"
+  signal-white: "#ffffff"
+  dim-slate: "#9aa4ae"
+  live-cyan: "#22d3ee"
+  live-cyan-bright: "#67e8f9"
+  heart-red: "#b91c1c"
+  contact-green: "#3fb950"
+  calibrate-amber: "#f0a020"
+  alarm-red: "#f85149"
+  wave-violet: "#a78bfa"
+  relax-alert: "#ff0000"
+  relax-settling: "#be00d2"
+  relax-calm: "#0028ff"
+typography:
+  display:
+    fontFamily: "Segoe UI Variable Display Light, Segoe UI Light, Segoe UI"
+    fontSize: "76px"
+    fontWeight: 300
+  headline:
+    fontFamily: "Segoe UI Variable Display Light, Segoe UI Light, Segoe UI"
+    fontSize: "64px"
+    fontWeight: 300
+  numeral:
+    fontFamily: "Segoe UI Variable Display Light, Segoe UI Light, Segoe UI"
+    fontSize: "150px"
+    fontWeight: 300
+  tile-value:
+    fontFamily: "Segoe UI Variable Display Light, Segoe UI Light, Segoe UI"
+    fontSize: "46px"
+    fontWeight: 300
+  title:
+    fontFamily: "Segoe UI Variable Display Light, Segoe UI Light, Segoe UI"
+    fontSize: "34px"
+    fontWeight: 300
+  title-sm:
+    fontFamily: "Segoe UI Variable Display Light, Segoe UI Light, Segoe UI"
+    fontSize: "28px"
+    fontWeight: 300
+  banner:
+    fontFamily: "Segoe UI Variable Text Semibold, Segoe UI Semibold, Segoe UI"
+    fontSize: "20px"
+    fontWeight: 600
+  tile-name:
+    fontFamily: "Segoe UI Variable Text, Segoe UI, Arial"
+    fontSize: "17px"
+    fontWeight: 400
+  body:
+    fontFamily: "Segoe UI Variable Text, Segoe UI, Arial"
+    fontSize: "16px"
+    fontWeight: 400
+  label:
+    fontFamily: "Segoe UI Variable Text, Segoe UI, Arial"
+    fontSize: "15px"
+    fontWeight: 400
+  button:
+    fontFamily: "Segoe UI Variable Text Semibold, Segoe UI Semibold, Segoe UI"
+    fontSize: "15px"
+    fontWeight: 600
+  caption:
+    fontFamily: "Segoe UI Variable Text, Segoe UI, Arial"
+    fontSize: "13px"
+    fontWeight: 400
+  mono:
+    fontFamily: "Consolas"
+    fontSize: "15px"
+    fontWeight: 400
+rounded:
+  none: "0px"
+  full: "9999px"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  gap: "10px"
+  md: "16px"
+  lg: "24px"
+  gutter: "44px"
+components:
+  tile:
+    backgroundColor: "{colors.tile-graphite}"
+    textColor: "{colors.signal-white}"
+    typography: "{typography.tile-value}"
+    rounded: "{rounded.none}"
+    padding: "0 16px 12px 16px"
+  tile-flash:
+    backgroundColor: "{colors.live-cyan}"
+    textColor: "{colors.void-black}"
+  tile-heart-live:
+    backgroundColor: "{colors.heart-red}"
+    textColor: "{colors.signal-white}"
+  tile-brain:
+    backgroundColor: "{colors.field-ink}"
+    textColor: "{colors.signal-white}"
+  button-primary:
+    backgroundColor: "{colors.live-cyan}"
+    textColor: "{colors.void-black}"
+    typography: "{typography.button}"
+    rounded: "{rounded.none}"
+    height: "40px"
+  button-primary-hover:
+    backgroundColor: "{colors.live-cyan-bright}"
+  button-primary-disabled:
+    backgroundColor: "{colors.tile-graphite}"
+    textColor: "{colors.dim-slate}"
+  button-secondary:
+    backgroundColor: "{colors.tile-raised}"
+    textColor: "{colors.signal-white}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    height: "40px"
+  button-secondary-hover:
+    backgroundColor: "{colors.hairline}"
+  button-outline:
+    backgroundColor: "{colors.void-black}"
+    textColor: "{colors.live-cyan}"
+    typography: "{typography.body}"
+    rounded: "{rounded.none}"
+    height: "46px"
+    width: "250px"
+  button-outline-hover:
+    backgroundColor: "{colors.tile-graphite}"
+  option-menu:
+    backgroundColor: "{colors.tile-graphite}"
+    textColor: "{colors.signal-white}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    height: "40px"
+  input:
+    backgroundColor: "{colors.field-ink}"
+    textColor: "{colors.signal-white}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    height: "40px"
+  back-control:
+    backgroundColor: "{colors.void-black}"
+    textColor: "{colors.dim-slate}"
+    typography: "{typography.tile-name}"
+    width: "140px"
+    height: "48px"
+  back-control-hover:
+    backgroundColor: "{colors.tile-graphite}"
+  calibration-banner:
+    backgroundColor: "{colors.calibrate-amber}"
+    textColor: "{colors.void-black}"
+    typography: "{typography.banner}"
+    rounded: "{rounded.none}"
+    height: "52px"
+  panel:
+    backgroundColor: "{colors.tile-graphite}"
+    textColor: "{colors.signal-white}"
+    rounded: "{rounded.none}"
+    padding: "16px"
+  step-current:
+    backgroundColor: "{colors.live-cyan}"
+    textColor: "{colors.void-black}"
+    typography: "{typography.body}"
+    height: "48px"
+  step-upcoming:
+    backgroundColor: "{colors.tile-graphite}"
+    textColor: "{colors.dim-slate}"
+    height: "48px"
+  step-done:
+    backgroundColor: "{colors.tile-graphite}"
+    textColor: "{colors.contact-green}"
+    height: "48px"
+---
+
+# Design System: NZEUS Mind
+
+Platform: a native Windows desktop app (Python, customtkinter on Tk), not web. Every value here is in the units the code uses: hex colours, and sizes in pixels at 100 % Windows scaling. Font sizes are the numbers passed to the app's `font()` helper; customtkinter widgets draw them as pixel heights and multiply by the Windows scale (a 46 renders 69 px tall at 150 %). Text drawn on a Tk canvas (brain view labels, band names) takes the same number as Tk points. Widths, heights and paddings are also multiplied by the Windows scale.
+
+## Overview
+
+**Creative North Star: "The Live Wall"**
+
+One black wall of flat tiles, one tile per signal, each showing its live number and opening its own page. The wall is the whole interface: the visitor sees every signal at once, sees the next step written on the tiles themselves ("calibrate", "after you connect"), and clicks a tile to change what it does. It is a Windows tile grammar spoken in the NZEUS identity: pure black ground, graphite tiles, and one cyan that means "live". It must read across a room and on a phone screen in a filmed reel, so numbers are huge and light, and everything else is quiet.
+
+Density is low and deliberate. A tile holds three things at most: a big light value, a lowercase name, and a dim hint line. Pages behind the tiles follow one frame: a "tiles" back control, a giant two-colour lowercase title, then the content on black. Explanations are short, dim, and wrap at 640 px.
+
+Colour is earned. A tile stays graphite until its signal is live: the relax tile takes the relax colour only after calibration, and the heart tile turns deep red only while a headset is connected. The rejected default is the grey settings form with meters stacked in cards; there are no borders, bevels, gradients or shadows anywhere.
+
+**Key Characteristics:**
+- Pure black ground with flat graphite tiles separated by a 10 px black gap.
+- One live colour, cyan: live values, the selected step, keyboard focus, the primary action and the second word of each title.
+- Giant light-weight lowercase numbers and titles over small regular text.
+- Square corners on every surface and control.
+- Tiles state the next step until they are set up, and show "--" rather than a guessed number.
+- The signature move: a tile floods cyan for about 0.6 s when its gesture fires.
+
+## Colors
+
+A black-and-graphite instrument with one electric cyan, a small set of status lamps, and signal colours that only appear when a signal is real.
+
+### Primary
+- **Live Cyan** (live-cyan): the one live/selected colour. Primary buttons, the active teach step, a "now" try box, band bars and the first brain wave, a gesture name that just fired, keyboard focus rings, switch tracks, OSC addresses, and the second word of every page title ("nzeus **mind**", "send to **apps**"). Text on cyan is always black.
+- **Bright Cyan** (live-cyan-bright): hover state of a primary button only.
+
+### Secondary
+- **Heart Red** (heart-red): the heart tile, and only while a headset is connected and reports a heart sensor. Grey (tile-graphite) before that, and grey with "no heart sensor" on headsets without one. White text on it.
+
+### Tertiary
+- **Relax Alert / Relax Settling / Relax Calm** (relax-alert, relax-settling, relax-calm): the three stops the relax score blends between (0 = alert red, 0.5 = purple, 1 = calm blue). They tint the relax tile and the relax page bar after calibration, and match what the Govee lights show. Never used for anything but the relax level.
+- **Wave Violet** (wave-violet): the second brain-wave lane and the forward/back line of the head trace. Waves cycle cyan, violet, green, amber.
+
+### Status
+- **Contact Green** (contact-green): connected dot, a steady sensor, a caught try ("yes" box), a finished teach step, a reliable verdict.
+- **Calibrate Amber** (calibrate-amber): the calibration banner and progress bar, connecting/calibrating dot, a busy sensor, battery at 15 %, "do this first" notes.
+- **Alarm Red** (alarm-red): noisy or flat sensor, battery at 5 %, a bite crossing the line, "fired by itself" above 1, unreliable verdict text.
+
+### Neutral
+- **Void Black** (void-black): the window ground and every page background; also the text colour on cyan, amber and green fills.
+- **Field Ink** (field-ink): drawing areas and inputs: the brain tile and its canvases, the head view, the bite meter, text fields.
+- **Tile Graphite** (tile-graphite): a resting tile, panels on pages, the empty part of a bar, disabled buttons, unselected steps and try boxes.
+- **Tile Raised** (tile-raised): secondary buttons and the arrow block of an option menu.
+- **Hairline** (hairline): input borders, hover of a secondary button, canvas crosshairs and the zero line of a trace.
+- **Signal White** (signal-white): values, names, titles and body text that must be read.
+- **Dim Slate** (dim-slate): hints, explanations, field labels, placeholders, disabled text. 7:1 on black, 6:1 on a tile.
+
+### Named Rules
+**The One Live Colour Rule.** Cyan means live, selected, focused, or "press this first". It is never decoration, and no second accent colour joins it.
+
+**The Earned Colour Rule.** A tile is graphite until its signal is real. Relax colour appears after calibration; heart red appears only while connected with a heart sensor. A coloured tile is a promise that the number on it is live.
+
+**The Black-On-Light Rule.** Text on cyan, amber or green is black (void-black); text on heart red and on graphite is white or dim slate.
+
+## Typography
+
+**Display Font:** Segoe UI Variable Display Light (with Segoe UI Light, then Segoe UI)
+**Body Font:** Segoe UI Variable Text (with Segoe UI, then Arial)
+**Emphasis Font:** Segoe UI Variable Text Semibold (with Segoe UI Semibold)
+**Mono Font:** Consolas (OSC addresses and the log)
+
+**Character:** The Windows system face in two voices: a thin, oversized light cut for anything you glance at, and the regular text cut for anything you read. The weight is chosen by family name (the helper picks whichever exists on Windows 11 or 10), so weights are named, not numeric, in the code.
+
+### Hierarchy
+- **Display** (light, 76): the app name "nzeus mind" on the tile wall, white + cyan.
+- **Headline** (light, 64): page titles, lowercase, white words then a cyan word.
+- **Numeral** (light, 150; 130 on the relax page): the one big live number on the heart and relax pages.
+- **Tile value** (light, 46): the live value or next step on each tile ("44%", "calibrate bite", "start here").
+- **Title** (light, 34): the instruction at each teach step ("Do your "double nod" after each beep."). Stat blocks in the teach test use 54 light.
+- **Title small** (light, 28; 26 for help step titles in cyan): gesture names in the gestures list, and plain-language notices.
+- **Banner** (semibold, 20): the calibration instruction across the top.
+- **Tile name** (regular, 17): the lowercase name under a tile value, and the "tiles" back label.
+- **Body** (regular, 16): explanations and switch labels. Dim slate, wrapped at 640 px.
+- **Label** (regular, 15): field labels, menu text, secondary button text, gesture-list group headers ("built in", "yours" in semibold dim).
+- **Button** (semibold, 15): primary button text.
+- **Caption** (regular, 13, drawn at 15): the dim hint line on a tile, hints under gesture names, meter readouts.
+
+### Named Rules
+**The Light Giant Rule.** Anything read at a glance (titles, tile values, live numbers) is set huge in the light cut. Everything read closely is 15 to 19 in the regular cut (after the Readable Floor). Nothing sits in between in bold.
+
+**The Lowercase Wall Rule.** The app name, page titles, tile names and tile hints are lowercase. Sentences of instruction keep normal sentence case.
+
+**The Two-Colour Title Rule.** A page title is white then cyan; the cyan word names the place ("hands-free **keyboard**", "teach a **head gesture**"). A one-word title is all cyan.
+
+## Layout
+
+The window opens at 1320 x 900, or smaller to fit the screen (92 % of its width, 86 % of its height), and can grow to at most 1600 x 1040: maximising on an ultrawide stops there, so tiles never stretch into strips. On a screen too small for 1320 x 900 every text size scales down with the window (never below 75 %).
+
+**The Readable Floor.** Every size of 17 or less is drawn 2 pt larger than the number written in the code (a caption written as 13 shows at 15), so nothing that must be read is small.
+
+**The tile wall.** A 6-column, 3-row grid of uniform cells with a 10 px gap, inside a 44 px left gutter (34 px right). Rows and columns stretch with the window so tiles stay square-ish. Placement: brain 3 x 2 (top left), gestures 2 x 1, relax 1 x 1, heart 1 x 1, hands-free keyboard 2 x 1, send to apps 1 x 1, log 3 x 1, how to use 2 x 1. Above the wall: the app name top-left with the status line (dot, connection, headset, battery) under it, and the connect controls (headset menu, address, Find, Connect) bottom-right of the header.
+
+**Tile anatomy.** The value, name and hint are stacked and anchored to the bottom-left, 16 px from the left edge and 12 px from the bottom. Empty space sits above them. The log tile is the exception: three lines of dim text from the top-left.
+
+**Pages.** One frame for every page: the back control at top-left (34 px in, 18 px down), the headline 44 px in, then the body 48 px in with 32 px below. Explanation text wraps at 640 px. Content stacks with 14 to 24 px between groups.
+
+**Rhythm.** 4 and 8 px inside control rows, 10 px between tiles and try boxes, 16 px inside panels and tiles, 18 to 24 px between groups, 44 to 48 px page gutters. The calibration banner pushes every page down by its 52 px height while it shows.
+
+## Elevation & Depth
+
+Flat. There are no shadows, borders, bevels or gradients. Depth is four tones of near-black stepped upward: void black (ground) → field ink (wells you draw or type in) → tile graphite (tiles and panels) → tile raised (secondary controls). The only lines are hairline input borders and canvas guides.
+
+### Named Rules
+**The Flat Wall Rule.** Surfaces are flat at rest and stay flat in every state. State shows as a change of fill or a 2 px cyan outline, never as lift.
+
+## Shapes
+
+Square. Every tile, panel, button, menu, field, banner, step and try box has 0 px corners. The only round forms are signal marks and the switch: the status dot (12 px), sensor dots, the head-position dot with its halo, and the switch track (52 x 26) and knob. Lines in the live views are 2 px (1.6 px in the small brain tile). The back control's arrow is drawn, not a glyph.
+
+### Named Rules
+**The Square Corner Rule.** Controls and surfaces have square corners. Circles are reserved for things that are a point of signal (dots) and for the switch.
+
+## Components
+
+### Tiles
+Flat, bottom-anchored, and alive.
+- **Shape:** square (0 px), graphite fill, no visible border at rest (a 2 px border drawn in the tile's own fill).
+- **Content:** tile value (light 46, white), tile name (regular 17, drawn 19, white), hint (13, drawn 15, dim slate; white on a coloured tile). Tiles carry live content, not only a word: the heart tile draws the actual pulse wave above the bpm, the gestures tile says how long ago the last gesture was, the send tile shows messages per second.
+- **Hover / Focus:** a 2 px cyan outline. Tab reaches every tile; Enter or Space opens its page.
+- **Setup state:** until its signal is ready, the value is the next step ("calibrate", "calibrate bite") or empty, and the hint says why ("after you connect", "click here · 45 s").
+- **Signal colour:** relax takes its blended colour after calibration; heart is deep red only while connected with a heart sensor; brain is a field-ink well holding live waves, band bars and sensor dots. While disconnected the brain tile holds a large "Connect the headset" primary button (260 x 56).
+
+### Signature: the Flood
+When a gesture fires, its tile fills cyan for about 0.6 s and its text turns black, then returns to its own colour. It is the only motion in the app and it means "that just happened". Hover outlines sit on top of it. Applies to the gestures tile today; any new tile with a discrete event should flood the same way.
+
+### Buttons
+- **Shape:** square (0 px), 40 px high (46 to 56 for page-level actions), no border.
+- **Primary:** cyan fill, black semibold 15 text; hover bright cyan. One per area: Connect, Calibrate, Start, Save, Open the keyboard.
+- **Secondary:** tile-raised fill, white regular 15 text; hover hairline. Find, Wrong click (F), Missed (M), cancel, remove.
+- **Outline:** black fill, 2 px cyan border, cyan 16 text, 250 x 46. For starting a side flow ("teach a head gesture", "make a combo"). Hover and focus fill graphite.
+- **Focus:** a 2 px cyan ring (outline buttons show focus as the graphite fill). Enter and Space press the focused button.
+- **Disabled:** graphite fill with dim slate text, so it never looks pressable.
+
+### Inputs / Fields
+- **Text field:** field-ink fill, hairline border, square, 40 px high, white 15 text, dim placeholder.
+- **Option menu:** graphite fill with a tile-raised arrow block on the right, square, 40 px high, white 15 text; the dropdown list is graphite with tile-raised hover. Focus turns the arrow block cyan. Enter or Space opens it.
+- **Switch:** 52 x 26 track, cyan when on, label in body 16 white. Focus turns the label cyan. Enter or Space toggles it.
+- **Disabled:** controls in the header grey out while connected (headset and address are locked during a session).
+
+### Navigation
+- **Back control:** a drawn left arrow plus "tiles" in dim 17, a 140 x 48 target at the top-left of every page. Hover fills graphite; keyboard focus shows a 2 px cyan ring. Esc does the same from anywhere.
+- **Tile wall as home:** there is no menu or tab bar; tiles are the navigation.
+
+### Calibration Banner
+A full-width amber bar, 52 px high, black semibold 20 text, shown above whatever page is open while the user is asked to do something ("Eyes CLOSED, relax (2 beeps = open)"). The matching progress bar on the relax page is amber on graphite, 30 px high.
+
+### Step Strip and Try Boxes (teach flow)
+- **Step strip:** four equal graphite cells, 48 px high, numbered lowercase steps in body 16. Current step: cyan with black text. Done: green text. Upcoming: dim slate.
+- **Try boxes:** 64 x 64 graphite squares with a light 24 number. "now" is cyan with black text; "yes" is green with black text; "no" is filled heart red with white text.
+- **Stat blocks:** 220 x 110 graphite squares with a light 54 number and a dim 15 label under them.
+
+### Panels and Lists
+- **Panel:** a graphite block with 16 px inside padding and a dim 15 label at the top (bite strength, your head now, the OSC table).
+- **Gesture list:** rows of a light 28 name with a dim 13 hint, an action menu (360 wide), and a "last fired" readout in dim 15 that turns cyan, with the name, for 3 s after it fires. Group headers in semibold dim 15.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** put every new signal on the wall as its own tile in the 6-column grid, value bottom-left, with a lowercase name and a dim hint.
+- **Do** keep a tile graphite (#161b22) until its signal is live, and write the next step on it while it waits.
+- **Do** show "--" or "no sensor" instead of a number the headset can't back.
+- **Do** use cyan for the live value, the selected item, the primary action, and keyboard focus, with black text on it.
+- **Do** give every control a keyboard path: Tab reaches it, Enter or Space uses it, and focus shows in cyan (2 px ring on tiles, buttons and the back control; cyan arrow block on menus; cyan label on switches).
+- **Do** grey disabled buttons to graphite with dim slate text.
+- **Do** flood a tile cyan for about 0.6 s when its event fires; that is the app's one motion.
+- **Do** keep targets large: 40 px minimum control height, 140 x 48 for the back control, 64 px try boxes.
+- **Do** open every page with the "tiles" back control and a two-colour lowercase light title.
+
+### Don't:
+- **Don't** add borders, bevels, gradients or shadows to tiles, panels or buttons.
+- **Don't** round the corners of tiles, panels, buttons, menus or fields; circles are only for signal dots and the switch.
+- **Don't** use cyan as decoration, and don't add a second accent colour beside it.
+- **Don't** colour the heart tile red before a headset is connected, or the relax tile before calibration.
+- **Don't** put white text on cyan, amber or green.
+- **Don't** set titles or tile values in bold; size and the light cut carry them.
+- **Don't** stack meters in bordered cards or build a grey settings form; a new setting lives on its tile's page.
+- **Don't** show focus by hover alone; keyboard focus must be visible without a mouse.
