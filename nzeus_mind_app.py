@@ -456,7 +456,7 @@ class App(ctk.CTk):
         self.keys_canvas.grid(row=0, column=0, sticky="nsew", padx=16, pady=(16, 8))
         self.keys_canvas.bind("<Button-1>", lambda e: self.show("keyboard"))
         self._keys_drawn = None
-        self.keys_lang = None                       # None = switch every 5 s; "ar" / "en" holds one (tests)
+        self.keys_lang = "en"                       # the picture shows the English keys (owner); None = swap with Arabic every 5 s
 
 
     def _status_line(self, parent, bg=BG):
@@ -693,7 +693,7 @@ class App(ctk.CTk):
                 ft, gl, what, app = e.fired[-1]
                 last = f"last: {gl} → {what}" + (f" in {app}" if app else "") + f" · {ago(ft)}"
             tile.show("\n".join(lines) or "nothing set yet: pick what each gesture does",
-                      "gestures" if mini else (last if connected else "they work once you connect"))
+                      "gestures" if mini else (last if connected else ""))
 
     def _headset_changed(self):
         """Show the address box and Find only when this headset uses them."""
@@ -1571,7 +1571,7 @@ class App(ctk.CTk):
                 self.brain_connect.place_forget()
             self._gesture_tile(self.t_gest, connected, now)
             self._show_relax(connected)
-            self.t_keys.show("", "arabic + english · types into any app")
+            self.t_keys.show("", "")
             self._draw_keys()
 
         self.head_hist.append((now, e.head[0], e.head[1]))

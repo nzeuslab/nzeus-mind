@@ -109,7 +109,7 @@ def drive(app, folder):
         ("home shot",     lambda: True,                              lambda: shot("home_running")),
         ("arabic keys",   lambda: True,                              lambda: setattr(app, "keys_lang", "ar")),
         ("arabic shot",   lambda: True,                              lambda: shot("home_keys_arabic")),
-        ("keys switch",   lambda: True,                              lambda: setattr(app, "keys_lang", None)),
+        ("keys switch",   lambda: True,                              lambda: setattr(app, "keys_lang", "en")),
         ("pause",         lambda: True,                              app._toggle_pause),
         ("pause shot",    lambda: not e.gestures_enabled,            lambda: shot("home_paused")),
         ("resume",        lambda: True,                              app._toggle_pause),
