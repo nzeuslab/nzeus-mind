@@ -52,6 +52,7 @@ def drive(app, folder):
         print(f"screenshot {name} at {time.time() - t0:.1f} s")
 
     y0 = []
+    sent0, opened = [], []
 
     def remove_btn():
         cell = app.gest_rows["test combo"][3]
@@ -112,7 +113,14 @@ def drive(app, folder):
         ("heart shot",    lambda: True,                              lambda: shot("heart")),
         ("send",          lambda: True,                              lambda: app.show("send")),
         ("send on",       lambda: True,                              lambda: (app.osc_switch.select(), app._toggle_osc())),
+        ("send test",     lambda: e.osc is not None,                 lambda: (sent0.append(e.osc.sent), app._osc_test())),
+        ("test went",     lambda: e.osc.sent > sent0[0] and "sending" in app.osc_live.cget("text"), lambda: None),
         ("send shot",     lambda: True,                              lambda: shot("send")),
+        # a gesture set to "open the keyboard" reaches the window (the real keyboard isn't started in a test)
+        ("kb gesture",    lambda: True,                              lambda: (setattr(app, "_open_keyboard",
+                                                                              lambda: opened.append(1)),
+                                                                              setattr(e, "keyboard_requested", True))),
+        ("kb asked",      lambda: opened and not e.keyboard_requested, lambda: delattr(app, "_open_keyboard")),
         ("keyboard",      lambda: True,                              lambda: app.show("keyboard")),
         ("keyboard shot", lambda: True,                              lambda: shot("keyboard")),
         ("log",           lambda: True,                              lambda: app.show("log")),

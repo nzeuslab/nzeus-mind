@@ -29,6 +29,7 @@ from nzeus_mind.custom_gestures import Combo, TaughtGesture
 from nzeus_mind.device import (ADDRESS_HINT, ADDRESS_NEEDED, HEADSETS, battery_warning, connection, find_bluetooth,
                                label, saved_address)
 from nzeus_mind.keyboard import LAYOUTS
+from nzeus_mind.paths import CALIBRATION_FILE
 from nzeus_mind.pictograms import gesture_picture
 from nzeus_mind.engine import JAW_CAL_SECONDS, RELAX_CAL_SECONDS, Engine
 from nzeus_mind.jaw import THRESHOLD
@@ -54,15 +55,18 @@ CYAN_GLOW = "#0e3a44"     # the soft ring round the head dot
 # the relax TILE runs magenta -> violet -> blue (the lights still go red -> blue): pure red next to the
 # heart tile read as two hearts (critique 2026-11-27)
 RELAX_TILE_STOPS = [(0.0, (200, 0, 160)), (0.5, (140, 0, 210)), (1.0, (0, 40, 255))]
-WAVE_COLS = [CYAN, "#a78bfa", GREEN, AMBER]
+VIOLET = "#a78bfa"
+# the 4 brain-wave lanes: cyan, violet, white, slate (green / amber / red mean contact quality on the dots)
+WAVE_COLS = [CYAN, VIOLET, TEXT, DIM]
 QUALITY_COL = {"steady": GREEN, "busy": AMBER, "noisy": RED, "flat": RED}
 LABEL_TO_KIND = {label(k): k for k in HEADSETS}     # the drop-down shows names, the code uses short keys
 
 # what a gesture can do (shown in each gesture's drop-down; the last three ask for more)
 PRESETS = ["play / pause", "next track", "previous track", "mute", "lights on / off", "beep",
-           "pause / resume gestures", "off"]
+           "pause / resume gestures", "open the keyboard", "off"]
 PRESET_SPEC = {"play / pause": "play-pause", "next track": "next-track", "previous track": "prev-track",
                "mute": "mute", "lights on / off": "lights", "beep": "beep", "pause / resume gestures": "pause",
+               "open the keyboard": "keyboard",
                "off": "none"}
 RECORD, OPEN, TYPE = "record a shortcut…", "open an app or website…", "type text…"
 ACTION_CHOICES = PRESETS + [RECORD, OPEN, TYPE]
@@ -310,6 +314,8 @@ class App(ctk.CTk):
         ctk.set_appearance_mode("dark")
         self.testing = testing                    # screenshot runs never change your saved settings
         self.engine = Engine(gestures_file)
+        if not testing:
+            self.engine.calibration_file = CALIBRATION_FILE      # bite + relax calibration kept between runs
         self.title("NZEUS Mind")
         # fit the window to this screen, and never let it stretch the tiles into strips: on a 5120-wide
         # ultrawide a maximised window made 600-px-wide tiles with tiny text (owner, 2026-11-27)
@@ -328,7 +334,7 @@ class App(ctk.CTk):
         # calibration banner: shown above every page while you're asked to do something
         self.banner = ctk.CTkLabel(self, text="", font=font(20, "bold"), fg_color=AMBER, text_color=BG,
                                    corner_radius=0, height=52)
-        self.banner_cancel = button(self.banner, "Cancel  (Esc)", self.engine_cancel, width=140, height=36)
+        self.banner_cancel = button(self.banner, "Cancel  (Esc)", self.engine_cancel, width=140, height=40)
         self.banner_cancel.place(relx=1.0, rely=0.5, x=-16, anchor="e")
         self.pages = ctk.CTkFrame(self, fg_color=BG, corner_radius=0)
         self.pages.grid(row=1, column=0, sticky="nsew")
@@ -461,7 +467,7 @@ class App(ctk.CTk):
         self.brain_error_text = ctk.CTkLabel(self.brain_error, text="", font=font(16), text_color=AMBER,
                                              wraplength=520, justify="center")
         self.brain_error_text.pack()
-        button(self.brain_error, "Change headset", lambda: self.show("settings"), width=170, height=36
+        button(self.brain_error, "Change headset", lambda: self.show("settings"), width=170, height=40
                ).pack(pady=(12, 0))
         # relax lives on the brain tile (it IS your alpha waves): a colour square + "relax 62%"; click = relax page
         self.relax_box = ctk.CTkFrame(self.t_brain, fg_color=FIELD, cursor="hand2", corner_radius=0,
@@ -514,9 +520,9 @@ class App(ctk.CTk):
         self.hr_shown = False
         # Connect / Disconnect at the end of the line, in a slot that keeps the line the same height with or
         # without it (the header used to jump when you connected)
-        self.conn_slot = ctk.CTkFrame(parent, fg_color=bg, width=1, height=40, corner_radius=0)
+        self.conn_slot = ctk.CTkFrame(parent, fg_color=bg, width=1, height=46, corner_radius=0)
         self.conn_slot.pack(side="left", padx=(28, 0))
-        self.connect_btn = button(self.conn_slot, "Connect", self._toggle_connect, width=130, height=34)
+        self.connect_btn = button(self.conn_slot, "Connect", self._toggle_connect, width=130, height=40)
 
     def _show_heart(self, connected, now):
         """Heart up top: hidden without a heart sensor; grey '--' while the pulse isn't clear."""
@@ -561,19 +567,32 @@ class App(ctk.CTk):
         self.find_btn = button(conn, "Find", self._find, width=80)
         self.find_btn.grid(row=0, column=2, padx=(8, 0))
         self._headset_changed()
-        heading("lights", 2)
+        heading("lights and start", 2)
         self.lights_box = ctk.CTkSwitch(body, text="Govee lights follow my relax level (red = alert, blue = relaxed)",
                                         font=font(16), progress_color=CYAN, command=self._toggle_lights,
                                         switch_width=52, switch_height=26)
         self.lights_box.grid(row=3, column=0, sticky="w")
         switch_ready(self.lights_box)
-        heading("more", 4)
+        self.auto_connect = ctk.CTkSwitch(body, text="Connect by itself when the app starts (hands-free start)",
+                                          font=font(16), progress_color=CYAN, command=self._toggle_auto_connect,
+                                          switch_width=52, switch_height=26)
+        self.auto_connect.grid(row=4, column=0, sticky="w", pady=(14, 0))
+        switch_ready(self.auto_connect)
+        if load_settings().get("connect_on_start"):
+            self.auto_connect.select()
+        heading("more", 5)
         more = ctk.CTkFrame(body, fg_color=BG)
-        more.grid(row=5, column=0, sticky="w")
+        more.grid(row=6, column=0, sticky="w")
         self.send_link = button(more, "Send to apps", lambda: self.show("send"), width=240, height=46)
         self.send_link.pack(side="left")
         button(more, "Log", lambda: self.show("log"), width=140, height=46).pack(side="left", padx=(8, 0))
         button(more, "How to use", lambda: self.show("help"), width=180, height=46).pack(side="left", padx=(8, 0))
+
+    def _toggle_auto_connect(self):
+        if not self.testing:
+            settings = load_settings()
+            settings["connect_on_start"] = bool(self.auto_connect.get())
+            save_settings(settings)
 
     def _setup_steps(self, parent):
         """4 flat cells: done (green), next (cyan), later (grey). Each opens the page where you do it."""
@@ -804,7 +823,8 @@ class App(ctk.CTk):
                 c.create_image(ix, iy, image=self._pictures[key], anchor="nw")
             tx = ix + icon + ch * 0.16
             small = font(max(8, int(icon * 0.16)))
-            short = {"pause / resume gestures": "resume" if paused else "pause all"}.get(what, what)
+            short = {"pause / resume gestures": "resume" if paused else "pause all",
+                     "open the keyboard": "keyboard"}.get(what, what)
             measure = tkfont.Font(family=small[0], size=small[1]).measure
             while len(short) > 3 and measure(short) > x0 + cw - tx - 10:      # cut it to fit the card
                 short = short[:-2] + "…"
@@ -900,7 +920,7 @@ class App(ctk.CTk):
                 if share > 0.02:                    # (no cyan line along the floor of an empty bar)
                     c.create_line(x0, bar_top + 1, x1, bar_top + 1, fill=CYAN, width=2)
             txt = f"{name}  {share * 100:.0f}%" if big else name
-            c.create_text((x0 + x1) / 2, h - 10, text=txt, fill=DIM, font=font(13 if big else 11))
+            c.create_text((x0 + x1) / 2, h - 10, text=txt, fill=DIM, font=font(13))
 
     # ---------- gestures ----------
     def _gestures_page(self):
@@ -996,7 +1016,7 @@ class App(ctk.CTk):
         last = ctk.CTkLabel(cell, text="-", font=font(15), text_color=DIM, width=70, anchor="w")
         last.grid(row=0, column=1, sticky="w", padx=(16, 0))
         if kind != "built in":
-            rm = button(cell, "Remove", None, width=80, height=34)
+            rm = button(cell, "Remove", None, width=80, height=40)
             rm.configure(command=lambda n=name, b=rm: self._remove_gesture(n, b))
             rm.grid(row=0, column=2, padx=(4, 0))
         self.gest_rows[name] = (title, menu, last, cell)
@@ -1400,7 +1420,8 @@ class App(ctk.CTk):
         body = page.body
         ctk.CTkLabel(body, text="Type Arabic or English into any app with your head and jaw: tilt to move, nod or "
                                 "look up for rows, bite to type. The EN / عربي key switches language. It opens in "
-                                "its own window and takes over the headset. It types into the app in front, so open "
+                                "its own window and takes over the headset. Bite on the left side only = delete, on "
+                                "the right side only = space. It types into the app in front, so open "
                                 "your chat or document first. To come back here, bite its close key twice (or press "
                                 "Esc): this app reconnects by itself.",
                      font=font(18), text_color=TEXT, wraplength=640, justify="left").grid(row=0, column=0, sticky="w")
@@ -1447,10 +1468,15 @@ class App(ctk.CTk):
                                                                                        padx=(18, 24), pady=6)
             ctk.CTkLabel(table, text=typ, font=font(14), text_color=DIM).grid(row=i, column=1, sticky="w", padx=(0, 24))
             ctk.CTkLabel(table, text=what, font=font(15), text_color=TEXT).grid(row=i, column=2, sticky="w")
-        ctk.CTkLabel(body, text="Each signal 10 times a second while connected (so about 50 messages a second in "
-                                "all). Check it arrives: run  python -m nzeus_mind.osc  "
-                                "in the project folder.", font=font(15), text_color=DIM
+        ctk.CTkLabel(body, text="Each signal 10 times a second while connected (about 50 messages a second in all). "
+                                "To check the other program hears it, press Send a test: it sends  /nzeus/test 1.",
+                     font=font(15), text_color=DIM, wraplength=900, justify="left"
                      ).grid(row=3, column=0, columnspan=4, sticky="w", pady=(14, 0))
+        proof = ctk.CTkFrame(body, fg_color=BG)
+        proof.grid(row=4, column=0, columnspan=4, sticky="w", pady=(14, 0))
+        button(proof, "Send a test", self._osc_test, width=150).pack(side="left")
+        self.osc_live = ctk.CTkLabel(proof, text="", font=font(16), text_color=DIM)
+        self.osc_live.pack(side="left", padx=(16, 0))
         if s.get("on"):
             self.osc_switch.select()
             self.after(200, self._toggle_osc)
@@ -1477,7 +1503,7 @@ class App(ctk.CTk):
             ("3  calibrate", "Bite: 5 s, face relaxed (gestures page). Relax: 45 s, eyes open then closed (click relax on "
                             "the brain tile)."),
             ("4  make it do things", "On the gestures page pick what each gesture does: a media key, a shortcut you "
-                                     "record, an app or website, or text to type. Teach your own head gestures and "
+                                     "record, an app or website, text to type, or opening the hands-free keyboard. Teach your own head gestures and "
                                      "combine two into a combo. Closing your eyes for 3 s is a gesture too."),
             ("5  build with it", "Settings > Send to apps streams every signal to TouchDesigner, Unity, Max and more."),
         ]
@@ -1631,6 +1657,14 @@ class App(ctk.CTk):
             settings["osc"] = {"on": bool(self.osc_switch.get()), "host": host, "port": int(port)}
             save_settings(settings)
 
+    def _osc_test(self):
+        o = self.engine.osc
+        if o is None:
+            self.engine.say("Turn sending on first, then press Send a test.")
+            return
+        o.send("/nzeus/test", 1)
+        self.engine.say(f"Sent /nzeus/test 1 to {o.target[0]}:{o.target[1]}.")
+
     def _mark(self, what):
         if isinstance(self.focus_get(), tk.Entry):       # typing an "f" or "m" into a box isn't a mark
             return
@@ -1673,8 +1707,12 @@ class App(ctk.CTk):
         paused = connected and not e.gestures_enabled
         if paused != self.pause_shown:            # (a flag: "is it on screen" is also False on other pages)
             self.pause_shown = paused
-            self.pause_note.pack(side="left", padx=(22, 0), after=self.status) if paused else self.pause_note.pack_forget()
+            self.pause_note.pack(side="left", padx=(22, 0), after=self.conn_slot) if paused else self.pause_note.pack_forget()
         self._check_keyboard()
+        if e.keyboard_requested:
+            e.keyboard_requested = False
+            if not self._kb_busy():
+                self._open_keyboard()
         self._show_heart(connected, now)
         note = self._idle_note() if e.state == "disconnected" else ""
         if note:
@@ -1756,6 +1794,11 @@ class App(ctk.CTk):
                 self.relax_big.configure(text="--", text_color=TEXT)
                 self.relax_text.configure(text=f"calibrating… follow the bar at the top · {max(0, e.cal_total - (now - e.cal_start)):.0f} s left in all" if e.state == "calibrating"
                                           else "press Calibrate to start" if connected else "connect the headset first")
+        elif self.current == "send":
+            o = e.osc
+            self.osc_live.configure(
+                text=(f"sending · {e.osc_rate} a second · {o.sent} sent" + (f" · {o.errors} failed" if o.errors else ""))
+                if o else "off", text_color=CYAN if o and e.osc_rate else DIM)
         elif self.current == "settings":
             self.send_link.configure(text=f"Send to apps · on :{e.osc.target[1]}" if e.osc else "Send to apps · off")
         elif self.current == "heart":
@@ -1850,7 +1893,7 @@ class App(ctk.CTk):
                           fill=DIM, font=font(12))
         for name, (title, menu, last, cell) in self.gest_rows.items():
             t = e.board.last.get(name)
-            fresh = bool(t) and now - t < 3
+            fresh = bool(t) and now - t < 3 and e.board.specs.get(name, "none") != "none"
             last.configure(text=ago(t), text_color=CYAN if fresh else DIM)
             title.configure(text_color=CYAN if fresh else TEXT)
 
@@ -1891,6 +1934,8 @@ def main():
         import tempfile
         gestures_file = Path(tempfile.mkdtemp()) / "gestures.json"
     app = App(args.headset, gestures_file=gestures_file, testing=testing)
+    if not testing and load_settings().get("connect_on_start"):
+        app.after(1500, lambda: app.engine.state == "disconnected" and app._toggle_connect())   # hands-free start
     if testing:
         sys.path.insert(0, str(Path(__file__).parent / "tests"))
         import app_selftest

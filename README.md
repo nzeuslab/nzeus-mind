@@ -36,7 +36,7 @@ Only the **Muse S Athena** has been tested on real hardware so far; the others c
 
 ## How to use
 
-The app has three live tiles: **brain** (your waves, with your **relax** level in its corner), **gestures** and the **hands-free keyboard**. Everything you set once (which headset, lights, send to apps, the log and this guide) is under **Settings** (the gear, top right). Click a tile to open its page, and **Esc** (or the arrow at the top left) brings you back. Until you're set up, a strip of 4 steps under the name shows what's done and what's next (connect, check the signal, calibrate bite, calibrate relax); click a step to go there. During a calibration, **Cancel** on the amber bar (or Esc) stops it and keeps the calibration you had before. It hides once all four are done. Your **heart rate** sits in the line under the name (a small heart that beats at your rate, and the bpm; only on headsets with a heart sensor); click it for the heart page with your live pulse wave.
+The app has three live tiles: **brain** (your waves, with your **relax** level in its corner), **gestures** and the **hands-free keyboard**. Everything you set once (which headset, lights, send to apps, the log and this guide) is under **Settings** (the gear, top right). Click a tile to open its page, and **Esc** (or the arrow at the top left) brings you back. Until you're set up, a strip of 4 steps under the name shows what's done and what's next (connect, check the signal, calibrate bite, calibrate relax); click a step to go there. It hides once all four are done. During a calibration, **Cancel** on the amber bar (or Esc) stops it and keeps the calibration you had before. Your **heart rate** sits in the line under the name (a small heart that beats at your rate, and the bpm; only on headsets with a heart sensor); click it for the heart page with your live pulse wave.
 
 - The **gestures** tile has a card for each gesture with a small picture of it: bright with what it does when it's on, dim with "off" when it does nothing. A card flashes cyan when its gesture fires (grey if it's set to off: seen, but it does nothing).
 - If connecting fails, the line under the name says why in amber and what to try.
@@ -78,6 +78,7 @@ Head gestures work as soon as you connect (they need a headset with a motion sen
 | **record a shortcut…** | press the keys you want (e.g. Ctrl+Shift+M to mute in Teams, → for the next slide, Win+Shift+S for a screenshot); it goes to whichever window is in front |
 | **open an app or website…** | e.g. `https://youtube.com` or `notepad` |
 | **type text…** | types it into whichever app is in front, e.g. "On my way!" |
+| open the keyboard | opens the hands-free keyboard (a combo is a good choice, so it can't happen by accident) |
 | pause / resume gestures | the hands-free kill switch: stops every other gesture, and the same gesture turns them back on |
 | beep, off | to practise, or do nothing |
 
@@ -101,7 +102,7 @@ Read from the light sensor on your forehead (blood flow changes how much light b
 
 ### 6. Send to apps (OSC): build with it
 
-In **Settings > Send to apps**, turn on **sending** and every signal streams to other programs over OSC, 10 times a second: TouchDesigner, Unity, Unreal, Max, Pure Data, Processing, Resolume… Point the other program's OSC input at the address and port shown (default `127.0.0.1` port `9000`).
+In **Settings > Send to apps**, turn on **sending** and every signal streams to other programs over OSC, 10 times a second: TouchDesigner, Unity, Unreal, Max, Pure Data, Processing, Resolume… Point the other program's OSC input at the address and port shown (default `127.0.0.1` port `9000`). To check it arrives, press **Send a test** (it sends `/nzeus/test 1`); the line beside it counts the messages going out.
 
 | Address | Type | What |
 |---|---|---|
@@ -118,9 +119,11 @@ Check it's arriving: `.\.venv\Scripts\python.exe -m nzeus_mind.osc` prints what 
 
 ### 7. Hands-free keyboard (Arabic + English): types into any app
 
-Open the **hands-free keyboard** tile and press **Open the keyboard**. The app lets go of the headset by itself and the keyboard connects to it (a headset talks to one program at a time). To close it hands-free, bite its **close** key twice (bottom row, like Send), or press Esc. When you close the keyboard, the app connects again by itself, and your bite and relax calibration are still there (the app keeps them for each headset until you close it). It needs a headset with a motion sensor.
+Open the **hands-free keyboard** tile and press **Open the keyboard**. The app lets go of the headset by itself and the keyboard connects to it (a headset talks to one program at a time). To close it hands-free, bite its **close** key twice (bottom row, like Send), or press Esc. When you close the keyboard, the app connects again by itself, and your bite and relax calibration are still there (the app saves them for each headset, so they're there next time you open the app too). It needs a headset with a motion sensor.
 
-**It types into whichever app you click on**, like an on-screen keyboard: WhatsApp, Telegram, Word, Notepad, a browser, a search box. The keyboard sits on the right of the screen, stays on top, and never takes the focus away from your app. Its top bar shows **Typing into: …** with the app's name; if it says **CLICK THE APP TO TYPE IN**, click the text box you want once. Letters typed before that aren't lost: they're typed in as soon as you click an app.
+**Hands-free start** (for someone who can't use a mouse; a helper sets it up once): in **Settings**, turn on **Connect by itself when the app starts**, calibrate the bite and relax once, and set a gesture or combo to **open the keyboard**. From then on: open the app, it connects, the gesture opens the keyboard, and its close key brings you back. Inside the keyboard: bite = type, bite on the **left side only** = delete, on the **right side only** = space.
+
+**It types into the app in front** (open it first, or click it once), like an on-screen keyboard: WhatsApp, Telegram, Word, Notepad, a browser, a search box. The keyboard sits on the right of the screen, stays on top, and never takes the focus away from your app. Its top bar shows **Typing into: …** with the app's name; if it says **open the app to type in**, click the text box you want once. Letters typed before that aren't lost: they're typed in as soon as you click an app.
 
 | Do this | It does |
 |---|---|

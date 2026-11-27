@@ -117,8 +117,8 @@ def make_action(spec):
             return f"typed {text!r}"
         return Action(f"Type \"{text}\"", type_it)
 
-    if spec in ("none", "pause"):
-        return None                                         # nothing, or "pause": the engine handles that one
+    if spec in ("none", "pause", "keyboard"):
+        return None                                         # nothing, or one the app handles (pause, keyboard)
 
     raise ValueError(f"Unknown action '{spec}'. Try: {', '.join(CHOICES)}")
 
@@ -135,7 +135,7 @@ def describe(spec):
         return f"type: \"{spec[5:]}\""
     return {"play-pause": "play / pause", "next-track": "next track", "prev-track": "previous track",
             "mute": "mute", "lights": "lights on / off", "beep": "beep",
-            "pause": "pause / resume gestures"}.get(spec, spec)
+            "pause": "pause / resume gestures", "keyboard": "open the keyboard"}.get(spec, spec)
 
 
 def keys_from_tk(keysym, state):

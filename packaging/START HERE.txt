@@ -39,6 +39,9 @@ HANDS-FREE KEYBOARD (Arabic + English) - TYPES INTO ANY APP (needs a headset wit
 - Open the keyboard tile and press "Open the keyboard" (the app hands the headset over by itself,
   and takes it back with your calibration when you close the keyboard). To close it hands-free,
   bite its CLOSE key twice (bottom row, like Send), or press Esc.
+  Bite = type, bite on the LEFT side only = delete, on the RIGHT side only = space.
+- HANDS-FREE START (a helper sets it up once): Settings > "Connect by itself when the app starts",
+  calibrate once (it's saved), and set a gesture or combo to "open the keyboard".
   Sit still for the first 8 s.
 - Click the app you want to type in (WhatsApp, Word, a browser...). The keyboard stays on top
   and its top bar shows "Typing into: ...".

@@ -22,6 +22,8 @@ else:
 RECORDINGS = DATA / "recordings"
 # your gestures (what each does, the ones you taught, combos): next to the settings
 GESTURES_FILE = SETTINGS_FILE.parent / ("gestures.json" if FROZEN else "nzeus_gestures.local.json")
+# your bite and relax calibration for each headset, so you don't redo them every time the app starts
+CALIBRATION_FILE = SETTINGS_FILE.parent / ("calibration.json" if FROZEN else "nzeus_calibration.local.json")
 
 
 def load_settings():

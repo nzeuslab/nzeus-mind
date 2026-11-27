@@ -247,6 +247,42 @@ def made_up_custom():
     e._wait(5.0)
     check("cancel: the calibration wait stops at once", _time.time() - t < 0.5, f"{_time.time() - t:.2f} s")
 
+    # calibration is saved to disk per headset and comes back in a new run (no 50 s of recalibrating)
+    from nzeus_mind.jaw import JawDetector
+    from nzeus_mind.relax import RelaxMeter
+    cal = Path(tempfile.mkdtemp()) / "calibration.json"
+    e = Engine(Path(tempfile.mkdtemp()) / "c1.json")
+    e.calibration_file = cal
+    e.jaw = JawDetector(256)
+    e.jaw.rest_level = 3.25
+    e.relax = RelaxMeter(256)
+    e.relax.low, e.relax.high, e.relax.typical_power = 0.4, 1.3, 55.0
+    e._save_calibration("muse-athena")
+    e2 = Engine(Path(tempfile.mkdtemp()) / "c2.json")           # a new run of the app
+    e2.calibration_file = cal
+    jaw, relax = e2.kept("muse-athena")
+    check("calibration: comes back in a new run", jaw is not None and jaw.rest_level == 3.25 and jaw.fs == 256
+          and relax is not None and (relax.low, relax.high, relax.typical_power) == (0.4, 1.3, 55.0))
+    check("calibration: per headset", e2.kept("muse-2") == (None, None))
+    e3 = Engine(Path(tempfile.mkdtemp()) / "c3.json")            # tests and screenshot runs: no file
+    check("calibration: no file, nothing kept", e3.kept("muse-athena") == (None, None))
+    cal.write_text("{ broken", encoding="utf-8")
+    e4 = Engine(Path(tempfile.mkdtemp()) / "c4.json")
+    e4.calibration_file = cal
+    check("calibration: a damaged file just means calibrate again", e4.kept("muse-athena") == (None, None))
+
+    # a gesture can open the hands-free keyboard (the window opens it)
+    e = Engine(Path(tempfile.mkdtemp()) / "kb.json")
+    e.set_gesture_action("look-up", "keyboard")
+    check("keyboard gesture: has a name", describe("keyboard") == "open the keyboard")
+    e._gesture("look-up", 1.0)
+    check("keyboard gesture: asks the window to open it", e.keyboard_requested
+          and e.fired[-1][2] == "open the keyboard")
+    e.keyboard_requested = False
+    e.gestures_enabled = False
+    e._gesture("look-up", 2.0)
+    check("keyboard gesture: not while paused", not e.keyboard_requested)
+
 
 def real_taught(folder):
     """Teach 'nod' from 3 of your cued nods; it must catch the other 2 and stay quiet elsewhere.

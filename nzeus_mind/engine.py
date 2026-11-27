@@ -8,6 +8,8 @@ It runs in its own background thread so the window never freezes:
 The window only reads the engine's public values (state, strength, relax...) and
 calls its methods (connect, calibrate_jaw, ...). Messages for the user go to `log`.
 """
+import json
+from pathlib import Path
 import queue
 from collections import deque
 import threading
@@ -61,6 +63,8 @@ class Engine:
         self.relax_enabled = True
         self.relax = None                 # RelaxMeter once calibrated
         self._kept = {}                   # headset -> (jaw, relax): calibration kept across disconnects
+        self.calibration_file = None      # set by the app: where calibration is saved (tests leave it None)
+        self.keyboard_requested = False   # a gesture asked for the hands-free keyboard (the app opens it)
         self.last_error = None            # ("failed" | "lost", message) after a connection went wrong
         self.relax_score = None
         self.relax_rise = None
@@ -120,8 +124,33 @@ class Engine:
         self._stop.set()
 
     def kept(self, headset):
-        """(bite, relax) calibration kept from an earlier connection of this headset, or (None, None)."""
-        return self._kept.get(headset, (None, None))
+        """(bite, relax) calibration kept from an earlier connection of this headset (this run, or saved on
+        disk from an earlier one), or (None, None)."""
+        if headset not in self._kept:              # read the file once per headset (the window asks often)
+            saved = self._load_calibration().get(headset)
+            self._kept[headset] = calibration_from_dict(saved) if saved else (None, None)
+        return self._kept[headset]
+
+    def _load_calibration(self):
+        if not self.calibration_file:
+            return {}
+        try:
+            return json.loads(Path(self.calibration_file).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def _save_calibration(self, headset):
+        """Write this headset's bite and relax calibration to disk (the others are left as they are)."""
+        if not self.calibration_file or not (self.jaw or self.relax):
+            return
+        self._kept[headset] = (self.jaw, self.relax)
+        data = self._load_calibration()
+        data[headset] = calibration_to_dict(self.jaw, self.relax)
+        try:
+            Path(self.calibration_file).parent.mkdir(parents=True, exist_ok=True)
+            Path(self.calibration_file).write_text(json.dumps(data, indent=1), encoding="utf-8")
+        except OSError as e:
+            self.say(f"Couldn't save the calibration: {e}")
 
     def set_action(self, spec):
         """What a double bite does (older name, kept for scripts)."""
@@ -291,6 +320,7 @@ class Engine:
         self.jaw = det
         self._rec.event("jaw_cal_end", f"rest_level_uV={det.rest_level:.2f}")
         self.say(f"Jaw switch ready (rest level {det.rest_level:.1f} uV). Now try a double bite.")
+        self._save_calibration(self.headset_name)
         winsound.Beep(1000, 120)
 
     def _calibrate_relax(self):
@@ -324,6 +354,7 @@ class Engine:
         self._rec.event("relax_cal_end", f"rise_x={self.relax_rise:.2f}")
         tip = "" if self.relax_rise >= 1.2 else " (small - check the band sits snugly behind your ears)"
         self.say(f"Relax meter ready: your alpha rises x{self.relax_rise:.1f} with eyes closed{tip}.")
+        self._save_calibration(self.headset_name)
 
     def _cancelled(self, what):
         self._cancel.clear()
@@ -418,6 +449,13 @@ class Engine:
             if self.board.specs.get(n) == "pause" and not self.teaching:
                 self._pause_switch(n, now)
                 continue
+            if self.board.specs.get(n) == "keyboard" and not self.teaching and self.gestures_enabled:
+                self.last_gesture = (n, now)
+                if self._rec:
+                    self._rec.event("gesture", n)
+                self.fired.append((now, self.board.label(n), "open the keyboard", ""))
+                self.keyboard_requested = True             # the window opens it (Tk lives on its thread)
+                continue
             if not self.gestures_enabled:
                 continue                  # paused: only the pause / resume gesture gets through
             self.last_gesture = (n, now)
@@ -493,3 +531,30 @@ class Engine:
             self._rec.event("action", result)
         self.say(f"{what} {result}")
         winsound.Beep(1200, 100)
+
+
+def calibration_to_dict(jaw, relax):
+    """The few numbers a calibration is, for the calibration file."""
+    out = {}
+    if jaw is not None:
+        out["jaw"] = {"fs": jaw.fs, "rest_level": jaw.rest_level}
+    if relax is not None:
+        out["relax"] = {"fs": relax.fs, "low": relax.low, "high": relax.high, "typical_power": relax.typical_power}
+    return out
+
+
+def calibration_from_dict(d):
+    """(JawDetector or None, RelaxMeter or None) rebuilt from calibration_to_dict()."""
+    jaw = relax = None
+    try:
+        if d.get("jaw"):
+            jaw = JawDetector(d["jaw"]["fs"])
+            jaw.rest_level = float(d["jaw"]["rest_level"])
+        if d.get("relax"):
+            r = d["relax"]
+            relax = RelaxMeter(r["fs"])
+            relax.low, relax.high = float(r["low"]), float(r["high"])
+            relax.typical_power = None if r.get("typical_power") is None else float(r["typical_power"])
+    except (KeyError, TypeError, ValueError):
+        return None, None                                  # a damaged file: calibrate again
+    return jaw, relax

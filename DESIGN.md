@@ -146,7 +146,7 @@ components:
     backgroundColor: "{colors.void-black}"
     textColor: "{colors.dim-slate}"
     typography: "{typography.tile-name}"
-    width: "140px"
+    width: "170px"
     height: "48px"
   back-control-hover:
     backgroundColor: "{colors.tile-graphite}"
@@ -214,7 +214,7 @@ A black-and-graphite instrument with one electric cyan, a small set of status la
 - **Relax Tile Low / Mid** (relax-tile-low, relax-tile-mid): on screen the relax tile, mini tile and page bar blend magenta, violet, then relax-calm blue, so a low score never shows pure red next to the heart tile (two red tiles read as two hearts). White text on them.
 - **Pulse Faint** (pulse-faint): the pulse line on the heart page while the beat isn't clear yet; it turns white once there is a bpm.
 - **Cyan Glow** (cyan-glow): the soft ring round the head dot on the gestures page; a shade of the live colour, not a second accent.
-- **Wave Violet** (wave-violet): the second brain-wave lane and the forward/back line of the head trace. Waves cycle cyan, violet, green, amber.
+- **Wave Violet** (wave-violet): the second brain-wave lane and the forward/back line of the head trace. Waves cycle cyan, violet, white, slate: never green, amber or red, which mean contact quality on the sensor dots right beside them. Band names under the bars are caption size (13, drawn 15) on the home tile too.
 
 ### Status
 - **Contact Green** (contact-green): connected dot, a steady sensor, a caught try ("yes" box), a finished teach step, a reliable verdict.
@@ -343,6 +343,15 @@ The owner asked to simplify again: the wall is brain (3x2), gestures (3x1) and h
 ### Mini Bar
 A separate always-on-top window (860 x 112) at the top right of the screen, black ground, 8 px gaps: a 2-wide gestures tile, a relax tile and a heart tile in the same tile grammar (light 30 value, a 14 line under it saying what it is), then Pause and Open stacked on the right. The gestures tile floods cyan when a gesture fires and reads "nod" over "→ play / pause · just now". Opening it minimises the main window; Open, its X, Esc or clicking a mini tile bring the main window back.
 
+### Hands-free keyboard window
+The keyboard (type_hands_free.py, its own pygame window) uses the same tokens: black ground, field-ink message box, flat graphite keys with no outlines (suggestions on field ink), the highlighted key cyan with black text, a typed key blinks white, Send / close asking "Sure?" are amber with black text. Segoe UI throughout (light for the big toasts), all labels lowercase ("suggestions", "your head", "your bite"), "nzeus" white + "mind" cyan top-left. The help line is plain words: "bite = type · left only = delete · right only = space". "Headband lost" is a flat amber panel with black text. The bottom row has a close key (two bites) so a hands-free user can always leave.
+
+### Hands-free start
+Everything a hands-free user needs after a helper's one-time setup: Settings > "Connect by itself when the app starts", bite and relax calibration saved for each headset (calibration file next to the settings), and a gesture action "open the keyboard" (card text "keyboard").
+
+### Send to apps page
+The address table, then "Send a test" (sends /nzeus/test 1) and a live line: "sending · 50 a second · 1234 sent" in cyan while messages go out, dim "off" otherwise. No instructions that need Python.
+
 ### Calibration Banner
 A full-width amber bar, 52 px high, black semibold 20 text, shown above whatever page is open while the user is asked to do something ("Eyes CLOSED, relax (2 beeps = open)"). A "Cancel (Esc)" secondary button sits at its right end; Esc cancels too. Cancelling keeps the calibration you had before. The matching progress bar on the relax page is amber on graphite, 30 px high.
 
@@ -365,7 +374,7 @@ A full-width amber bar, 52 px high, black semibold 20 text, shown above whatever
 - **Do** give every control a keyboard path: Tab reaches it, Enter or Space uses it, and focus shows in cyan (2 px ring on tiles, buttons and the back control; cyan arrow block on menus; cyan label on switches).
 - **Do** grey disabled buttons to graphite with dim slate text.
 - **Do** flood a tile cyan for about 0.6 s when its event fires; that is the app's one motion.
-- **Do** keep targets large: 40 px minimum control height, 140 x 48 for the back control, 64 px try boxes.
+- **Do** keep targets large: 40 px minimum control height (Connect / Disconnect, Remove, Cancel and Change headset included), 170 x 48 for the back control, 64 px try boxes.
 - **Do** open every page with the "tiles" back control and a two-colour lowercase light title.
 
 ### Don't:

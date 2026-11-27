@@ -61,6 +61,11 @@ ARABIC_FONT = r"C:\Windows\Fonts\DUBAI-MEDIUM.TTF"
 LABELS = {"ar": {SEND: "إرسال", SPACE: "مسافة", DELETE: "حذف", LANG: "EN", CLOSE: "إغلاق"},
           "en": {SEND: "Send", SPACE: "space", DELETE: "delete", LANG: "عربي", CLOSE: "close"}}
 SURE = {"ar": "أكيد؟", "en": "Sure?"}                     # SEND after the first bite
+# the same colours as the NZEUS Mind window (DESIGN.md), so the keyboard looks like part of the app
+BG, FIELD, TILE, TILE_HI, LINE = (0, 0, 0), (13, 17, 23), (22, 27, 34), (32, 40, 51), (48, 54, 61)
+TEXT, DIM = (255, 255, 255), (154, 164, 174)
+CYAN, CYAN_HI, CYAN_GLOW = (34, 211, 238), (103, 232, 249), (14, 58, 68)
+AMBER, RED = (240, 160, 32), (248, 81, 73)
 
 
 def copy_to_clipboard(text):
@@ -288,11 +293,13 @@ def run(args):
         typer = AppTyper(own_pids={os.getpid()})
     s = (H / 1100) if args.wide else (W / 720)
     mono = pygame.font.match_font("consolas")
-    mono_s = pygame.font.Font(mono, int(15 * s))
-    mono_m = pygame.font.Font(mono, int(19 * s))
-    mono_l = pygame.font.Font(pygame.font.match_font("consolas", bold=True) or mono, int(30 * s))
     seg = r"C:\Windows\Fonts\segoeui.ttf"                 # regular Segoe UI (match_font can pick the italic one)
-    ui_s = pygame.font.Font(seg if os.path.exists(seg) else mono, int(15 * s))   # app titles (any language)
+    seg_light = r"C:\Windows\Fonts\segoeuil.ttf"          # the light cut, for the big words
+    ui = seg if os.path.exists(seg) else mono
+    mono_s = pygame.font.Font(ui, int(16 * s))             # (the old names: they were Consolas)
+    mono_m = pygame.font.Font(ui, int(19 * s))
+    mono_l = pygame.font.Font(seg_light if os.path.exists(seg_light) else ui, int(34 * s))
+    ui_s = pygame.font.Font(ui, int(16 * s))               # app titles (any language)
 
     def arabic(size):
         f = pygame.font.Font(ARABIC_FONT, int(size * s))
@@ -473,8 +480,8 @@ def run(args):
         if (args.headset != "fake" and now - last_data > RECONNECT_AFTER_S
                 and now - last_reconnect > RECONNECT_AFTER_S * 3):
             last_reconnect = now
-            screen.fill(st.SCOPE_BG)
-            text(mono_l, "RECONNECTING THE HEADBAND...", st.TRIG, W // 2, H // 2 - int(20 * s), "midtop")
+            screen.fill(BG)
+            text(mono_l, "reconnecting the headband…", AMBER, W // 2, H // 2 - int(20 * s), "midtop")
             pygame.display.flip()
             rec.event("reconnect_try", "")
             try:
@@ -538,29 +545,32 @@ def run(args):
             demo_next = now + 0.35
 
         # ----- draw -----
-        screen.fill(st.SCOPE_BG)
-        text(mono_s, "NZEUS MIND", st.TXT, M, int(14 * s))
-        run_r = pygame.Rect(M + int(122 * s), int(10 * s), int(140 * s), int(26 * s))
-        pygame.draw.rect(screen, st.RUN_GREEN if calibrated else st.TRIG, run_r)
-        text(mono_s, "HANDS-FREE" if calibrated else "CALIBRATING", (0, 0, 0), run_r.centerx,
-             run_r.y + int(4 * s), "midtop")
+        screen.fill(BG)
+        name_r = text(mono_m, "nzeus", TEXT, M, int(11 * s))
+        name_r = text(mono_m, " mind", CYAN, name_r.right, int(11 * s))
+        run_r = pygame.Rect(name_r.right + int(14 * s), int(10 * s), int(130 * s), int(28 * s))
+        if calibrated:
+            text(mono_s, "hands-free keyboard", DIM, run_r.x, run_r.y + int(4 * s))
+        else:                                                 # amber = do this now (like the app's banner)
+            pygame.draw.rect(screen, AMBER, run_r)
+            text(mono_s, "calibrating", BG, run_r.centerx, run_r.y + int(4 * s), "midtop")
         el = int(now - t_start)
-        timer_r = text(mono_s, f"{el // 60:02d}:{el % 60:02d}", st.TXT, W - M, int(14 * s), "topright")
+        timer_r = text(mono_s, f"{el // 60:02d}:{el % 60:02d}", DIM, W - M, int(14 * s), "topright")
         if battery is not None:                               # battery %, amber when low, red almost empty
-            bcol = {"low": st.TRIG, "empty": (255, 70, 70)}.get(warn, st.DIMTXT)
-            timer_r = text(mono_s, f"BAT {battery:.0f}%", bcol, timer_r.left - int(14 * s), int(14 * s), "topright")
+            bcol = {"low": AMBER, "empty": RED}.get(warn, DIM)
+            timer_r = text(mono_s, f"battery {battery:.0f}%", bcol, timer_r.left - int(14 * s), int(14 * s), "topright")
         if typer:                                             # which app the keys go to
             where = typer.target()
-            label_ = f"Typing into: {where}" if where else "CLICK THE APP TO TYPE IN"
+            label_ = f"typing into: {where}" if where else "open the app to type in"
+            if calibrated:
+                run_r = pygame.Rect(run_r.x, run_r.y, mono_s.size("hands-free keyboard")[0], run_r.height)
             room = timer_r.left - run_r.right - int(24 * s)
             while label_ and ui_s.size(label_)[0] > room:
                 label_ = label_[:-2]
-            text(ui_s, label_, st.TXT if where else st.TRIG, run_r.right + int(12 * s), int(13 * s))
-        pygame.draw.line(screen, st.GRID_HI, (M, int(44 * s)), (W - M, int(44 * s)), 1)
+            text(ui_s, label_, TEXT if where else AMBER, run_r.right + int(12 * s), int(13 * s))
 
         # message box
-        pygame.draw.rect(screen, (0, 0, 0), box)
-        pygame.draw.rect(screen, st.GRID_HI, box, 1)
+        pygame.draw.rect(screen, FIELD, box)
         # the message reads right-to-left if its first word is Arabic, else left-to-right (like WhatsApp)
         first = next((word_lang(w) for w in kb.text.split() if word_lang(w)), kb.lang)
         rtl = first == "ar"
@@ -580,7 +590,7 @@ def run(args):
         for ln in lines:
             x = edge
             for f, t in (msg_runs(ln, rtl) if ln else []):
-                img = f.render(t, True, st.TXT)
+                img = f.render(t, True, TEXT)
                 if rtl:
                     x -= img.get_width()
                     screen.blit(img, (x, y))
@@ -595,12 +605,12 @@ def run(args):
         if int(now * 2) % 2 == 0:                                 # blinking cursor at the end
             cy = y - msg_line_h + int(8 * s)
             cx_ = cursor_x - int(8 * s) if rtl else cursor_x + int(4 * s)
-            pygame.draw.rect(screen, st.TRIG, (cx_, cy, int(4 * s), msg_line_h - int(12 * s)))
+            pygame.draw.rect(screen, CYAN, (cx_, cy, int(4 * s), msg_line_h - int(12 * s)))
         if not kb.text:
-            text(mono_m, "tilt to move · nod or look up for rows · bite to type", st.DIMTXT, box.centerx,
+            text(mono_m, "tilt to move · nod or look up for rows · bite to type", DIM, box.centerx,
                  box.centery - int(10 * s), "midtop")
             if typer:
-                text(mono_m, "it types into the app you click on", st.DIMTXT, box.centerx,
+                text(mono_m, "it types into the app in front", DIM, box.centerx,
                      box.centery + int(22 * s), "midtop")
 
         # keyboard grid (row 0 = suggestions)
@@ -615,21 +625,20 @@ def run(args):
                 pressed = flash[0] == (ri, ci) and now - flash[1] < 0.25
                 armed = (key == SEND and now < kb.send_armed_until) or (key == CLOSE and now < kb.close_armed_until)
                 if pressed:
-                    pygame.draw.rect(screen, (255, 255, 255), r)
+                    pygame.draw.rect(screen, TEXT, r)                  # a white blink: typed
                 elif here:
-                    pygame.draw.rect(screen, st.TRIG, r)
+                    pygame.draw.rect(screen, CYAN, r)                  # where you are
                 elif armed:
-                    pygame.draw.rect(screen, (90, 50, 0), r)
+                    pygame.draw.rect(screen, AMBER, r)                 # "Sure?": bite again
                 else:
-                    pygame.draw.rect(screen, (14, 14, 14), r)
-                    pygame.draw.rect(screen, st.GRID_HI if ri else (60, 60, 70), r, 1)
+                    pygame.draw.rect(screen, TILE if ri else FIELD, r)  # flat keys, suggestions sunk
                 key_names = LABELS[kb.lang]
                 label = key_names.get(key, key)
                 if key in (SEND, CLOSE) and armed:
                     label = SURE[kb.lang]
                 if not label:
                     continue
-                col = (0, 0, 0) if (here or pressed) else (st.TXT if ri or key else st.DIMTXT)
+                col = BG if (here or pressed or armed) else (TEXT if ri or key else DIM)
                 small = ri == 0 or key in key_names
                 if has_arabic(label):
                     f = ar_small if small else ar_key
@@ -640,59 +649,55 @@ def run(args):
                     img = pygame.transform.smoothscale_by(img, (r.width - 8) / img.get_width())
                 screen.blit(img, img.get_rect(center=r.center))
             if ri == 0:
-                text(mono_s, "SUGGESTIONS", st.DIMTXT, M, top - int(18 * s))
+                text(mono_s, "suggestions", DIM, M, top - int(22 * s))
 
         # bottom: what your head and jaw are doing right now
-        pygame.draw.rect(screen, (0, 0, 0), pad)
-        pygame.draw.rect(screen, st.GRID_HI, pad, 1)
-        text(mono_s, "HEAD", st.DIMTXT, pad.x + int(8 * s), pad.y + int(5 * s))
+        pygame.draw.rect(screen, TILE, pad)
+        text(mono_s, "your head", DIM, pad.x + int(10 * s), pad.y + int(6 * s))
         cx, cy = pad.centerx, pad.centery + int(8 * s)
-        pygame.draw.line(screen, st.GRID, (pad.x + 8, cy), (pad.right - 8, cy), 1)
-        pygame.draw.line(screen, st.GRID, (cx, pad.y + 24), (cx, pad.bottom - 8), 1)
+        pygame.draw.line(screen, LINE, (pad.x + 8, cy), (pad.right - 8, cy), 1)
+        pygame.draw.line(screen, LINE, (cx, pad.y + 30), (cx, pad.bottom - 8), 1)
         hx, hy = nums["head"]
-        pygame.draw.circle(screen, st.HEAD_COL, (int(cx + hx * (pad.width / 2 - 16)),
-                                                int(cy + hy * (pad.height / 2 - 26))), int(10 * s))
-        pygame.draw.rect(screen, (0, 0, 0), meter)
-        pygame.draw.rect(screen, st.GRID_HI, meter, 1)
-        text(mono_s, "BITE", st.DIMTXT, meter.x + int(8 * s), meter.y + int(5 * s))
+        dot = (int(cx + hx * (pad.width / 2 - 16)), int(cy + hy * (pad.height / 2 - 26)))
+        pygame.draw.circle(screen, CYAN_GLOW, dot, int(16 * s))
+        pygame.draw.circle(screen, CYAN, dot, int(10 * s))
+        pygame.draw.rect(screen, TILE, meter)
+        text(mono_s, "your bite", DIM, meter.x + int(10 * s), meter.y + int(6 * s))
         ear = float(max(nums["emg_x"][0], nums["emg_x"][3]))
         fill = min(1.0, ear / (st.BITE_X * 1.5))
         bar = pygame.Rect(meter.x + int(10 * s), meter.y + int(30 * s), meter.width - int(20 * s), int(26 * s))
-        pygame.draw.rect(screen, st.GRID_HI, bar, 1)
-        pygame.draw.rect(screen, st.TRIG if ear > st.BITE_X else st.CH_COLORS[0],
-                         (bar.x, bar.y, int(bar.width * fill), bar.height))
+        pygame.draw.rect(screen, FIELD, bar)
+        pygame.draw.rect(screen, CYAN_HI if ear > st.BITE_X else CYAN, (bar.x, bar.y, int(bar.width * fill), bar.height))
         lx = bar.x + int(bar.width * st.BITE_X / (st.BITE_X * 1.5))
         pygame.draw.line(screen, (255, 255, 255), (lx, bar.y - 4), (lx, bar.bottom + 4), 1)
         mins = max(1e-6, (now - t_start) / 60)
-        text(mono_s, f"keys typed {typed}   {typed / mins:4.1f}/min", st.DIMTXT, meter.x + int(10 * s),
-             bar.bottom + int(12 * s))
-        text(mono_s, "TILT <> move   NOD v  BACK ^ row", st.TXT, meter.x + int(10 * s),
-             bar.bottom + int(36 * s))
-        text(mono_s, "BITE type  L-BITE del  R-BITE space", st.TXT, meter.x + int(10 * s),
-             bar.bottom + int(58 * s))
+        text(mono_s, f"{typed} key{'' if typed == 1 else 's'} typed · {typed / mins:.1f} a minute", DIM, meter.x + int(10 * s),
+             bar.bottom + int(10 * s))
+        text(mono_s, "tilt = move · nod / look up = row", TEXT, meter.x + int(10 * s), bar.bottom + int(34 * s))
+        text(mono_s, "bite = type · left only = delete · right only = space", TEXT, meter.x + int(10 * s),
+             bar.bottom + int(56 * s))
         if not calibrated:
-            text(mono_m, f"Sit like you'll type, look at the middle... {max(0, CALIBRATE_S - (now - t_start)):2.0f}",
-                 st.TRIG,
+            text(mono_m, f"Sit like you'll type and look at the middle: {max(0, CALIBRATE_S - (now - t_start)):.0f} s",
+                 AMBER,
                  meter.x + int(10 * s), bar.bottom + int(86 * s))
 
         if now - last_data > LOST_AFTER_S:   # no data: say so loudly instead of silently doing nothing
             lost = pygame.Rect(box.x, top + row_h, box.width, int(150 * s))
-            pygame.draw.rect(screen, (90, 0, 0), lost)
-            pygame.draw.rect(screen, (255, 60, 60), lost, 3)
-            text(mono_l, "HEADBAND LOST", (255, 255, 255), lost.centerx, lost.y + int(26 * s), "midtop")
-            text(mono_m, "Is it on? Battery charged? Restart this app.", (255, 200, 200), lost.centerx,
+            pygame.draw.rect(screen, AMBER, lost)
+            text(mono_l, "headband lost", BG, lost.centerx, lost.y + int(26 * s), "midtop")
+            text(mono_m, "Is it on and charged? Trying to reconnect by itself.", BG, lost.centerx,
                  lost.y + int(84 * s), "midtop")
 
         if warn:                                               # battery banner along the bottom of the message box
             ban = pygame.Rect(box.x + 1, box.bottom - int(40 * s), box.width - 2, int(39 * s))
-            pygame.draw.rect(screen, st.TRIG if warn == "low" else (200, 40, 40), ban)
+            pygame.draw.rect(screen, AMBER if warn == "low" else RED, ban)
             msg = (f"Battery low ({battery:.0f}%): charge the headband soon" if warn == "low" else
                    f"Battery {battery:.0f}%: it will switch off any minute. Charge it now")
-            text(mono_m, msg, (0, 0, 0) if warn == "low" else (255, 255, 255), ban.centerx,
+            text(mono_m, msg, BG if warn == "low" else TEXT, ban.centerx,
                  ban.centery - mono_m.get_height() // 2, "midtop")
         label, t_ = toast
         if label and now - t_ < 1.5:
-            img = mono_l.render(label, True, st.TRIG)
+            img = mono_l.render(label.lower(), True, CYAN)
             screen.blit(img, img.get_rect(center=(box.centerx, box.bottom - int((64 if warn else 24) * s))))
 
         pygame.display.flip()
