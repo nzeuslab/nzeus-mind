@@ -217,6 +217,22 @@ def back_arrow(parent, command, text="tiles"):
     return row
 
 
+def settings_tile(parent, name, hint=""):
+    """A tile with its control inside (no page behind it): .inner holds the control, top-left."""
+    f = ctk.CTkFrame(parent, fg_color=TILE, corner_radius=0)
+    f.grid_columnconfigure(0, weight=1)
+    f.grid_rowconfigure(0, weight=1)
+    f.inner = ctk.CTkFrame(f, fg_color=TILE, corner_radius=0)
+    f.inner.grid(row=0, column=0, sticky="nw", padx=16, pady=16)
+    f.value = ctk.CTkLabel(f, text="", font=font(46, "light"), text_color=TEXT, anchor="w")   # its state, big
+    f.value.grid(row=1, column=0, sticky="w", padx=16)
+    ctk.CTkLabel(f, text=name, font=font(34, "light"), text_color=TEXT, anchor="w").grid(row=2, column=0,
+                                                                                         sticky="w", padx=16)
+    ctk.CTkLabel(f, text=hint, font=font(13), text_color=DIM, anchor="w").grid(row=3, column=0, sticky="w",
+                                                                              padx=16, pady=(0, 12))
+    return f
+
+
 class Tile(ctk.CTkFrame):
     """One live tile: a big value, a name and a small line under it. Click (or Enter when focused) opens its page."""
 
@@ -549,17 +565,28 @@ class App(ctk.CTk):
                                text_color=TEXT if e.heart else DIM)
 
     def _settings_page(self, headset):
-        """Everything you set once: which headset, the lights, sending to other apps; plus the log and help."""
+        """Everything you set once, as a wall of tiles like home: headset and start on top; lights, send to
+        apps, log and how to use below. A tile you use in place holds its control; the others open a page."""
         page = self._new_page("settings", "", "settings")
         body = page.body
+        for c in range(6):
+            body.grid_columnconfigure(c, weight=1, uniform="set")
+        for r in range(2):
+            body.grid_rowconfigure(r, weight=1, uniform="setrow")
+        g = 10
 
-        def heading(text, row):
-            ctk.CTkLabel(body, text=text, font=font(15, "bold"), text_color=DIM).grid(
-                row=row, column=0, sticky="w", pady=(0 if row == 0 else 30, 8))
-        heading("headset", 0)
-        conn = ctk.CTkFrame(body, fg_color=BG)
-        conn.grid(row=1, column=0, sticky="w")
+        def put(tile, r, c, cs):
+            tile.grid(row=r, column=c, columnspan=cs, sticky="nsew", padx=(0, g), pady=(0, g))
+            tile.grid_propagate(False)
+            return tile
+
+        # headset: which one, and its address when it needs one
+        t = self.s_headset = put(settings_tile(body, "headset", "the one you wear · Bluetooth ones are found by "
+                                                                "themselves"), 0, 0, 3)
+        conn = ctk.CTkFrame(t.inner, fg_color=TILE)
+        conn.pack(anchor="w")
         self.headset = option_menu(conn, list(LABEL_TO_KIND), lambda _: self._headset_changed(), width=300)
+        self.headset.configure(fg_color=FIELD)
         self.headset.set(label(headset))
         self.headset.grid(row=0, column=0)
         self.address = entry(conn, width=230)
@@ -567,26 +594,29 @@ class App(ctk.CTk):
         self.find_btn = button(conn, "Find", self._find, width=80)
         self.find_btn.grid(row=0, column=2, padx=(8, 0))
         self._headset_changed()
-        heading("lights and start", 2)
-        self.lights_box = ctk.CTkSwitch(body, text="Govee lights follow my relax level (red = alert, blue = relaxed)",
-                                        font=font(16), progress_color=CYAN, command=self._toggle_lights,
-                                        switch_width=52, switch_height=26)
-        self.lights_box.grid(row=3, column=0, sticky="w")
-        switch_ready(self.lights_box)
-        self.auto_connect = ctk.CTkSwitch(body, text="Connect by itself when the app starts (hands-free start)",
-                                          font=font(16), progress_color=CYAN, command=self._toggle_auto_connect,
+
+        # start: hands-free start
+        t = self.s_start = put(settings_tile(body, "start", "for hands-free use: a helper turns this on once"), 0, 3, 3)
+        self.auto_connect = ctk.CTkSwitch(t.inner, text="Connect by itself when the app starts", font=font(16),
+                                          progress_color=CYAN, command=self._toggle_auto_connect,
                                           switch_width=52, switch_height=26)
-        self.auto_connect.grid(row=4, column=0, sticky="w", pady=(14, 0))
+        self.auto_connect.pack(anchor="w")
         switch_ready(self.auto_connect)
         if load_settings().get("connect_on_start"):
             self.auto_connect.select()
-        heading("more", 5)
-        more = ctk.CTkFrame(body, fg_color=BG)
-        more.grid(row=6, column=0, sticky="w")
-        self.send_link = button(more, "Send to apps", lambda: self.show("send"), width=240, height=46)
-        self.send_link.pack(side="left")
-        button(more, "Log", lambda: self.show("log"), width=140, height=46).pack(side="left", padx=(8, 0))
-        button(more, "How to use", lambda: self.show("help"), width=180, height=46).pack(side="left", padx=(8, 0))
+
+        # lights
+        t = self.s_lights = put(settings_tile(body, "lights", "Govee lights: red = alert, blue = relaxed"), 1, 0, 2)
+        self.lights_box = ctk.CTkSwitch(t.inner, text="Follow my relax level", font=font(16), progress_color=CYAN,
+                                        command=self._toggle_lights, switch_width=52, switch_height=26)
+        self.lights_box.pack(anchor="w")
+        switch_ready(self.lights_box)
+
+        # the pages behind settings, as tiles you open
+        self.t_send = put(Tile(body, "send to apps", lambda: self.show("send")), 1, 2, 2)
+        self.t_send.show("off", "OSC to TouchDesigner, Unity, Max…")
+        put(Tile(body, "log", lambda: self.show("log")), 1, 4, 1).show("", "what happened")
+        put(Tile(body, "how to use", lambda: self.show("help")), 1, 5, 1).show("", "5 steps")
 
     def _toggle_auto_connect(self):
         if not self.testing:
@@ -1432,27 +1462,43 @@ class App(ctk.CTk):
 
     # ---------- send to apps ----------
     def _send_page(self):
+        """Left: what it is, the switch, where to, and one giant live number (messages a second) with Send a
+        test under it. Right: every message it sends, filling the height."""
         page = self._new_page("send", "send to", "apps", back="settings")
         body = page.body
-        ctk.CTkLabel(body, text="Live signals go to other programs over OSC (TouchDesigner, Unity, Unreal, Max, "
+        body.grid_columnconfigure(1, weight=1)
+        body.grid_rowconfigure(0, weight=1)
+        left = ctk.CTkFrame(body, fg_color=BG)
+        left.grid(row=0, column=0, sticky="nsw", padx=(0, 40))
+        ctk.CTkLabel(left, text="Live signals go to other programs over OSC (TouchDesigner, Unity, Unreal, Max, "
                                 "Pure Data, Processing, Resolume…). Point the other program's OSC input at this "
-                                "address and port.", font=font(16), text_color=DIM, wraplength=640, justify="left"
-                     ).grid(row=0, column=0, columnspan=4, sticky="w")
+                                "address and port.", font=font(16), text_color=DIM, wraplength=430, justify="left"
+                     ).pack(anchor="w")
         s = load_settings().get("osc", {})
-        row = ctk.CTkFrame(body, fg_color=BG)
-        row.grid(row=1, column=0, columnspan=4, sticky="w", pady=(18, 0))
+        row = ctk.CTkFrame(left, fg_color=BG)
+        row.pack(anchor="w", pady=(22, 0))
         self.osc_switch = ctk.CTkSwitch(row, text="sending", font=font(16), progress_color=CYAN,
                                         command=self._toggle_osc, switch_width=52, switch_height=26)
         self.osc_switch.grid(row=1, column=0, padx=(0, 24))
         switch_ready(self.osc_switch)
         ctk.CTkLabel(row, text="send to (address)", font=font(15), text_color=DIM).grid(row=0, column=1, sticky="w")
         ctk.CTkLabel(row, text="port", font=font(15), text_color=DIM).grid(row=0, column=2, sticky="w", padx=(8, 0))
-        self.osc_host = entry(row, width=200)
+        self.osc_host = entry(row, width=170)
         self.osc_host.insert(0, s.get("host", DEFAULT_HOST))
         self.osc_host.grid(row=1, column=1)
-        self.osc_port = entry(row, width=100)
+        self.osc_port = entry(row, width=90)
         self.osc_port.insert(0, str(s.get("port", DEFAULT_PORT)))
         self.osc_port.grid(row=1, column=2, padx=(8, 0))
+        # the live proof, big: how many messages a second are going out right now
+        self.osc_big = ctk.CTkLabel(left, text="off", font=font(130, "light"), text_color=DIM)
+        self.osc_big.pack(anchor="w", pady=(18, 0))
+        self.osc_live = ctk.CTkLabel(left, text="", font=font(16), text_color=DIM)
+        self.osc_live.pack(anchor="w")
+        button(left, "Send a test", self._osc_test, width=150).pack(anchor="w", pady=(18, 0))
+        ctk.CTkLabel(left, text="Sends  /nzeus/test 1  so you can check the other program hears it. While "
+                                "connected, each signal goes 10 times a second (about 50 messages a second).",
+                     font=font(15), text_color=DIM, wraplength=430, justify="left").pack(anchor="w", pady=(10, 0))
+
         msgs = [("/nzeus/bite", "float", "bite strength (a bite is about 4 and up)"),
                 ("/nzeus/click", "int", "count, sent at each double bite"),
                 ("/nzeus/gesture", "string", "the gesture's name, sent when one happens (yours and combos too)"),
@@ -1460,23 +1506,18 @@ class App(ctk.CTk):
                 ("/nzeus/heart", "float", "heart rate in bpm (when the pulse is clear)"),
                 ("/nzeus/bands", "5 floats", "share of delta, theta, alpha, beta, gamma (add up to 1)"),
                 ("/nzeus/head", "2 floats", "head tilt sideways and forward (g)"),
-                ("/nzeus/battery", "float", "battery %")]
+                ("/nzeus/battery", "float", "battery %"),
+                ("/nzeus/test", "int", "1, when you press Send a test")]
         table = ctk.CTkFrame(body, fg_color=TILE, corner_radius=0)
-        table.grid(row=2, column=0, columnspan=4, sticky="ew", pady=(24, 0))
+        table.grid(row=0, column=1, sticky="nsew")
+        table.grid_columnconfigure(2, weight=1)
         for i, (addr, typ, what) in enumerate(msgs):
+            table.grid_rowconfigure(i, weight=1)                  # the rows share the height
             ctk.CTkLabel(table, text=addr, font=("Consolas", 15), text_color=CYAN).grid(row=i, column=0, sticky="w",
-                                                                                       padx=(18, 24), pady=6)
+                                                                                       padx=(18, 24))
             ctk.CTkLabel(table, text=typ, font=font(14), text_color=DIM).grid(row=i, column=1, sticky="w", padx=(0, 24))
-            ctk.CTkLabel(table, text=what, font=font(15), text_color=TEXT).grid(row=i, column=2, sticky="w")
-        ctk.CTkLabel(body, text="Each signal 10 times a second while connected (about 50 messages a second in all). "
-                                "To check the other program hears it, press Send a test: it sends  /nzeus/test 1.",
-                     font=font(15), text_color=DIM, wraplength=900, justify="left"
-                     ).grid(row=3, column=0, columnspan=4, sticky="w", pady=(14, 0))
-        proof = ctk.CTkFrame(body, fg_color=BG)
-        proof.grid(row=4, column=0, columnspan=4, sticky="w", pady=(14, 0))
-        button(proof, "Send a test", self._osc_test, width=150).pack(side="left")
-        self.osc_live = ctk.CTkLabel(proof, text="", font=font(16), text_color=DIM)
-        self.osc_live.pack(side="left", padx=(16, 0))
+            ctk.CTkLabel(table, text=what, font=font(15), text_color=TEXT, wraplength=520, justify="left"
+                         ).grid(row=i, column=2, sticky="w", padx=(0, 18))
         if s.get("on"):
             self.osc_switch.select()
             self.after(200, self._toggle_osc)
@@ -1796,11 +1837,19 @@ class App(ctk.CTk):
                                           else "press Calibrate to start" if connected else "connect the headset first")
         elif self.current == "send":
             o = e.osc
+            self.osc_big.configure(text=str(e.osc_rate) if o else "off", text_color=TEXT if o else DIM)
             self.osc_live.configure(
-                text=(f"sending · {e.osc_rate} a second · {o.sent} sent" + (f" · {o.errors} failed" if o.errors else ""))
-                if o else "off", text_color=CYAN if o and e.osc_rate else DIM)
+                text=(f"messages a second · {o.sent} sent" + (f" · {o.errors} failed" if o.errors else ""))
+                if o else "turn sending on to stream", text_color=DIM)
         elif self.current == "settings":
-            self.send_link.configure(text=f"Send to apps · on :{e.osc.target[1]}" if e.osc else "Send to apps · off")
+            self.s_headset.value.configure(
+                text={"running": "connected", "calibrating": "connected", "connecting": "connecting…"}.get(
+                    e.state, "not connected") + (f" · {e.battery:.0f}%" if e.battery is not None else ""),
+                text_color=TEXT if connected else DIM)
+            for tile, sw in ((self.s_start, self.auto_connect), (self.s_lights, self.lights_box)):
+                tile.value.configure(text="on" if sw.get() else "off", text_color=TEXT if sw.get() else DIM)
+            self.t_send.show(f"on · {e.osc.target[1]}" if e.osc else "off", "OSC to TouchDesigner, Unity, Max…")
+            self.t_send.value.configure(text_color=TEXT if e.osc else DIM)
         elif self.current == "heart":
             self._draw_pulse(connected)
             self.heart_big.configure(text=f"{e.heart:.0f}" if e.heart else "--")

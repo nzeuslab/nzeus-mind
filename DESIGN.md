@@ -336,7 +336,7 @@ When a gesture fires, its tile fills cyan for about 0.6 s and its text turns bla
 The owner asked to simplify again: the wall is brain (3x2), gestures (3x1) and hands-free keyboard (3x1).
 - **Relax** is a corner of the brain tile (it is the alpha wave): a 26 px colour square in the relax tile colour + "relax 62%" in light 34; click = relax page. Its big colour tile is gone; the colour square keeps it on camera.
 - **Eyes closed** is a gesture in the list (relax level above 70 % for 3 s fires once, below 40 % re-arms).
-- **Settings** (secondary button with a drawn Pillow gear, never an emoji) holds headset picker / address / Find, the lights switch, and buttons to Send to apps, Log, How to use; those pages' back arrows lead to settings.
+- **Settings** (secondary button with a drawn Pillow gear, never an emoji) is a tile wall like home, filling the page (owner 2026-11-28: no big empty black areas): 6 columns x 2 rows. Top: headset (3 wide: picker, address, Find; its state "connected · 87%" / "not connected" big) and start (3 wide: the connect-by-itself switch; "on" / "off" big). Bottom: lights (2 wide, switch + on/off), send to apps (2 wide tile you open; "on · 9000" / "off"), log (1) and how to use (1). Tiles you use in place hold their control top-left; their state is a light 46 value above the name, white when on, dim when off. Those pages' back arrows lead to settings.
 - The header: Connect / Disconnect at the end of the status line; Pause gestures, Mini bar, Settings in the tools row; the status line shows the chosen headset while not connected.
 - **Keyboard tile:** the picture of the English keys; under its name, only while the keyboard is open: "open now · bite close twice on it to come back here". The keyboard has a close key (bottom row, two bites like Send) so a hands-free user can leave it; NZEUS Mind reconnects by itself.
 
@@ -350,7 +350,7 @@ The keyboard (type_hands_free.py, its own pygame window) uses the same tokens: b
 Everything a hands-free user needs after a helper's one-time setup: Settings > "Connect by itself when the app starts", bite and relax calibration saved for each headset (calibration file next to the settings), and a gesture action "open the keyboard" (card text "keyboard").
 
 ### Send to apps page
-The address table, then "Send a test" (sends /nzeus/test 1) and a live line: "sending · 50 a second · 1234 sent" in cyan while messages go out, dim "off" otherwise. No instructions that need Python.
+Two columns that fill the page. Left (430 px text): what it is, the sending switch with address and port, then one giant light number (130): messages a second right now ("off" dim when not sending) with "messages a second · 1234 sent" under it, and "Send a test" (sends /nzeus/test 1). Right: the message table on a graphite panel, its rows sharing the full height. No instructions that need Python.
 
 ### Calibration Banner
 A full-width amber bar, 52 px high, black semibold 20 text, shown above whatever page is open while the user is asked to do something ("Eyes CLOSED, relax (2 beeps = open)"). A "Cancel (Esc)" secondary button sits at its right end; Esc cancels too. Cancelling keeps the calibration you had before. The matching progress bar on the relax page is amber on graphite, 30 px high.
