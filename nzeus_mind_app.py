@@ -26,6 +26,7 @@ from nzeus_mind.colors import blend
 from nzeus_mind.custom_gestures import Combo, TaughtGesture
 from nzeus_mind.device import (ADDRESS_HINT, ADDRESS_NEEDED, HEADSETS, battery_warning, connection, find_bluetooth,
                                label, saved_address)
+from nzeus_mind.keyboard import LAYOUTS
 from nzeus_mind.engine import JAW_CAL_SECONDS, RELAX_CAL_SECONDS, Engine
 from nzeus_mind.jaw import THRESHOLD
 from nzeus_mind.osc import DEFAULT_HOST, DEFAULT_PORT
@@ -389,6 +390,12 @@ class App(ctk.CTk):
         self.pulse_canvas.grid(row=0, column=0, sticky="sew", padx=12, pady=(14, 0))
         self.pulse_canvas.bind("<Button-1>", lambda e: self.show("heart"))
         self.t_keys = place(Tile(wall, "hands-free keyboard", lambda: self.show("keyboard")), 1, 4, 1, 2)
+        self.t_keys.value.grid_remove()
+        self.keys_canvas = tk.Canvas(self.t_keys, bg=TILE, highlightthickness=0, cursor="hand2")
+        self.keys_canvas.grid(row=0, column=0, sticky="nsew", padx=16, pady=(16, 8))
+        self.keys_canvas.bind("<Button-1>", lambda e: self.show("keyboard"))
+        self._keys_drawn = None
+        self.keys_lang = None                       # None = switch every 5 s; "ar" / "en" holds one (tests)
         self.t_send = place(Tile(wall, "send to apps", lambda: self.show("send")), 2, 0)
         # what fired: each gesture and what it did (the full log is one click away)
         self.t_fired = place(Tile(wall, "what fired", lambda: self.show("log")), 2, 1, 1, 3)
@@ -417,7 +424,6 @@ class App(ctk.CTk):
 
     def _setup_steps(self, parent):
         """4 flat cells: done (green), next (cyan), later (grey). Each opens the page where you do it."""
-        ctk.CTkLabel(parent, text="set up", font=font(15), text_color=DIM).pack(side="left", padx=(4, 12))
         self.step_cells = []
         for i, (text, page) in enumerate(SETUP):
             go = (lambda p=page: self.show(p)) if page else self._toggle_connect
@@ -535,10 +541,9 @@ class App(ctk.CTk):
         if not e.gestures_enabled:
             tile.show("paused", "nothing fires · press Resume")
         elif not connected:
-            tile.show("--" if mini else f"{n} set up", "gestures · not connected" if mini else
-                      "they work once you connect")
+            tile.show("--" if mini else f"{n} set up", "gestures · not connected" if mini else "")
         elif e.jaw is None and not mini:
-            tile.show("calibrate bite", "click here · 5 s, face relaxed · head gestures already work")
+            tile.show("calibrate bite", "5 s, face relaxed")
         elif e.fired:
             ft, gl, what, app = e.fired[-1]
             tile.show(gl, f"→ {what}" + (f" in {app}" if app else "") + f" · {ago(ft)}")
@@ -584,6 +589,8 @@ class App(ctk.CTk):
         w, h = max(c.winfo_width(), 50), max(c.winfo_height(), 50)
         e = self.engine
         if e.waves is None or e.bands is None:
+            if not big and e.state == "disconnected":
+                return                              # the tile's Connect button says it already
             msg = "connect the headset to see your brain waves" if e.state == "disconnected" else "waiting for signal…"
             y = h / 2 + (80 if not big and e.state == "disconnected" else 0)     # under the Connect button
             c.create_text(w / 2, y, text=msg, fill=DIM, font=font(16 if big else 13))
@@ -1377,7 +1384,7 @@ class App(ctk.CTk):
             if not connected:
                 self.t_relax.show("", "after you connect", color=TILE)
             elif e.relax is None or e.relax_score is None:
-                self.t_relax.show("calibrate", "click here · 45 s", color=TILE)
+                self.t_relax.show("calibrate", "45 s", color=TILE)
             else:
                 self.t_relax.show(f"{e.relax_score * 100:.0f}%", "", color=relax_tile_color(e.relax_score))
             self._draw_pulse(connected)
@@ -1388,15 +1395,15 @@ class App(ctk.CTk):
             else:
                 self.t_heart.show(f"{e.heart:.0f}" if e.heart else "--",
                                   "" if e.heart or not connected else "sit still", color=HEART)
-            self.t_keys.show("ع / EN", "opens in its own window")
+            self.t_keys.show("", "arabic + english · types into any app")
+            self._draw_keys()
             self.t_send.show("on" if e.osc else "off",
                              (f"OSC :{e.osc.target[1]} · {e.osc_rate:.0f} msg/s" if connected else
-                              f"OSC :{e.osc.target[1]} · sends once connected") if e.osc else "OSC to other apps")
+                              f"OSC :{e.osc.target[1]} · sends once connected") if e.osc else "TouchDesigner, Unity, Max…")
             fired = [f"{time.strftime('%H:%M', time.localtime(ft))}   {gl} → {what}" + (f"  in {app}" if app else "")
                      for ft, gl, what, app in reversed(list(e.fired)[-3:])]
-            self.t_fired.show("\n".join(fired) or "nothing yet", "every gesture and what it did · "
-                              "click for the full log")
-            self.t_help.show("start here" if not connected else "guide", "connect, check, calibrate, use")
+            self.t_fired.show("\n".join(fired) or "nothing yet", "")
+            self.t_help.show("start here" if not connected else "guide", "")
 
         self.head_hist.append((now, e.head[0], e.head[1]))
         # ----- the page that's open -----
@@ -1434,6 +1441,29 @@ class App(ctk.CTk):
             self.kb_note.configure(text="This window lets go of the headset when you open the keyboard.",
                                    text_color=DIM)
         self.after(100, self._refresh)
+
+    def _draw_keys(self):
+        """The keyboard tile shows the real keyboard (the same layout the keyboard window uses): its top
+        3 rows, with the key the highlight starts on in cyan. It switches Arabic <-> English every 5 s."""
+        c = self.keys_canvas
+        lang = self.keys_lang or ("ar" if int(time.time() / 5) % 2 == 0 else "en")
+        w, h = c.winfo_width(), c.winfo_height()
+        if (lang, w, h) == self._keys_drawn or w < 50 or h < 30:
+            return
+        self._keys_drawn = (lang, w, h)
+        c.delete("all")
+        gap = 6
+        kw = (w - gap * 6) / 7                      # keys stretch to fill the tile
+        kh = min(kw, (h - gap * 2) / 3)
+        y0 = h - (kh * 3 + gap * 2)                 # sit on the tile's name
+        start = (0, 0) if lang == "en" else (0, 6)  # the key the highlight starts on (most-used letter)
+        for r, row in enumerate(LAYOUTS[lang][:3]):
+            for k, ch in enumerate(row):
+                x, y = k * (kw + gap), y0 + r * (kh + gap)
+                on = (r, k) == start
+                c.create_rectangle(x, y, x + kw, y + kh, fill=CYAN if on else TILE_HI, outline="")
+                c.create_text(x + kw / 2, y + kh / 2, text=ch, fill=BG if on else TEXT,
+                              font=(font(10)[0], max(9, int(kh * (0.55 if lang == "ar" else 0.42)))))
 
     def _draw_pulse(self, connected):
         """The heart tile shows your actual pulse wave (light bounced off your forehead), not just a number."""
