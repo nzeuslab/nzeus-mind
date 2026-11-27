@@ -188,7 +188,7 @@ One black wall of flat tiles, one tile per signal, each showing its live number 
 
 Density is low and deliberate. A tile holds three things at most: a big light value, a lowercase name, and a dim hint line. Pages behind the tiles follow one frame: a "tiles" back control, a giant two-colour lowercase title, then the content on black. Explanations are short, dim, and wrap at 640 px.
 
-Colour is earned. A tile stays graphite until its signal is live: the relax tile takes the relax colour only after calibration, and the heart tile turns deep red only while a headset is connected. The rejected default is the grey settings form with meters stacked in cards; there are no borders, bevels, gradients or shadows anywhere.
+Colour is earned. A tile stays graphite until its signal is live: the relax tile takes the relax colour only after calibration, and the heart turns deep red only while a clear pulse is read. The rejected default is the grey settings form with meters stacked in cards; there are no borders, bevels, gradients or shadows anywhere.
 
 **Key Characteristics:**
 - Pure black ground with flat graphite tiles separated by a 10 px black gap.
@@ -207,12 +207,12 @@ A black-and-graphite instrument with one electric cyan, a small set of status la
 - **Bright Cyan** (live-cyan-bright): hover state of a primary button only.
 
 ### Secondary
-- **Heart Red** (heart-red): the heart tile, and only while a headset is connected and reports a heart sensor. Grey (tile-graphite) before that, and grey with "no heart sensor" on headsets without one. White text on it.
+- **Heart Red** (heart-red): the small drawn heart in the status line (it beats at the measured rate) while a clear pulse is read, hairline grey with "-- bpm" before that, hidden on headsets without a heart sensor; the pulse panel on the heart page; the mini bar's heart tile. White text on it. (Heart was a wall tile until 2026-11-27: a big red tile mostly said "--", so it moved up top and the keyboard tile took its place, 3 wide.)
 
 ### Tertiary
 - **Relax Alert / Relax Settling / Relax Calm** (relax-alert, relax-settling, relax-calm): the three stops the relax score blends between (0 = alert red, 0.5 = purple, 1 = calm blue). They are what the Govee lights show. Never used for anything but the relax level.
 - **Relax Tile Low / Mid** (relax-tile-low, relax-tile-mid): on screen the relax tile, mini tile and page bar blend magenta, violet, then relax-calm blue, so a low score never shows pure red next to the heart tile (two red tiles read as two hearts). White text on them.
-- **Pulse Faint** (pulse-faint): the pulse line on the heart tile while the beat isn't clear yet; it turns white once there is a bpm.
+- **Pulse Faint** (pulse-faint): the pulse line on the heart page while the beat isn't clear yet; it turns white once there is a bpm.
 - **Cyan Glow** (cyan-glow): the soft ring round the head dot on the gestures page; a shade of the live colour, not a second accent.
 - **Wave Violet** (wave-violet): the second brain-wave lane and the forward/back line of the head trace. Waves cycle cyan, violet, green, amber.
 
@@ -300,7 +300,7 @@ Square. Every tile, panel, button, menu, field, banner, step and try box has 0 p
 ### Tiles
 Flat, bottom-anchored, and alive.
 - **Shape:** square (0 px), graphite fill, no visible border at rest (a 2 px border drawn in the tile's own fill).
-- **Content:** tile value (light 46, white), tile name (regular 17, drawn 19, white), hint (13, drawn 15, dim slate; white on a coloured tile). Tiles carry live content, not only a word: the heart tile draws the actual pulse wave above the bpm, the keyboard tile draws the top 3 rows of the real keyboard (Arabic, then English, swapping every 5 s; the key the highlight starts on in cyan), the gestures tile lists what each gesture does (small lines at the top) and, for 10 s after one fires, shows it big with what it did and when, the send tile shows messages per second.
+- **Content:** tile value (light 46, white), tile name (regular 17, drawn 19, white), hint (13, drawn 15, dim slate; white on a coloured tile). Tiles carry live content, not only a word: the keyboard tile draws the top 3 rows of the real keyboard (Arabic, then English, swapping every 5 s; the key the highlight starts on in cyan), the gestures tile lists what each gesture does (small lines at the top) and, for 10 s after one fires, shows it big with what it did and when, the send tile shows messages per second.
 - **No filler:** a hint says something the tile doesn't (a time, a step, an example). "click here" and lines that repeat the name are cut.
 - **Hover / Focus:** a 2 px cyan outline. Keyboard focus keeps it even when the mouse leaves. Tab reaches every tile; Enter or Space opens its page.
 - **Setup state:** until its signal is ready, the value is the next step ("calibrate", "calibrate bite") or empty, and the hint says why ("after you connect", "click here · 45 s").
@@ -364,7 +364,7 @@ A full-width amber bar, 52 px high, black semibold 20 text, shown above whatever
 - **Don't** add borders, bevels, gradients or shadows to tiles, panels or buttons.
 - **Don't** round the corners of tiles, panels, buttons, menus or fields; circles are only for signal dots and the switch.
 - **Don't** use cyan as decoration, and don't add a second accent colour beside it.
-- **Don't** colour the heart tile red before a headset is connected, or the relax tile before calibration.
+- **Don't** colour the heart red before there is a clear pulse, or the relax tile before calibration.
 - **Don't** put white text on cyan, amber or green.
 - **Don't** set titles or tile values in bold; size and the light cut carry them.
 - **Don't** stack meters in bordered cards or build a grey settings form; a new setting lives on its tile's page.

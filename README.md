@@ -36,7 +36,7 @@ Only the **Muse S Athena** has been tested on real hardware so far; the others c
 
 ## How to use
 
-The app is a wall of live tiles, one per signal: **brain**, **gestures**, **relax**, **heart**, **hands-free keyboard**, **send to apps**, **what fired** and **how to use**. Each tile shows its live value; click it to open its page, and **Esc** (or the arrow at the top left) brings you back. Until you're set up, a strip of 4 steps under the name shows what's done and what's next (connect, check the signal, calibrate bite, calibrate relax); click a step to go there. It hides once all four are done.
+The app is a wall of live tiles, one per signal: **brain**, **gestures**, **relax**, **hands-free keyboard**, **send to apps**, **what fired** and **how to use**. Each tile shows its live value; click it to open its page, and **Esc** (or the arrow at the top left) brings you back. Until you're set up, a strip of 4 steps under the name shows what's done and what's next (connect, check the signal, calibrate bite, calibrate relax); click a step to go there. It hides once all four are done. Your **heart rate** sits in the line under the name (a small heart that beats at your rate, and the bpm; only on headsets with a heart sensor); click it for the heart page with your live pulse wave.
 
 - The **gestures** tile lists what each gesture does ("double bite → play / pause"); right after one fires it shows that one big for 10 s.
 - If connecting fails, the line under the name says why in amber and what to try.

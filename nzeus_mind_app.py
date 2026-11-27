@@ -410,11 +410,7 @@ class App(ctk.CTk):
                                     width=260, height=56)
         self.t_gest = place(Tile(wall, "gestures", lambda: self.show("gestures")), 0, 3, 1, 2)
         self.t_relax = place(Tile(wall, "relax", lambda: self.show("relax")), 0, 5)
-        self.t_heart = place(Tile(wall, "heart bpm", lambda: self.show("heart"), color=HEART), 1, 3)
-        self.pulse_canvas = tk.Canvas(self.t_heart, bg=HEART, highlightthickness=0, height=60, cursor="hand2")
-        self.pulse_canvas.grid(row=0, column=0, sticky="sew", padx=12, pady=(14, 0))
-        self.pulse_canvas.bind("<Button-1>", lambda e: self.show("heart"))
-        self.t_keys = place(Tile(wall, "hands-free keyboard", lambda: self.show("keyboard")), 1, 4, 1, 2)
+        self.t_keys = place(Tile(wall, "hands-free keyboard", lambda: self.show("keyboard")), 1, 3, 1, 3)
         self.t_keys.value.grid_remove()
         self.keys_canvas = tk.Canvas(self.t_keys, bg=TILE, highlightthickness=0, cursor="hand2")
         self.keys_canvas.grid(row=0, column=0, sticky="nsew", padx=16, pady=(16, 8))
@@ -433,6 +429,39 @@ class App(ctk.CTk):
         self.status_dot.pack(side="left", padx=(0, 8))
         self.status = ctk.CTkLabel(parent, text="", font=font(16), text_color=DIM)
         self.status.pack(side="left")
+        # heart rate lives up here: a small drawn heart that beats at your rate + the bpm; click = heart page
+        self.hr_box = ctk.CTkFrame(parent, fg_color=bg, cursor="hand2")
+        self.hr_heart = tk.Canvas(self.hr_box, width=24, height=22, bg=bg, highlightthickness=0, cursor="hand2")
+        self.hr_heart.pack(side="left", padx=(0, 6))
+        self.hr_text = ctk.CTkLabel(self.hr_box, text="", font=font(16), text_color=TEXT, cursor="hand2")
+        self.hr_text.pack(side="left")
+        for w in (self.hr_box, self.hr_heart, self.hr_text):
+            w.bind("<Button-1>", lambda e: self.show("heart"))
+        self.hr_shown = False
+
+    def _show_heart(self, connected, now):
+        """Heart up top: hidden without a heart sensor; grey '--' while the pulse isn't clear."""
+        e = self.engine
+        want = connected and e.has_heart
+        if want != self.hr_shown:
+            self.hr_shown = want
+            self.hr_box.pack(side="left", padx=(28, 0)) if want else self.hr_box.pack_forget()
+        if not want:
+            return
+        c = self.hr_heart
+        c.delete("all")
+        beat = bool(e.heart) and (now % (60 / e.heart)) < 0.16      # a short "thump" once per beat
+        k = 1.0 if beat else 0.8
+        cx, cy = 12, 11
+        col = HEART if e.heart else LINE
+
+        def pt(x, y):                                            # heart drawn round its centre, scaled
+            return cx + (x - 12) * k, cy + (y - 11) * k
+        c.create_oval(*pt(2, 2), *pt(12.5, 12.5), fill=col, outline="")
+        c.create_oval(*pt(11.5, 2), *pt(22, 12.5), fill=col, outline="")
+        c.create_polygon(*pt(2.6, 9.5), *pt(12, 20.5), *pt(21.4, 9.5), fill=col, outline="")
+        self.hr_text.configure(text=f"{e.heart:.0f} bpm" if e.heart else "-- bpm",
+                               text_color=TEXT if e.heart else DIM)
 
     def _connect_controls(self, conn, headset):
         """Headset, its address (only when it needs one), Find, Connect: in one row."""
@@ -1141,12 +1170,15 @@ class App(ctk.CTk):
         self.heart_big.grid(row=0, column=0, sticky="w")
         self.heart_text = ctk.CTkLabel(body, text="", font=font(18), text_color=DIM)
         self.heart_text.grid(row=1, column=0, sticky="w")
+        body.grid_columnconfigure(0, weight=1)
+        self.pulse_canvas = tk.Canvas(body, bg=HEART, highlightthickness=0, height=150)
+        self.pulse_canvas.grid(row=3, column=0, sticky="ew", pady=(22, 0))
         ctk.CTkLabel(body, text="Read from the light sensor on your forehead: blood flow changes how much light "
                                 "bounces back with every heartbeat. Sit still: moving or talking hides the pulse, and "
                                 "then it shows -- rather than guess. Needs a headset with a heart sensor "
                                 "(Muse S Athena, Muse 2, Muse S). Not a medical device.",
                      font=font(16), text_color=DIM, wraplength=640, justify="left"
-                     ).grid(row=2, column=0, sticky="w", pady=(18, 0))
+                     ).grid(row=4, column=0, sticky="w", pady=(18, 0))
 
     # ---------- keyboard ----------
     def _keyboard_page(self):
@@ -1412,6 +1444,7 @@ class App(ctk.CTk):
                                                          "  charge it now" if warn == "empty" else ""))
         self.status.configure(text="   ".join(bits), text_color=AMBER if warn == "low" else RED if warn else DIM)
         self._check_keyboard()
+        self._show_heart(connected, now)
         note = self._idle_note() if e.state == "disconnected" else ""
         if note:
             self.status.configure(text=note, text_color=AMBER if e.last_error and not self._kb_busy() else DIM)
@@ -1459,14 +1492,6 @@ class App(ctk.CTk):
                 self.t_relax.show("--", "", color=TILE)
             else:
                 self.t_relax.show(f"{e.relax_score * 100:.0f}%", "", color=relax_tile_color(e.relax_score))
-            if not connected:
-                self.t_heart.show("", "after you connect", color=TILE)
-            elif not e.has_heart:
-                self.t_heart.show("--", "no heart sensor", color=TILE)
-            else:
-                self.t_heart.show(f"{e.heart:.0f}" if e.heart else "--",
-                                  "" if e.heart or not connected else "sit still", color=HEART)
-            self._draw_pulse(connected)                 # after the tile has its colour for this frame
             self.t_keys.show("", "arabic + english · types into any app")
             self._draw_keys()
             self.t_send.show("on" if e.osc else "off",
@@ -1505,6 +1530,7 @@ class App(ctk.CTk):
                 self.relax_text.configure(text=f"calibrating… follow the bar at the top · {max(0, e.cal_total - (now - e.cal_start)):.0f} s left in all" if e.state == "calibrating"
                                           else "press Calibrate to start" if connected else "connect the headset first")
         elif self.current == "heart":
+            self._draw_pulse(connected)
             self.heart_big.configure(text=f"{e.heart:.0f}" if e.heart else "--")
             self.heart_text.configure(
                 text="beats per minute" if e.heart else
@@ -1540,13 +1566,14 @@ class App(ctk.CTk):
                               font=(font(10)[0], max(9, int(kh * (0.55 if lang == "ar" else 0.42)))))
 
     def _draw_pulse(self, connected):
-        """The heart tile shows your actual pulse wave (light bounced off your forehead), not just a number."""
+        """The heart page shows your actual pulse wave (light bounced off your forehead), not just a number."""
         c = self.pulse_canvas
         c.delete("all")
-        c.configure(bg=self.t_heart.color if time.time() >= self.t_heart.flash_until else CYAN)
         wave = self.engine.heart_wave if connected and self.engine.has_heart else None
         if wave is None or len(wave) < 4:
+            c.configure(bg=TILE)
             return
+        c.configure(bg=HEART)
         w, h = c.winfo_width(), c.winfo_height()
         span = max(1e-6, float(abs(wave).max()))
         step = max(1, len(wave) // 160)
