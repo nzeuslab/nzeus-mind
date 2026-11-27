@@ -14,6 +14,7 @@ poll() empties BrainFlow's queue each time. The newest few seconds of EEG are ke
 here for the detectors, and every new chunk is handed back so a recorder can save it.
 """
 import json
+import os
 import time
 from pathlib import Path
 
@@ -55,6 +56,18 @@ ADDRESS_NEEDED = {"crown", "muse-athena"}
 # What to type in the address box, per connection type (shown in the app)
 ADDRESS_HINT = {"mac": "Bluetooth address (optional)", "port": "COM port, e.g. COM3",
                 "serial": "serial number (optional)", "none": ""}
+
+# Battery warnings (2026-11-27: the headband died mid-session at ~3 %, with no warning)
+BATTERY_LOW = 15        # % : "charge it soon"
+BATTERY_EMPTY = 5       # % : "it will switch off any minute"
+
+
+def battery_warning(level):
+    """None, 'low' or 'empty' for a battery % (None = unknown = no warning)."""
+    if level is None:
+        return None
+    return "empty" if level <= BATTERY_EMPTY else "low" if level <= BATTERY_LOW else None
+
 
 # BrainFlow splits some headsets into several data streams ("presets").
 # On the Muse Athena: default = EEG, auxiliary = motion, ancillary = light sensors + battery.
@@ -175,6 +188,15 @@ class Headset:
                 self.gyro_rows = descr.get("gyro_channels", [])[:3]
                 break
 
+        # Where the battery level is. Only some headsets report it (Muse S Athena); others: None.
+        self.battery_stream, self.battery_row = None, None
+        for name, preset in self.streams.items():
+            row = BoardShim.get_board_descr(self.board_id, preset).get("battery_channel")
+            if row is not None:
+                self.battery_stream, self.battery_row = name, row
+                break
+        self.battery_level = None            # last battery % seen (None = not known)
+
         self.recent = None                   # newest KEEP_SECONDS of EEG-stream data (all rows)
 
     @property
@@ -220,6 +242,15 @@ class Headset:
         acc = data[self.accel_rows]
         gyr = data[self.gyro_rows] if len(self.gyro_rows) == 3 else np.zeros_like(acc)
         return np.vstack([acc, gyr])
+
+    def battery(self, new):
+        """Battery % from one poll() (keeps the last one seen). None if this headset doesn't report it."""
+        data = new.get(self.battery_stream) if self.battery_stream else None
+        if data is not None and data.size:
+            self.battery_level = float(np.median(data[self.battery_row, -5:]))
+        if self.kind == "fake" and os.environ.get("NZEUS_FAKE_BATTERY"):
+            self.battery_level = float(os.environ["NZEUS_FAKE_BATTERY"])    # tests: pretend a level
+        return self.battery_level
 
     def pick_channels(self, wanted):
         """Return the wanted channel names this headset actually has, in order."""

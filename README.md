@@ -42,6 +42,7 @@ Only the **Muse S Athena** has been tested on real hardware so far; the others c
 2. Turn it on. Close its phone app (a headset talks to one device at a time) and unplug its USB cable.
 3. Pick your headset at the top and press **Connect**. Bluetooth headsets with no address yet are searched for automatically (or press **Find**). The first connection takes about 15 seconds.
 4. The log at the bottom lists the sensors it found, and says if the headset has no motion sensor.
+5. **Battery** (headsets that report it, like the Muse S Athena): shown at the top. At 15 % it turns amber and warns you to charge soon; at 5 % it turns red (it will switch off any minute). The hands-free keyboard shows the same level and warning.
 
 ### 2. Jaw switch: a click from a double bite
 

@@ -19,7 +19,8 @@ import customtkinter as ctk
 
 from nzeus_mind.actions import CHOICES
 from nzeus_mind.colors import relax_color
-from nzeus_mind.device import ADDRESS_HINT, ADDRESS_NEEDED, HEADSETS, connection, find_bluetooth, label, saved_address
+from nzeus_mind.device import (ADDRESS_HINT, ADDRESS_NEEDED, HEADSETS, battery_warning, connection, find_bluetooth,
+                               label, saved_address)
 from nzeus_mind.paths import FROZEN, load_settings, save_settings
 from nzeus_mind.engine import Engine, JAW_CAL_SECONDS, RELAX_CAL_SECONDS
 from nzeus_mind.jaw import THRESHOLD
@@ -310,7 +311,10 @@ class App(ctk.CTk):
         if self.find_btn.cget("text") == "Find":
             self.find_btn.configure(state="disabled" if e.state != "disconnected" else "normal")
         self.keyboard_btn.configure(state="disabled" if e.state != "disconnected" else "normal")
-        self.battery.configure(text=f"battery {e.battery:.0f} %" if e.battery is not None else "")
+        warn = battery_warning(e.battery)                  # amber when low, red when almost empty
+        self.battery.configure(text=(f"battery {e.battery:.0f} %" + ("  - charge it!" if warn else ""))
+                               if e.battery is not None else "",
+                               text_color={"low": AMBER, "empty": RED}.get(warn, DIM))
         busy = e.state != "running"
         self.jaw_cal.configure(state="disabled" if busy else "normal")
         self.relax_cal.configure(state="disabled" if busy else "normal")

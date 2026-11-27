@@ -11,6 +11,7 @@ START
    - USB dongle headsets (OpenBCI Cyton, Ganglion dongle, BLED112): type the COM port, e.g. COM3
      (Device Manager > Ports).
    No headset? Pick "Simulated headset (test)" to look around.
+4. Battery (Muse S Athena): shown at the top; amber + a warning at 15 %, red at 5 %. Charge it then.
 
 JAW SWITCH (a click from a double bite)
 - Calibrate (5 s): keep your face and jaw relaxed.

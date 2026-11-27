@@ -12,12 +12,10 @@ import threading
 import time
 import winsound
 
-import numpy as np
-
 import nzeus_mind.jaw as jaw_settings
 from nzeus_mind.actions import make_action
 from nzeus_mind.colors import relax_color
-from nzeus_mind.device import JAW_SENSORS, RELAX_SENSORS, Headset, pick_two
+from nzeus_mind.device import JAW_SENSORS, RELAX_SENSORS, Headset, battery_warning, pick_two
 from nzeus_mind.device import label as device_label
 from nzeus_mind.jaw import JawDetector
 from nzeus_mind.recorder import SessionRecorder
@@ -126,8 +124,7 @@ class Engine:
                          "DOUBLE_WINDOW", "QUIET_BEFORE", "QUIET_AFTER", "LOCKOUT", "LAST"]}
             settings.update(jaw_channels=self._jaw_ch, relax_channels=self._relax_ch)
             self._rec = SessionRecorder("app", hs, settings)
-            self._battery_rows = {name: descr.get("battery_channel")
-                                  for name, descr in hs.describe()["streams"].items()}
+            self._battery_warned = None       # last battery warning said ('low' / 'empty')
             self.state = "running"
             self.say(f"Connected. Recording to {self._rec.folder.name}")
             self.say("Next: press 'Calibrate' on each card.")
@@ -148,13 +145,18 @@ class Engine:
             self.say("Disconnected.")
 
     def _read(self):
-        """Read new headset data, save it, update the battery."""
+        """Read new headset data, save it, update the battery (and warn once when it gets low)."""
         new = self._hs.poll()
         self._rec.add_data(new)
-        for name, chunk in new.items():
-            row = self._battery_rows.get(name)
-            if row is not None and chunk.size:
-                self.battery = float(np.median(chunk[row, -5:]))
+        self.battery = self._hs.battery(new)
+        warn = battery_warning(self.battery)
+        if warn and warn != self._battery_warned:
+            self._battery_warned = warn
+            if warn == "low":
+                self.say(f"Battery low ({self.battery:.0f} %): charge the headset soon.")
+            else:
+                self.say(f"Battery almost empty ({self.battery:.0f} %): it will switch off any minute. Charge it now.")
+            winsound.Beep(660, 150)
 
     def _wait(self, seconds, collect=None, channels=None, length=1.0, every=TICK):
         """Keep reading for `seconds`; optionally collect windows. Returns the windows."""

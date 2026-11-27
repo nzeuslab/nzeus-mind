@@ -37,6 +37,7 @@ from pathlib import Path
 import numpy as np
 
 import signal_test as st
+from nzeus_mind.device import battery_warning
 from nzeus_mind.keyboard import DELETE, LANG, SEND, SPACE, Keyboard, has_arabic, word_lang
 from nzeus_mind.paths import load_settings, save_settings
 
@@ -356,6 +357,8 @@ def run(args):
     t_start = time.time()
     last_data = t_start                  # last time EEG arrived
     last_reconnect = 0.0                 # last automatic reconnect attempt
+    battery = None                       # headband battery % (None = this headset doesn't report it)
+    battery_warned = None                # last warning shown: 'low' / 'empty'
     calibrated = False
     flash = (None, 0.0)                  # (row, col) of the last pressed key, time
     toast = ("", 0.0)
@@ -488,6 +491,14 @@ def run(args):
         eeg_new = new.get("eeg")
         if eeg_new is not None and eeg_new.size:
             last_data = now                  # headband still sending (see "HEADBAND LOST" below)
+        level = hs.battery(new)
+        if level is not None:
+            battery = level
+        warn = battery_warning(battery)
+        if warn and warn != battery_warned:   # warn once at 15 %, again at 5 %
+            battery_warned = warn
+            rec.event("battery_" + warn, f"{battery:.0f}")
+            toast = ("BATTERY LOW" if warn == "low" else "CHARGE IT NOW", now)
         mo = hs.motion(new)                  # accel x,y,z + gyro x,y,z, from whichever stream has them
         if mo is not None:
             for col in mo.T:
@@ -529,6 +540,9 @@ def run(args):
              run_r.y + int(4 * s), "midtop")
         el = int(now - t_start)
         timer_r = text(mono_s, f"{el // 60:02d}:{el % 60:02d}", st.TXT, W - M, int(14 * s), "topright")
+        if battery is not None:                               # battery %, amber when low, red almost empty
+            bcol = {"low": st.TRIG, "empty": (255, 70, 70)}.get(warn, st.DIMTXT)
+            timer_r = text(mono_s, f"BAT {battery:.0f}%", bcol, timer_r.left - int(14 * s), int(14 * s), "topright")
         if typer:                                             # which app the keys go to
             where = typer.target()
             label_ = f"Typing into: {where}" if where else "CLICK THE APP TO TYPE IN"
@@ -553,7 +567,7 @@ def run(args):
             else:
                 line = trial
         lines.append(line)
-        lines = lines[-(2 if args.wide else 4):]
+        lines = lines[-((2 if args.wide else 4) - (1 if warn else 0)):]   # the battery banner takes a line
         y = box.y + int(16 * s)
         edge = box.right - int(20 * s) if rtl else box.x + int(20 * s)
         cursor_x = edge
@@ -663,10 +677,17 @@ def run(args):
             text(mono_m, "Is it on? Battery charged? Restart this app.", (255, 200, 200), lost.centerx,
                  lost.y + int(84 * s), "midtop")
 
+        if warn:                                               # battery banner along the bottom of the message box
+            ban = pygame.Rect(box.x + 1, box.bottom - int(40 * s), box.width - 2, int(39 * s))
+            pygame.draw.rect(screen, st.TRIG if warn == "low" else (200, 40, 40), ban)
+            msg = (f"Battery low ({battery:.0f}%): charge the headband soon" if warn == "low" else
+                   f"Battery {battery:.0f}%: it will switch off any minute. Charge it now")
+            text(mono_m, msg, (0, 0, 0) if warn == "low" else (255, 255, 255), ban.centerx,
+                 ban.centery - mono_m.get_height() // 2, "midtop")
         label, t_ = toast
         if label and now - t_ < 1.5:
             img = mono_l.render(label, True, st.TRIG)
-            screen.blit(img, img.get_rect(center=(box.centerx, box.bottom - int(24 * s))))
+            screen.blit(img, img.get_rect(center=(box.centerx, box.bottom - int((64 if warn else 24) * s))))
 
         pygame.display.flip()
         if args.shots and shots < 4 and now - t_start > 10 + shots * 4:
