@@ -32,6 +32,8 @@ from nzeus_mind.keyboard import LAYOUTS
 from nzeus_mind.paths import CALIBRATION_FILE
 from nzeus_mind.pictograms import gesture_picture
 from nzeus_mind.engine import JAW_CAL_SECONDS, RELAX_CAL_SECONDS, Engine
+from nzeus_mind.gesture_board import BUILT_IN
+from nzeus_mind.gestures import EYES_ON
 from nzeus_mind.jaw import THRESHOLD
 from nzeus_mind.osc import DEFAULT_HOST, DEFAULT_PORT
 from nzeus_mind.paths import FROZEN, load_settings, save_settings
@@ -362,6 +364,7 @@ class App(ctk.CTk):
         from collections import deque
         self.head_hist = deque(maxlen=90)          # (time, sideways, forward) for the teach trace
         self.trace = None
+        self.relax_hist = deque(maxlen=400)        # (time, relax level) for the relax page's 2-minute graph
 
         self._home(headset)
         self._brain_page()
@@ -863,6 +866,34 @@ class App(ctk.CTk):
             c.create_text(tx, y0 + ch * 0.66, text=short, anchor="w",
                           fill=fg if fired else ((CYAN_HI if connected else TEXT) if on else DIM), font=small)
 
+    def _draw_cards(self, c, cards, cols):
+        """Big cards on a canvas, like the gestures tile: a solid figure (or none), a name and a line under it.
+        cards = [(picture name or None, title, line under it, line in cyan?)]. Redrawn when the canvas resizes."""
+        w, h = c.winfo_width(), c.winfo_height()
+        if w < 80 or h < 60:
+            return
+        c.delete("all")
+        rows_n = (len(cards) + cols - 1) // cols
+        gap = 10
+        cw, ch = (w - gap * (cols - 1)) / cols, (h - gap * (rows_n - 1)) / rows_n
+        icon = int(min(ch * 0.62, cw * 0.32))
+        for i, (pic, title, sub, hot) in enumerate(cards):
+            x0, y0 = (i % cols) * (cw + gap), (i // cols) * (ch + gap)
+            c.create_rectangle(x0, y0, x0 + cw, y0 + ch, fill=TILE, outline="")
+            tx = x0 + 20
+            if pic:
+                key = (pic, icon, TEXT)
+                if key not in self._pictures:
+                    from PIL import ImageTk
+                    self._pictures[key] = ImageTk.PhotoImage(gesture_picture(pic, icon, TEXT))
+                c.create_image(x0 + 18, y0 + (ch - icon) / 2, image=self._pictures[key], anchor="nw")
+                tx = x0 + 18 + icon + 18
+            room = x0 + cw - tx - 14
+            c.create_text(tx, y0 + ch * 0.42, text=title, anchor="sw", fill=TEXT, width=room,
+                          font=font(max(18, min(34, int(ch * 0.13))), "light"))
+            c.create_text(tx, y0 + ch * 0.48, text=sub, anchor="nw", fill=CYAN_HI if hot else DIM, width=room,
+                          font=font(16))
+
     def _headset_changed(self):
         """Show the address box and Find only when this headset uses them."""
         kind = self._kind()
@@ -1162,6 +1193,7 @@ class App(ctk.CTk):
         go = lambda: self._teach_record((name.get().strip() or "head shake").lower())  # noqa: E731
         name.bind("<Return>", lambda ev: go())
         button(row, "Start", go, primary=True, width=120).pack(side="left", padx=(10, 0))
+        self._teach_trace(area)                       # try the movement here first and see how it looks
 
     def _beep(self, f=880, ms=160):
         if not self.testing:
@@ -1187,7 +1219,7 @@ class App(ctk.CTk):
         ctk.CTkLabel(key, text="sideways", font=font(14), text_color=CYAN).pack(side="left", padx=(10, 0))
         ctk.CTkLabel(key, text="forward / back", font=font(14), text_color=WAVE_COLS[1]).pack(side="left", padx=(10, 0))
         self.trace = tk.Canvas(area, width=740, height=130, bg=FIELD, highlightthickness=0)
-        self.trace.pack(anchor="w")
+        self.trace.pack(anchor="w", fill="both", expand=True, pady=(0, 4))
 
     def _draw_trace(self, now):
         c = self.trace
@@ -1376,6 +1408,14 @@ class App(ctk.CTk):
                      ).grid(row=4, column=0, columnspan=4, sticky="w", pady=(6, 0))
         button(body, "Save combo", self._save_combo, primary=True, width=150).grid(row=5, column=0, sticky="w",
                                                                                      pady=(22, 0))
+        # the combo you're making, as big cards: first -> then -> what it does
+        body.grid_columnconfigure(4, weight=1)
+        body.grid_rowconfigure(6, weight=1)
+        self.combo_canvas = tk.Canvas(body, bg=BG, highlightthickness=0)
+        self.combo_canvas.grid(row=6, column=0, columnspan=5, sticky="nsew", pady=(28, 0))
+        self.combo_canvas.bind("<Configure>", lambda e: self._combo_preview())
+        for m in (self.combo_first, self.combo_second, self.combo_within, self.combo_action):
+            m.configure(command=lambda _: self._combo_preview())
 
     def _start_combo(self):
         b = self.engine.board
@@ -1386,6 +1426,16 @@ class App(ctk.CTk):
             m.set(default if default in labels else labels[0])
         self.combo_msg.configure(text="")
         self.show("combo")
+        self.after(50, self._combo_preview)
+
+    def _combo_preview(self):
+        built = {lab: n for n, lab, _ in BUILT_IN}
+        first, second = self.combo_first.get(), self.combo_second.get()
+        what = self.combo_action.get()
+        self._draw_cards(self.combo_canvas, [
+            (built.get(first), first, "first", False),
+            (built.get(second), second, f"then, within {self.combo_within.get()}", False),
+            (None, what, "it does", what != "off")], 3)
 
     def _save_combo(self):
         first, second = self.combo_names[self.combo_first.get()], self.combo_names[self.combo_second.get()]
@@ -1404,63 +1454,110 @@ class App(ctk.CTk):
     def _relax_page(self):
         page = self._new_page("relax", "", "relax")
         body = page.body
-        body.grid_columnconfigure(0, weight=1)
-        self.relax_big = ctk.CTkLabel(body, text="--", font=font(130, "light"), text_color=TEXT)
-        self.relax_big.grid(row=0, column=0, sticky="w")
-        self.relax_bar = tk.Canvas(body, height=30, bg=TILE, highlightthickness=0)
-        self.relax_bar.grid(row=1, column=0, sticky="ew", pady=(0, 10))
-        self.relax_text = ctk.CTkLabel(body, text="", font=font(16), text_color=DIM)
-        self.relax_text.grid(row=2, column=0, sticky="w")
+        body.grid_columnconfigure(1, weight=1)
+        body.grid_rowconfigure(0, weight=1)
+        left = ctk.CTkFrame(body, fg_color=BG, width=470)
+        left.grid(row=0, column=0, sticky="nsw", padx=(0, 40))
+        self.relax_big = ctk.CTkLabel(left, text="--", font=font(130, "light"), text_color=TEXT)
+        self.relax_big.pack(anchor="w")
+        self.relax_bar = tk.Canvas(left, width=430, height=30, bg=TILE, highlightthickness=0)
+        self.relax_bar.pack(anchor="w", pady=(0, 10))
+        self.relax_text = ctk.CTkLabel(left, text="", font=font(16), text_color=DIM, wraplength=430, justify="left")
+        self.relax_text.pack(anchor="w")
         total = 2 * RELAX_CAL_SECONDS + 5
-        self.relax_cal = button(body, f"Calibrate relax  {total} s", self.engine.calibrate_relax, primary=True,
+        self.relax_cal = button(left, f"Calibrate relax  {total} s", self.engine.calibrate_relax, primary=True,
                                 width=240, height=46)
-        self.relax_cal.grid(row=3, column=0, sticky="w", pady=(22, 0))
-        ctk.CTkLabel(body, text=f"Calibrating: about {RELAX_CAL_SECONDS} s with eyes open looking at one spot, then "
+        self.relax_cal.pack(anchor="w", pady=(22, 0))
+        ctk.CTkLabel(left, text=f"Calibrating: about {RELAX_CAL_SECONDS} s with eyes open looking at one spot, then "
                                 f"{RELAX_CAL_SECONDS} s with eyes closed and relaxed, with a few seconds to settle "
                                 f"in between ({2 * RELAX_CAL_SECONDS + 5} s in all). Two beeps tell you to open your "
                                 "eyes. After that, the number shows how relaxed you are (alpha brain waves).",
-                     font=font(16), text_color=DIM, wraplength=640, justify="left"
-                     ).grid(row=4, column=0, sticky="w", pady=(14, 0))
-        ctk.CTkLabel(body, text="Close your eyes and relax for 3 s and the \"eyes closed\" gesture fires (pick what "
+                     font=font(16), text_color=DIM, wraplength=430, justify="left").pack(anchor="w", pady=(14, 0))
+        ctk.CTkLabel(left, text="Close your eyes and relax for 3 s and the \"eyes closed\" gesture fires (pick what "
                                 "it does on the gestures page). Lights can follow this level: settings.",
-                     font=font(16), text_color=DIM, wraplength=640, justify="left"
-                     ).grid(row=5, column=0, sticky="w", pady=(18, 0))
+                     font=font(16), text_color=DIM, wraplength=430, justify="left").pack(anchor="w", pady=(18, 0))
+        # the last 2 minutes, filling the right
+        self.relax_graph = tk.Canvas(body, bg=FIELD, highlightthickness=0)
+        self.relax_graph.grid(row=0, column=1, sticky="nsew")
 
-    # ---------- heart ----------
+    def _draw_relax_history(self, now):
+        """Your relax level over the last 2 minutes, in the relax colours, with the line above which "eyes
+        closed" counts (held 3 s)."""
+        c = self.relax_graph
+        c.delete("all")
+        w, h = c.winfo_width(), c.winfo_height()
+        if w < 80 or h < 60:
+            return
+        top, bottom, left = 44, h - 30, 16
+        c.create_text(left, 14, text="the last 2 minutes", anchor="nw", fill=DIM, font=font(15))
+        for v in (0.25, 0.5, 0.75):
+            y = bottom - v * (bottom - top)
+            c.create_line(left, y, w - 16, y, fill=TILE)
+        y_on = bottom - EYES_ON * (bottom - top)
+        c.create_line(left, y_on, w - 16, y_on, fill=LINE, dash=(6, 6))
+        c.create_text(w - 16, y_on - 4, text="above this for 3 s = eyes closed", anchor="se", fill=DIM, font=font(13))
+        c.create_text(left, bottom + 6, text="2 min ago", anchor="nw", fill=DIM, font=font(13))
+        c.create_text(w - 16, bottom + 6, text="now", anchor="ne", fill=DIM, font=font(13))
+        pts = [(t, v) for t, v in self.relax_hist if now - t <= 120]
+        if len(pts) < 2:
+            e = self.engine
+            msg = ("your relax level draws here as it comes in" if e.relax else
+                   "calibrate relax, then your level draws here")
+            c.create_text(w / 2, (top + bottom) / 2, text=msg, fill=DIM, font=font(16))
+            return
+        xy = [(left + (w - 32) * (1 - (now - t) / 120), bottom - v * (bottom - top), v) for t, v in pts]
+        for (x1, y1, v1), (x2, y2, _) in zip(xy, xy[1:]):
+            c.create_line(x1, y1, x2, y2, fill=relax_tile_color(v1), width=3)
+
+        # ---------- heart ----------
     def _heart_page(self):
         page = self._new_page("heart", "heart", "rate")
         body = page.body
-        self.heart_big = ctk.CTkLabel(body, text="--", font=font(150, "light"), text_color=TEXT)
-        self.heart_big.grid(row=0, column=0, sticky="w")
-        self.heart_text = ctk.CTkLabel(body, text="", font=font(18), text_color=DIM)
-        self.heart_text.grid(row=1, column=0, sticky="w")
-        body.grid_columnconfigure(0, weight=1)
-        self.pulse_canvas = tk.Canvas(body, bg=HEART, highlightthickness=0, height=150)
-        self.pulse_canvas.grid(row=3, column=0, sticky="ew", pady=(22, 0))
-        ctk.CTkLabel(body, text="Read from the light sensor on your forehead: blood flow changes how much light "
+        body.grid_columnconfigure(1, weight=1)
+        body.grid_rowconfigure(0, weight=1)
+        left = ctk.CTkFrame(body, fg_color=BG)
+        left.grid(row=0, column=0, sticky="nsw", padx=(0, 40))
+        self.heart_big = ctk.CTkLabel(left, text="--", font=font(150, "light"), text_color=TEXT)
+        self.heart_big.pack(anchor="w")
+        self.heart_text = ctk.CTkLabel(left, text="", font=font(18), text_color=DIM, wraplength=430, justify="left")
+        self.heart_text.pack(anchor="w")
+        ctk.CTkLabel(left, text="Read from the light sensor on your forehead: blood flow changes how much light "
                                 "bounces back with every heartbeat. Sit still: moving or talking hides the pulse, and "
                                 "then it shows -- rather than guess. Needs a headset with a heart sensor "
                                 "(Muse S Athena, Muse 2, Muse S). Not a medical device.",
-                     font=font(16), text_color=DIM, wraplength=640, justify="left"
-                     ).grid(row=4, column=0, sticky="w", pady=(18, 0))
+                     font=font(16), text_color=DIM, wraplength=430, justify="left").pack(anchor="w", pady=(18, 0))
+        self.pulse_canvas = tk.Canvas(body, bg=TILE, highlightthickness=0)
+        self.pulse_canvas.grid(row=0, column=1, sticky="nsew")
 
-    # ---------- keyboard ----------
+        # ---------- keyboard ----------
     def _keyboard_page(self):
         page = self._new_page("keyboard", "hands-free", "keyboard")
         body = page.body
-        ctk.CTkLabel(body, text="Type Arabic or English into any app with your head and jaw: tilt to move, nod or "
-                                "look up for rows, bite to type. The EN / عربي key switches language. It opens in "
-                                "its own window and takes over the headset. Bite on the left side only = delete, on "
-                                "the right side only = space. It types into the app in front, so open "
-                                "your chat or document first. To come back here, bite its close key twice (or press "
-                                "Esc): this app reconnects by itself.",
-                     font=font(18), text_color=TEXT, wraplength=640, justify="left").grid(row=0, column=0, sticky="w")
-        self.kb_note = ctk.CTkLabel(body, text="", font=font(16), text_color=AMBER)
-        self.kb_note.grid(row=1, column=0, sticky="w", pady=(16, 0))
-        self.keyboard_btn = button(body, "Open the keyboard", self._open_keyboard, primary=True, width=240, height=50)
-        self.keyboard_btn.grid(row=2, column=0, sticky="w", pady=(18, 0))
+        body.grid_columnconfigure(1, weight=1)
+        body.grid_rowconfigure(0, weight=1)
+        left = ctk.CTkFrame(body, fg_color=BG)
+        left.grid(row=0, column=0, sticky="nsw", padx=(0, 40))
+        ctk.CTkLabel(left, text="Type Arabic or English into any app with your head and jaw. The EN / عربي key "
+                                "switches language. It opens in its own window and takes over the headset. It types "
+                                "into the app in front, so open your chat or document first. To come back here, bite "
+                                "its close key twice (or press Esc): this app reconnects by itself.",
+                     font=font(18), text_color=TEXT, wraplength=430, justify="left").pack(anchor="w")
+        self.kb_note = ctk.CTkLabel(left, text="", font=font(16), text_color=AMBER, wraplength=430, justify="left")
+        self.kb_note.pack(anchor="w", pady=(16, 0))
+        self.keyboard_btn = button(left, "Open the keyboard", self._open_keyboard, primary=True, width=240, height=50)
+        self.keyboard_btn.pack(anchor="w", pady=(18, 0))
+        # how you use it, as cards with the figures
+        self.kb_cards = tk.Canvas(body, bg=BG, highlightthickness=0)
+        self.kb_cards.grid(row=0, column=1, sticky="nsew")
+        cards = [("tilt-left", "tilt left / right", "move along the row", False),
+                 ("nod", "nod / look up", "down / up a row", False),
+                 ("bite", "bite", "type the key", True),
+                 ("bite", "bite on the left only", "delete", False),
+                 ("bite", "bite on the right only", "space", False),
+                 ("double-bite", "close key, bite twice", "back to this app", False)]
+        self.kb_cards.bind("<Configure>", lambda e: self._draw_cards(self.kb_cards, cards, 2))
 
-    # ---------- send to apps ----------
+        # ---------- send to apps ----------
     def _send_page(self):
         """Left: what it is, the switch, where to, and one giant live number (messages a second) with Send a
         test under it. Right: every message it sends, filling the height."""
@@ -1538,33 +1635,39 @@ class App(ctk.CTk):
         page = self._new_page("help", "how to", "use", back="settings")
         body = page.body
         steps = [
-            ("1  connect", "Put the headset on (snug, sensors on skin), turn it on, close its phone app. Pick it in "
-                           "settings (once) and press Connect. Bluetooth headsets are found by themselves."),
-            ("2  check the signal", "Open brain. Green dots = good contact. Close your eyes: alpha should rise."),
-            ("3  calibrate", "Bite: 5 s, face relaxed (gestures page). Relax: 45 s, eyes open then closed (click relax on "
-                            "the brain tile)."),
-            ("4  make it do things", "On the gestures page pick what each gesture does: a media key, a shortcut you "
-                                     "record, an app or website, text to type, or opening the hands-free keyboard. Teach your own head gestures and "
-                                     "combine two into a combo. Closing your eyes for 3 s is a gesture too."),
-            ("5  build with it", "Settings > Send to apps streams every signal to TouchDesigner, Unity, Max and more."),
+            ("1", "connect", "Put the headset on (snug, sensors on skin), turn it on, close its phone app. Pick it "
+                             "in settings (once) and press Connect. Bluetooth headsets are found by themselves."),
+            ("2", "check the signal", "Open brain. Green dots = good contact. Close your eyes: alpha should rise."),
+            ("3", "calibrate", "Bite: 5 s, face relaxed (gestures page). Relax: 45 s, eyes open then closed (click "
+                               "relax on the brain tile). Both are saved for next time."),
+            ("4", "make it do things", "On the gestures page pick what each gesture does: a media key, a shortcut "
+                                       "you record, an app or website, text to type, or opening the hands-free "
+                                       "keyboard. Teach your own head gestures and combine two into a combo. "
+                                       "Closing your eyes for 3 s is a gesture too."),
+            ("5", "build with it", "Settings > Send to apps streams every signal to TouchDesigner, Unity, Max and "
+                                   "more."),
+            ("", "good to know", "Pause gestures (top right) stops every gesture; hands-free, set a gesture or combo "
+                                 "to \"pause / resume gestures\". Mini bar keeps the live tiles on top of other "
+                                 "windows. Keys: Esc = back · F = that click was wrong · M = a double bite was "
+                                 "missed. Not a medical device."),
         ]
-        for i, (title, text) in enumerate(steps):
-            ctk.CTkLabel(body, text=title, font=font(26, "light"), text_color=CYAN).grid(row=i, column=0, sticky="nw",
-                                                                                      pady=8, padx=(0, 28))
-            ctk.CTkLabel(body, text=text, font=font(16), text_color=TEXT, wraplength=640, justify="left", anchor="w"
-                         ).grid(row=i, column=1, sticky="w", pady=8)
-        ctk.CTkLabel(body, text="Pause gestures (top right) stops every gesture at once. Hands-free: set one gesture "
-                                "(or a combo) to \"pause / resume gestures\"; it still works while paused, so the "
-                                "same gesture turns them back on. Mini bar keeps the live tiles on top of other "
-                                "windows while you work.",
-                     font=font(16), text_color=TEXT, wraplength=900, justify="left"
-                     ).grid(row=len(steps), column=0, columnspan=2, sticky="w", pady=(10, 0))
-        ctk.CTkLabel(body, text="Keys: Esc = back · F = that click was wrong · M = a double bite was missed. "
-                                "Full guide: github.com/nzeuslab/nzeus-mind. Not a medical device.",
-                     font=font(15), text_color=DIM).grid(row=len(steps) + 1, column=0, columnspan=2, sticky="w",
-                                                        pady=(18, 0))
+        for c in range(3):
+            body.grid_columnconfigure(c, weight=1, uniform="help")
+        for r in range(2):
+            body.grid_rowconfigure(r, weight=1, uniform="helprow")
+        for i, (num, title, text) in enumerate(steps):
+            t = ctk.CTkFrame(body, fg_color=TILE, corner_radius=0)
+            t.grid(row=i // 3, column=i % 3, sticky="nsew", padx=(0, 10), pady=(0, 10))
+            t.grid_propagate(False)
+            if num:
+                ctk.CTkLabel(t, text=num, font=font(46, "light"), text_color=CYAN).pack(anchor="w", padx=18,
+                                                                                      pady=(12, 0))
+            ctk.CTkLabel(t, text=title, font=font(28, "light"), text_color=TEXT).pack(anchor="w", padx=18,
+                                                                                     pady=(0 if num else 18, 8))
+            ctk.CTkLabel(t, text=text, font=font(16), text_color=DIM, wraplength=int(330 * UI_SCALE),
+                         justify="left").pack(anchor="w", padx=18)
 
-    # ================= actions =================
+        # ================= actions =================
 
     def _find(self, then_connect=False):
         """Search Bluetooth for the chosen headset and fill in its address (in the background:
@@ -1809,6 +1912,9 @@ class App(ctk.CTk):
             self._draw_keys()
 
         self.head_hist.append((now, e.head[0], e.head[1]))
+        if connected and e.relax and e.relax_score is not None and e.state != "calibrating" and \
+                (not self.relax_hist or now - self.relax_hist[-1][0] >= 0.5):
+            self.relax_hist.append((now, e.relax_score))
         # ----- the page that's open -----
         if self.current == "teach" and self.trace is not None and self.trace.winfo_exists():
             self._draw_trace(now)
@@ -1817,6 +1923,7 @@ class App(ctk.CTk):
         elif self.current == "gestures":
             self._update_gestures(connected, now)
         elif self.current == "relax":
+            self._draw_relax_history(now)
             enable(self.relax_cal, e.state == "running", primary=e.relax is None)
             self.relax_cal.configure(text=f"{'Calibrate' if e.relax is None else 'Recalibrate'} relax  "
                                           f"{2 * RELAX_CAL_SECONDS + 5} s")

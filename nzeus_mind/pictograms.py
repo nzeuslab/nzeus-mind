@@ -4,6 +4,7 @@ with the eyes and mouth cut out, plus an arrow for the movement. Drawn with Pill
 so the edges are smooth at any size.
 
     img = gesture_picture("tilt-left", 120, "#ffffff")     # a PIL image with a see-through background
+    ("bite" = the teeth without the x2: one bite, for the keyboard's how-to cards)
 """
 import math
 
@@ -65,7 +66,7 @@ def gesture_picture(name, size, color):
                   width=int(u(0.028)))
         else:
             h.ellipse((x - er, ey - er, x + er, ey + er), fill=CLEAR)
-    if name == "double-bite":                               # clenched teeth: a mouth with a bite line and gaps
+    if name in ("double-bite", "bite"):                     # clenched teeth: a mouth with a bite line and gaps
         mx0, mx1, my0, my1 = hx - u(0.1), hx + u(0.1), u(0.47), u(0.555)
         h.rounded_rectangle((mx0, my0, mx1, my1), radius=u(0.02), fill=CLEAR)
         tw = (mx1 - mx0) / 4

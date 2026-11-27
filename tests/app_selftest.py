@@ -108,7 +108,7 @@ def drive(app, folder):
         ("relax",         lambda: True,                              lambda: app.show("relax")),
         ("cal relax",     lambda: True,                              lambda: app.relax_cal.invoke()),
         ("relax eyes",    lambda: "CLOSED" in e.instruction,         lambda: shot("relax_calibrating")),
-        ("relax ready",   lambda: e.state == "running" and e.relax_score is not None, lambda: shot("relax")),
+        ("relax ready",   lambda: e.state == "running" and e.relax_score is not None and len(app.relax_hist) >= 8, lambda: shot("relax")),
         ("heart",         lambda: True,                              lambda: app.show("heart")),
         ("heart shot",    lambda: True,                              lambda: shot("heart")),
         ("send",          lambda: True,                              lambda: app.show("send")),

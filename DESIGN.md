@@ -349,6 +349,16 @@ The keyboard (type_hands_free.py, its own pygame window) uses the same tokens: b
 ### Hands-free start
 Everything a hands-free user needs after a helper's one-time setup: Settings > "Connect by itself when the app starts", bite and relax calibration saved for each headset (calibration file next to the settings), and a gesture action "open the keyboard" (card text "keyboard").
 
+### Pages fill the window (owner 2026-11-28)
+No page leaves a big empty black area. The pattern: explanations and controls in a left column (text wrapped at 430 px), and the page's live or visual thing filling the right.
+- **Relax:** the big number, bar, button and text left; right: "the last 2 minutes" graph on field ink, the line in the relax colours, a dashed line at 70 % labelled "above this for 3 s = eyes closed".
+- **Heart:** the number and text left; the pulse wave fills the right (graphite until a clear pulse, then heart red).
+- **Hands-free keyboard page:** text and Open the keyboard left; right, six how-to cards with the solid figures (tilt = move, nod / look up = row, bite = type, left only = delete, right only = space, close key bite twice = back). The "bite" figure is the teeth without the x2.
+- **Combo:** the form, then a big preview filling the rest: three cards, first gesture -> then gesture (within N s) -> what it does.
+- **How to use:** six tiles in a 3 x 2 grid: the 5 steps (cyan number, light title, dim text) and "good to know".
+- **Teach:** the live head trace ("your head, last 6 s") fills the space under each step, from step 1, so you can try the movement first.
+- Cards on a canvas share one drawer (graphite card, white figure, light title, dim or bright-cyan line).
+
 ### Send to apps page
 Two columns that fill the page. Left (430 px text): what it is, the sending switch with address and port, then one giant light number (130): messages a second right now ("off" dim when not sending) with "messages a second · 1234 sent" under it, and "Send a test" (sends /nzeus/test 1). Right: the message table on a graphite panel, its rows sharing the full height. No instructions that need Python.
 
