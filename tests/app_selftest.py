@@ -54,9 +54,9 @@ def drive(app, folder):
     y0 = []
     sent0, opened = [], []
 
-    def bottom_btn():
-        add = app.gest_list.winfo_children()[-1]            # the row with "teach" and "make a combo"
-        return add.winfo_children()[-1]
+    def menu_kinds(menu):
+        dm = menu._dropdown_menu
+        return [dm.type(i) for i in range(dm.index("end") + 1)]
 
     def visible_in_list(w):
         c = app.gest_list._parent_canvas
@@ -96,7 +96,7 @@ def drive(app, folder):
         ("calibrating",   lambda: e.state == "calibrating",          lambda: shot("gestures_calibrating")),
         ("jaw ready",     lambda: e.state == "running" and e.jaw,    lambda: (e.set_gesture_action("nod", "beep"),
                                                                               e._gesture("nod", time.time()))),
-        ("gestures shot", lambda: True,                              lambda: shot("gestures")),
+        ("gestures shot", lambda: app.gest_rows["nod"][1].get() == "beep", lambda: shot("gestures")),
         ("edit action",   lambda: True,                              edit_action),
         ("edit shot",     lambda: True,                              lambda: shot("gestures_type_text")),
         ("cancel edit",   lambda: True,                              cancel_edit),
@@ -104,11 +104,15 @@ def drive(app, folder):
         ("teach shot",    lambda: True,                              lambda: shot("teach_name")),
         ("teach esc",     lambda: True,                              lambda: app._back()),
         ("esc to gest",   lambda: app.current == "gestures",         lambda: None),
-        ("focus bottom",  lambda: True,                              lambda: (app.focus_force(), bottom_btn().focus_set())),
-        ("scrolled to it", lambda: visible_in_list(bottom_btn()),   lambda: shot("gestures_focus_scrolled")),
         ("add combo",     lambda: True,                              lambda: (e.board.add_combo(
                                                                               Combo("test combo", "nod", "look-up")),
                                                                               app._build_gesture_rows())),
+        # Tab to the bottom of the list (the new combo's Remove): the list scrolls so it can be seen
+        ("focus bottom",  lambda: True,                              lambda: (app.focus_force(), remove_btn().focus_set())),
+        ("scrolled to it", lambda: visible_in_list(remove_btn()),   lambda: shot("gestures_focus_scrolled")),
+        # the action menus are grouped: off first, lines between the groups
+        ("menu grouped",  lambda: menu_kinds(app.gest_rows["nod"][1])[:2] == ["command", "separator"]
+                                  and menu_kinds(app.gest_rows["nod"][1]).count("separator") == 4, lambda: None),
         ("remove once",   lambda: True,                              lambda: remove_btn().invoke()),
         ("asks first",    lambda: "test combo" in e.board.combos and remove_btn().cget("text") == "Sure?",
                                                                      lambda: shot("gestures_remove_sure")),

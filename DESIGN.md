@@ -357,6 +357,11 @@ What the app says (it used to reach only the log) shows along the bottom of ever
 - A combo set to "off" can be saved (it still goes to other apps), but the page says in amber that it does nothing yet.
 - Scrolling lists follow the keyboard focus: Tab to a row below the fold scrolls it into view.
 
+### Gestures page
+- "teach a head gesture" and "make a combo" (cyan outline buttons, full column width) sit in the left column under the "gestures on" switch, always on screen, not at the end of the scrolling list.
+- Every action menu is grouped, "off" first, with a line between groups: off | play / pause, next, previous, mute | lights, beep | pause / resume gestures, open the keyboard | record a shortcut…, open an app or website…, type text…
+- A gesture's menu always shows what it really does, even when the action was changed somewhere else.
+
 ### Pages fill the window (owner 2026-11-28)
 No page leaves a big empty black area. The pattern: explanations and controls in a left column (text wrapped at 430 px), and the page's live or visual thing filling the right.
 - **Relax:** the big number, bar, button and text left; right: "the last 2 minutes" graph on field ink, the line in the relax colours, a dashed line at 70 % labelled "above this for 3 s = eyes closed".

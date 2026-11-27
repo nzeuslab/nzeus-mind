@@ -64,14 +64,17 @@ QUALITY_COL = {"steady": GREEN, "busy": AMBER, "noisy": RED, "flat": RED}
 LABEL_TO_KIND = {label(k): k for k in HEADSETS}     # the drop-down shows names, the code uses short keys
 
 # what a gesture can do (shown in each gesture's drop-down; the last three ask for more)
-PRESETS = ["play / pause", "next track", "previous track", "mute", "lights on / off", "beep",
-           "pause / resume gestures", "open the keyboard", "off"]
+PRESETS = ["off",
+           "play / pause", "next track", "previous track", "mute",          # media keys
+           "lights on / off", "beep",
+           "pause / resume gestures", "open the keyboard"]                  # the app itself
 PRESET_SPEC = {"play / pause": "play-pause", "next track": "next-track", "previous track": "prev-track",
                "mute": "mute", "lights on / off": "lights", "beep": "beep", "pause / resume gestures": "pause",
                "open the keyboard": "keyboard",
                "off": "none"}
 RECORD, OPEN, TYPE = "record a shortcut…", "open an app or website…", "type text…"
 ACTION_CHOICES = PRESETS + [RECORD, OPEN, TYPE]
+GROUP_STARTS = ["play / pause", "lights on / off", "pause / resume gestures", RECORD]   # a line above each
 # the 4 setup steps shown under the name until they're all done: (text, page it opens)
 SETUP = [("connect", None), ("check the signal", "brain"), ("calibrate bite", "gestures"),
          ("calibrate relax", "relax")]
@@ -156,6 +159,22 @@ def switch_ready(sw):
     tk.Frame.bind(sw, "<space>", lambda e: sw.toggle())
     tk.Frame.bind(sw, "<FocusIn>", lambda e: sw.configure(text_color=CYAN), "+")
     tk.Frame.bind(sw, "<FocusOut>", lambda e: sw.configure(text_color=TEXT), "+")
+
+
+def grouped(menu):
+    """Lines between the groups of an action menu (off | media keys | lights, beep | the app | the editors).
+    customtkinter rebuilds the list now and then, so the lines go back in every time it does."""
+    dm = menu._dropdown_menu
+    rebuild = dm._add_menu_commands
+
+    def with_lines():
+        rebuild()
+        starts = [dm._values.index(v) for v in GROUP_STARTS if v in dm._values]
+        for i in sorted(starts, reverse=True):               # from the bottom up, so the places stay right
+            dm.insert_separator(i)
+    dm._add_menu_commands = with_lines
+    with_lines()
+    return menu
 
 
 def button(parent, text, command, primary=False, **kw):
@@ -1031,6 +1050,16 @@ class App(ctk.CTk):
         self.gest_switch.select()
         self.gest_switch.pack(anchor="w", pady=(16, 0))
         switch_ready(self.gest_switch)
+        # make your own: always on screen here (they used to sit below the fold at the end of the list)
+        for text, cmd in (("teach a head gesture", self._start_teach), ("make a combo", self._start_combo)):
+            b = ctk.CTkButton(side, text=text, command=cmd, corner_radius=0, height=46, font=font(16),
+                              fg_color=BG, hover_color=TILE, border_width=2, border_color=CYAN, text_color=CYAN)
+            b.pack(fill="x", pady=(10 if text.startswith("make") else 18, 0))
+            tk.Frame.configure(b, takefocus=1)
+            tk.Frame.bind(b, "<Return>", lambda e, b=b: b.invoke())
+            tk.Frame.bind(b, "<space>", lambda e, b=b: b.invoke())
+            tk.Frame.bind(b, "<FocusIn>", lambda e, b=b: b.configure(fg_color=TILE), "+")
+            tk.Frame.bind(b, "<FocusOut>", lambda e, b=b: b.configure(fg_color=BG), "+")
 
         # the list: built in, then yours; built again whenever it changes
         self.gest_list = ctk.CTkScrollableFrame(body, fg_color=BG, corner_radius=0,
@@ -1052,7 +1081,7 @@ class App(ctk.CTk):
             items = [x for x in rows if (x[3] == "built in") == (section == "built in")]
             if section == "yours" and not items:
                 ctk.CTkLabel(self.gest_list, text="Your own gestures show up here: teach a head movement, or "
-                                                  "combine two gestures into one.",
+                                                  "combine two gestures into one (buttons on the left).",
                              font=font(15), text_color=DIM, anchor="w", justify="left", wraplength=520
                              ).grid(row=r + 1, column=0, columnspan=3, sticky="w", pady=(6, 0))
             ctk.CTkLabel(self.gest_list, text=section, font=font(15, "bold"), text_color=DIM, anchor="w"
@@ -1061,17 +1090,6 @@ class App(ctk.CTk):
             for name, label_, hint, kind, action in items:
                 self._gesture_row(r, name, label_, hint, kind, action)
                 r += 1
-        add = ctk.CTkFrame(self.gest_list, fg_color=BG)
-        add.grid(row=r, column=0, columnspan=3, sticky="w", pady=(18, 0))
-        for text, cmd in (("teach a head gesture", self._start_teach), ("make a combo", self._start_combo)):
-            b = ctk.CTkButton(add, text=text, command=cmd, corner_radius=0, height=46, width=250, font=font(16),
-                              fg_color=BG, hover_color=TILE, border_width=2, border_color=CYAN, text_color=CYAN)
-            b.pack(side="left", padx=(0, 12))
-            tk.Frame.configure(b, takefocus=1)
-            tk.Frame.bind(b, "<Return>", lambda e, b=b: b.invoke())
-            tk.Frame.bind(b, "<space>", lambda e, b=b: b.invoke())
-            tk.Frame.bind(b, "<FocusIn>", lambda e, b=b: b.configure(fg_color=TILE), "+")
-            tk.Frame.bind(b, "<FocusOut>", lambda e, b=b: b.configure(fg_color=BG), "+")
         self._follow_focus(self.gest_list)
 
     def _follow_focus(self, frame):
@@ -1112,7 +1130,8 @@ class App(ctk.CTk):
 
         cell = ctk.CTkFrame(self.gest_list, fg_color=BG)
         cell.grid(row=r, column=1, sticky="w", pady=10)
-        menu = option_menu(cell, ACTION_CHOICES, lambda choice, n=name: self._action_chosen(n, choice), width=360)
+        menu = grouped(option_menu(cell, ACTION_CHOICES, lambda choice, n=name: self._action_chosen(n, choice),
+                                   width=360))
         menu.set(action)
         menu.grid(row=0, column=0, sticky="w")
         last = ctk.CTkLabel(cell, text="-", font=font(15), text_color=DIM, width=70, anchor="w")
@@ -1413,7 +1432,7 @@ class App(ctk.CTk):
                      ).pack(anchor="w", pady=(6, 18))
         row = ctk.CTkFrame(area, fg_color=BG)
         row.pack(anchor="w")
-        menu = option_menu(row, PRESETS, width=300)
+        menu = grouped(option_menu(row, PRESETS, width=300))
         menu.set("off")
         menu.pack(side="left")
 
@@ -1438,7 +1457,7 @@ class App(ctk.CTk):
         self.combo_second = option_menu(body, ["-"], width=240)
         self.combo_within = option_menu(body, ["1.5 s", "2 s", "3 s"], width=120)
         self.combo_within.set("2 s")
-        self.combo_action = option_menu(body, PRESETS, width=240)
+        self.combo_action = grouped(option_menu(body, PRESETS, width=240))
         self.combo_action.set("off")
         for i, w in enumerate((self.combo_first, self.combo_second, self.combo_within, self.combo_action)):
             w.grid(row=2, column=i, sticky="w", padx=(0, 12), pady=(4, 0))
@@ -2113,6 +2132,9 @@ class App(ctk.CTk):
             h.create_text(hw / 2, hh / 2 + 24, text="no motion sensor" if connected else "not connected",
                           fill=DIM, font=font(12))
         for name, (title, menu, last, cell) in self.gest_rows.items():
+            want = describe(e.board.specs.get(name, "none"))    # the menu always shows what it really does
+            if menu.winfo_ismapped() and menu.get() != want:
+                menu.set(want)
             t = e.board.last.get(name)
             fresh = bool(t) and now - t < 3 and e.board.specs.get(name, "none") != "none"
             last.configure(text=ago(t), text_color=CYAN if fresh else DIM)
