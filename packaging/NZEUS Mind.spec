@@ -9,6 +9,7 @@ ROOT = SPECPATH + "\\.."
 
 datas = [
     (ROOT + "\\nzeus_mind\\arabic_words.txt", "nzeus_mind"),     # keyboard word suggestions
+    (ROOT + "\\nzeus_mind\\english_words.txt", "nzeus_mind"),
 ]
 datas += collect_data_files("customtkinter")                     # the app's colour themes
 datas += collect_data_files("brainflow")                         # BrainFlow's headset drivers (DLLs + files)

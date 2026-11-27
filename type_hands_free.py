@@ -1,5 +1,5 @@
 r"""
-NZEUS Mind - HANDS-FREE KEYBOARD. Type Arabic with your head and jaw, no hands.
+NZEUS Mind - HANDS-FREE KEYBOARD. Type Arabic or English with your head and jaw, no hands.
 
     tilt head LEFT / RIGHT  -> move the highlight (hold the tilt to keep moving)
     NOD down / head BACK    -> down / up one row (hold it to keep moving)
@@ -7,6 +7,7 @@ NZEUS Mind - HANDS-FREE KEYBOARD. Type Arabic with your head and jaw, no hands.
     BITE LEFT side only     -> delete          BITE RIGHT side only -> space
     top row                 -> word suggestions (bite one to type the whole word)
     SEND                    -> bite once, then bite again within 3 s to send
+    EN / عربي (bottom row)  -> switch between Arabic and English
 
 Uses the live rules from signal_test.py (tuned on your signal test, 2026-11-26).
 
@@ -36,7 +37,8 @@ from pathlib import Path
 import numpy as np
 
 import signal_test as st
-from nzeus_mind.keyboard import DELETE, LETTER_ROWS, SEND, SPACE, Keyboard
+from nzeus_mind.keyboard import DELETE, LANG, SEND, SPACE, Keyboard, has_arabic, word_lang
+from nzeus_mind.paths import load_settings, save_settings
 
 from nzeus_mind.paths import RECORDINGS  # noqa: E402  (project folder, or Documents\NZEUS Mind in the .exe)
 
@@ -53,7 +55,10 @@ STILL_DPS = 25             # head turning slower than this (degrees/s) = still (
 RECONNECT_AFTER_S = 4.0    # no data this long = reconnect by itself (2026-11-26: Bluetooth dropped mid-take)
 LOST_AFTER_S = 2.0         # no data for this long = show "HEADBAND LOST" (2026-11-26: it switched off mid-test)
 ARABIC_FONT = r"C:\Windows\Fonts\DUBAI-MEDIUM.TTF"
-LABELS = {SEND: "إرسال", SPACE: "مسافة", DELETE: "حذف"}
+# the names written on the special keys, in each layout
+LABELS = {"ar": {SEND: "إرسال", SPACE: "مسافة", DELETE: "حذف", LANG: "EN"},
+          "en": {SEND: "Send", SPACE: "space", DELETE: "delete", LANG: "عربي"}}
+SURE = {"ar": "أكيد؟", "en": "Sure?"}                     # SEND after the first bite
 
 
 def copy_to_clipboard(text):
@@ -193,24 +198,34 @@ class HeadInput:
 
 def demo_plan(kb, text):
     """For screenshots/tests: the moves that would type `text` (shortest way round each row).
-    Besides letters and spaces: \b = the delete key, \n = SEND (two bites)."""
+    Besides letters and spaces: \b = the delete key, \n = SEND (two bites).
+    A letter from the other language first goes to the EN / عربي key and switches."""
     plan = []
-    sim = Keyboard(words=[])
+    sim = Keyboard(words=[], lang=kb.lang)
     sim.row, sim.col = kb.row, kb.col
-    for ch in text:
-        target = {" ": SPACE, "\b": DELETE, "\n": SEND}.get(ch, ch)
-        r = next(i + 1 for i, row in enumerate(LETTER_ROWS) if target in row)
+
+    def go(target):
+        rows = sim.letter_rows()
+        r = next(i + 1 for i, row in enumerate(rows) if target in row)
         while sim.row != r:
             sim.next_row()
             plan.append("down")
-        n = len(LETTER_ROWS[r - 1])
-        c = LETTER_ROWS[r - 1].index(target)
+        n = len(rows[r - 1])
+        c = rows[r - 1].index(target)
         right = (c - sim.col) % n
         step, d = (1, "right") if right <= n - right else (-1, "left")
         while sim.col != c:
             sim.move(step)
             plan.append(d)
         plan.append("press")
+        if target == LANG:
+            sim.press()                   # switches the layout and goes back to its first letter
+
+    for ch in text:
+        target = {" ": SPACE, "\b": DELETE, "\n": SEND}.get(ch, ch.lower())
+        if not any(target in row for row in sim.letter_rows()):
+            go(LANG)                      # it's in the other language
+        go(target)
         if target == SEND:
             plan.append("press")          # SEND needs a second bite to confirm
     return plan
@@ -282,7 +297,32 @@ def run(args):
         f.set_script("Arab")
         f.set_direction(pygame.DIRECTION_RTL)
         return f
-    ar_msg, ar_key, ar_small = (arabic(70), arabic(66), arabic(44)) if args.wide else (arabic(46), arabic(40), arabic(30))
+    def english(size):
+        f = pygame.font.Font(ARABIC_FONT, int(size * s))   # Dubai has English letters too: same look
+        f.set_script("Latn")
+        f.set_direction(pygame.DIRECTION_LTR)
+        return f
+    sizes = (70, 66, 44) if args.wide else (46, 40, 30)
+    ar_msg, ar_key, ar_small = (arabic(z) for z in sizes)
+    en_msg, en_key, en_small = (english(z) for z in sizes)
+
+    def msg_runs(line, rtl):
+        """Split a line of the message into runs of one language, each with its font, in the order they
+        go on screen. (A font can only draw one direction, so a mixed line is drawn piece by piece.)"""
+        runs = []
+        for w in line.split(" "):
+            lang = word_lang(w) or (runs[-1][0] if runs else ("ar" if rtl else "en"))
+            if runs and runs[-1][0] == lang:
+                runs[-1][1] += " " + w
+            else:
+                runs.append([lang, w])
+        return [((ar_msg if lang == "ar" else en_msg), t) for lang, t in runs]
+
+    space_w = en_msg.size(" ")[0]
+
+    def msg_width(line, rtl):
+        runs = msg_runs(line, rtl)
+        return sum(f.size(t)[0] for f, t in runs) + space_w * (len(runs) - 1)
 
     # ----- layout: where everything goes (tall 9:16, or wide across the ultrawide) -----
     M = int(18 * s)
@@ -310,7 +350,7 @@ def run(args):
 
     live = st.Live(fs)
     head_in = HeadInput(live)
-    kb = Keyboard()
+    kb = Keyboard(lang=args.lang)
     motion_buf = deque(maxlen=60)
     cal_read, cal_mot = [], []
     t_start = time.time()
@@ -358,12 +398,19 @@ def run(args):
                 typer.sync(kb.text)
             if result in ("type", "space", "delete", "word"):
                 typed += 1
-            if result == "arm-send":
+            if result == "lang":
+                toast = ("ENGLISH" if kb.lang == "en" else "ARABIC", now)
+                if not args.demo:                                   # (test runs leave your setting alone)
+                    settings = load_settings()
+                    settings["keyboard_lang"] = kb.lang
+                    save_settings(settings)
+            elif result == "arm-send":
                 toast = ("BITE AGAIN TO SEND", now)
             elif result == "send" and typer:
                 # type anything still waiting, then Enter (sends in chat apps); nothing is saved or copied
                 if typer.sync(kb.text) and typer.enter():
-                    kb.learn()                                     # remember your words for suggestions
+                    if not args.demo:
+                        kb.learn()                                 # remember your words for suggestions (not in test runs)
                     rec.event("sent", f"{len(kb.text.strip())} chars")
                     toast = ("SENT (ENTER)", now)
                     kb.text = ""
@@ -375,7 +422,8 @@ def run(args):
                 with open(OUTBOX, "a", encoding="utf-8") as f:
                     f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}\t{msg}\n")
                 copy_to_clipboard(msg)
-                kb.learn()
+                if not args.demo:
+                    kb.learn()
                 if args.whatsapp:
                     send_whatsapp(args.whatsapp, msg)
                 rec.event("sent", f"{len(msg)} chars")
@@ -493,10 +541,13 @@ def run(args):
         # message box
         pygame.draw.rect(screen, (0, 0, 0), box)
         pygame.draw.rect(screen, st.GRID_HI, box, 1)
+        # the message reads right-to-left if its first word is Arabic, else left-to-right (like WhatsApp)
+        first = next((word_lang(w) for w in kb.text.split() if word_lang(w)), kb.lang)
+        rtl = first == "ar"
         lines, line = [], ""
         for w in kb.text.split(" "):
             trial = (line + " " + w).strip() if line else w
-            if ar_msg.size(trial)[0] > box.width - int(40 * s) and line:
+            if msg_width(trial, rtl) > box.width - int(40 * s) and line:
                 lines.append(line)
                 line = w
             else:
@@ -504,14 +555,27 @@ def run(args):
         lines.append(line)
         lines = lines[-(2 if args.wide else 4):]
         y = box.y + int(16 * s)
-        last_left = box.right - int(20 * s)
+        edge = box.right - int(20 * s) if rtl else box.x + int(20 * s)
+        cursor_x = edge
         for ln in lines:
-            r = text(ar_msg, ln, st.TXT, box.right - int(20 * s), y, "topright") if ln else None
-            last_left = r.left if r else box.right - int(20 * s)
+            x = edge
+            for f, t in (msg_runs(ln, rtl) if ln else []):
+                img = f.render(t, True, st.TXT)
+                if rtl:
+                    x -= img.get_width()
+                    screen.blit(img, (x, y))
+                    x -= space_w
+                else:
+                    screen.blit(img, (x, y))
+                    x += img.get_width() + space_w
+            cursor_x = (x + space_w if rtl else x - space_w) if ln else edge   # x went one space past the end
             y += msg_line_h
-        if int(now * 2) % 2 == 0:                                 # blinking cursor at the end (left side)
+        if kb.text.endswith(" ") and kb.text.strip():
+            cursor_x += -space_w if rtl else space_w          # a typed space moves the cursor on
+        if int(now * 2) % 2 == 0:                                 # blinking cursor at the end
             cy = y - msg_line_h + int(8 * s)
-            pygame.draw.rect(screen, st.TRIG, (last_left - int(8 * s), cy, int(4 * s), msg_line_h - int(12 * s)))
+            cx_ = cursor_x - int(8 * s) if rtl else cursor_x + int(4 * s)
+            pygame.draw.rect(screen, st.TRIG, (cx_, cy, int(4 * s), msg_line_h - int(12 * s)))
         if not kb.text:
             text(mono_m, "tilt to move · nod or look up for rows · bite to type", st.DIMTXT, box.centerx,
                  box.centery - int(10 * s), "midtop")
@@ -539,13 +603,18 @@ def run(args):
                 else:
                     pygame.draw.rect(screen, (14, 14, 14), r)
                     pygame.draw.rect(screen, st.GRID_HI if ri else (60, 60, 70), r, 1)
-                label = LABELS.get(key, key)
+                key_names = LABELS[kb.lang]
+                label = key_names.get(key, key)
                 if key == SEND and armed:
-                    label = "أكيد؟"
+                    label = SURE[kb.lang]
                 if not label:
                     continue
                 col = (0, 0, 0) if (here or pressed) else (st.TXT if ri or key else st.DIMTXT)
-                f = ar_small if (ri == 0 or key in LABELS) else ar_key
+                small = ri == 0 or key in key_names
+                if has_arabic(label):
+                    f = ar_small if small else ar_key
+                else:
+                    f = en_small if small else en_key
                 img = f.render(label, True, col)
                 if img.get_width() > r.width - 8:                 # long suggestion: shrink to fit
                     img = pygame.transform.smoothscale_by(img, (r.width - 8) / img.get_width())
@@ -615,6 +684,8 @@ def run(args):
 def main():
     ap = argparse.ArgumentParser(description="NZEUS Mind hands-free keyboard")
     ap.add_argument("--headset", default="muse-athena")
+    ap.add_argument("--lang", choices=["ar", "en"], default=load_settings().get("keyboard_lang", "ar"),
+                    help="keyboard language to start in (the EN / عربي key switches; the last one is remembered)")
     ap.add_argument("--type-into", choices=["app", "window"], default="app",
                     help="app = type into whichever app you click (default); window = keep the text here, SEND copies it")
     ap.add_argument("--whatsapp", help="with --type-into window: phone number with country code (e.g. 965XXXXXXXX), sent messages go there")

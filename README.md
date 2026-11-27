@@ -79,7 +79,7 @@ Key names: `ctrl`, `alt`, `shift`, `win`, `enter`, `space`, `tab`, `esc`, `up`, 
 - After that the meter shows how relaxed you are (eyes closed, calm breathing = high). The log says how much your alpha rose with eyes closed; a small rise usually means the sensors behind the ears aren't touching well.
 - **Lights follow my relax level**: Govee lights fade from red (alert) to blue (relaxed).
 
-### 4. Hands-free keyboard (Arabic): types into any app
+### 4. Hands-free keyboard (Arabic + English): types into any app
 
 Press **Hands-free keyboard** (disconnect first: it connects to the headset by itself). It needs a headset with a motion sensor.
 
@@ -94,10 +94,13 @@ Press **Hands-free keyboard** (disconnect first: it connects to the headset by i
 | bite on the left side only | delete |
 | bite on the right side only | space |
 | top row | word suggestions: bite one to type the whole word |
+| **EN** / **عربي** (bottom row, left) | switches between the Arabic and English keyboard |
 | SEND (إرسال) | bite once, then again within 3 s: presses **Enter** (sends the message in chat apps) |
 | click a key with the mouse | types it (if you can use a mouse a little) |
 
 Close the keyboard with its window's **X**. Words you send often are learned and suggested first next time.
+
+**Arabic and English:** bite **EN** to switch to English and **عربي** to switch back, as often as you like, even in the middle of a message. Each layout puts its most-used letters closest to where the highlight starts (Arabic on the right, English on the left: e, t, a, o, i, n, s), so common words need the fewest moves. English gets a capital letter at the start of each sentence, and a lone "i" becomes "I" by itself. The keyboard opens in the language you used last.
 
 **Privacy:** your messages are not saved. Two things stay on your PC: new words you send are added to your word-suggestion list (`recordings\keyboard\learned_words.txt`, delete it any time), and the session recording notes *that* a key was pressed (for tuning the detection), never *which* key.
 
@@ -124,7 +127,7 @@ One window: connect, calibrate, live **jaw switch** (double bite = play/pause, m
 
 Stand-alone versions: `jaw_switch.py`, `relax_light.py`, `stress_test.py` (try to fool the jaw switch), `review_session.py` (chart of a session).
 
-**Hands-free keyboard** (`type_hands_free.py`): type Arabic with no hands. Tilt your head to move, nod for the next row, bite to type; word suggestions on top; SEND needs two bites. `--whatsapp <number>` sends to a WhatsApp chat. Practice without the headset: `--headset fake` (arrow keys + Enter).
+**Hands-free keyboard** (`type_hands_free.py`): type Arabic or English with no hands. Tilt your head to move, nod for the next row, bite to type; word suggestions on top; SEND needs two bites. `--whatsapp <number>` sends to a WhatsApp chat. Practice without the headset: `--headset fake` (arrow keys + Enter).
 
 **Signal test** (`signal_test.py`): a guided, screen-recordable test of every signal for hands-free typing: bite (left/right side), double blink, glance left/right, eyebrows, head tilt and nod, eyes-closed alpha. Scores afterwards which ones are reliable. `--analyse <session folder>` re-scores an old one.
 
@@ -186,8 +189,8 @@ If you **wear** the headband while it is plugged into a mains-powered PC by USB,
 
 - [x] Jaw-clench switch (Bluetooth)
 - [x] Relax meter (alpha waves) + lights that follow it
-- [x] Hands-free Arabic keyboard
-- [ ] Faster typing: smarter word prediction, an English layout, typing speed score
+- [x] Hands-free keyboard, Arabic + English
+- [ ] Faster typing: smarter word prediction, numbers, typing speed score
 - [ ] Learn each person's own signals from their labelled recordings (blink vs eyebrows vs glance)
 - [ ] Heart rate and stress from the headband's heart sensor
 - [ ] Sleep tracking

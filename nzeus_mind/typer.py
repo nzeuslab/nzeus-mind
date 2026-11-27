@@ -14,6 +14,7 @@ Nothing is typed into NZEUS Mind's own windows: if one of them is in front, the 
 as soon as you click into another app.
 """
 import ctypes
+import os
 from ctypes import wintypes
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -107,11 +108,16 @@ class AppTyper:
         self.sent = ""                      # what has been typed into the app since the last Enter
         self.own_pids = set(own_pids)
         self.own_titles = tuple(own_titles)
+        # tests set this so a test run can only ever type into the test's own text box, never into
+        # a chat you happen to click while it runs
+        self.only_into = os.environ.get("NZEUS_TYPE_ONLY_INTO", "")
 
     def target(self):
         """Title of the app that would receive the typing, or None if it's one of ours / nothing."""
         hwnd, pid, title = foreground()
         if not hwnd or pid in self.own_pids or title.startswith(self.own_titles):
+            return None
+        if self.only_into and title != self.only_into:
             return None
         return title or "(untitled window)"
 

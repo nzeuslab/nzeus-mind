@@ -1,0 +1,128 @@
+# Word suggestions for the hands-free keyboard, English, most common first (everyday chat).
+# One word or short phrase per line. Lines starting with # are ignored.
+# Words you type often are learned automatically (saved in recordings/keyboard/learned_words.txt).
+hi
+ok
+thanks
+yes
+no
+I'm
+the
+you
+and
+to
+is
+it
+that
+what
+how are you
+good
+I
+a
+for
+on
+in
+my
+me
+we
+can
+do
+not
+are
+be
+have
+this
+with
+just
+so
+will
+your
+know
+all
+but
+was
+get
+like
+see you
+love
+time
+go
+here
+there
+now
+today
+tomorrow
+tonight
+morning
+night
+please
+sorry
+thank you
+good morning
+good night
+I'll
+I'm fine
+call me
+where
+when
+why
+who
+coming
+come
+going
+home
+work
+done
+sure
+great
+nice
+cool
+okay
+maybe
+later
+soon
+wait
+need
+want
+think
+right
+help
+let me know
+talk
+tell
+take
+make
+food
+eat
+water
+tired
+pain
+happy
+miss you
+on my way
+almost there
+one
+two
+some
+more
+about
+from
+at
+of
+if
+up
+out
+back
+again
+still
+very
+much
+really
+because
+did
+does
+don't
+can't
+it's
+that's
+what's
