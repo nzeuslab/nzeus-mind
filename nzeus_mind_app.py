@@ -200,7 +200,7 @@ class Tile(ctk.CTkFrame):
         self.grid_rowconfigure(0, weight=1)
         self.value = ctk.CTkLabel(self, text="", font=self.big_font, text_color=TEXT, anchor="sw", justify="left")
         self.value.grid(row=1, column=0, sticky="sw", padx=16)
-        self.name = ctk.CTkLabel(self, text=name, font=font(17), text_color=TEXT, anchor="w")
+        self.name = ctk.CTkLabel(self, text=name, font=font(34, "light"), text_color=TEXT, anchor="w")
         self.name.grid(row=2, column=0, sticky="w", padx=16)
         self.sub = ctk.CTkLabel(self, text="", font=font(13), text_color=DIM, anchor="w")
         self.sub.grid(row=3, column=0, sticky="w", padx=16, pady=(0, 12))
@@ -1500,7 +1500,7 @@ class App(ctk.CTk):
             fired = [f"{time.strftime('%H:%M', time.localtime(ft))}   {gl} → {what}" + (f"  in {app}" if app else "")
                      for ft, gl, what, app in reversed(list(e.fired)[-3:])]
             self.t_fired.show("\n".join(fired) or "nothing yet", "")
-            self.t_help.show("start here" if not connected else "guide", "")
+            self.t_help.show("", "start here" if not connected else "")
 
         self.head_hist.append((now, e.head[0], e.head[1]))
         # ----- the page that's open -----
