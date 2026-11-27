@@ -194,6 +194,13 @@ def made_up_custom():
     check("eyes closed: 3 s relaxed fires once", feed([0.8] * 12, 10) == [13.0])
     check("eyes closed: stays relaxed, no repeat", feed([0.8] * 10, 40) == [])
     check("eyes closed: open eyes, close again = fires again", feed([0.3] + [0.8] * 8, 50) == [53.5])
+    # every built-in gesture has a solid picture, and the pictures differ from each other
+    from nzeus_mind.gesture_board import BUILT_IN
+    from nzeus_mind.pictograms import gesture_picture
+    pics = {n: gesture_picture(n, 64, "#ffffff") for n, _, _ in BUILT_IN}
+    check("pictures: one per built-in gesture, none empty",
+          all(im.size == (64, 64) and im.getbbox() for im in pics.values()))
+    check("pictures: all different", len({im.tobytes() for im in pics.values()}) == len(pics))
     check("eyes closed: it's in the gesture list", "eyes-closed" in GestureBoard(Path(tempfile.mkdtemp()) / "x.json").names())
 
 

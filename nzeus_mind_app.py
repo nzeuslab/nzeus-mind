@@ -29,6 +29,7 @@ from nzeus_mind.custom_gestures import Combo, TaughtGesture
 from nzeus_mind.device import (ADDRESS_HINT, ADDRESS_NEEDED, HEADSETS, battery_warning, connection, find_bluetooth,
                                label, saved_address)
 from nzeus_mind.keyboard import LAYOUTS
+from nzeus_mind.pictograms import gesture_picture
 from nzeus_mind.engine import JAW_CAL_SECONDS, RELAX_CAL_SECONDS, Engine
 from nzeus_mind.jaw import THRESHOLD
 from nzeus_mind.osc import DEFAULT_HOST, DEFAULT_PORT
@@ -114,64 +115,6 @@ def gear_image(size=20, color=TEXT):
     d.ellipse((c - hole, c - hole, c + hole, c + hole), fill=(0, 0, 0, 0))
     img = img.resize((size, size), Image.LANCZOS)
     return ctk.CTkImage(light_image=img, dark_image=img, size=(size, size))
-
-
-def _rot(x, y, cx, cy, deg):
-    """Point (x, y) turned by deg degrees around (cx, cy)."""
-    import math
-    a = math.radians(deg)
-    dx, dy = x - cx, y - cy
-    return cx + dx * math.cos(a) - dy * math.sin(a), cy + dx * math.sin(a) + dy * math.cos(a)
-
-
-def draw_head(c, x, y, s, col, tilt=0, eyes_dy=0.0):
-    """A simple head on a neck: circle + two eye dots; tilt turns the head, eyes_dy looks down (+) / up (-)."""
-    w = max(2, s * 0.06)
-    nx, ny = x + s * 0.5, y + s * 0.78                   # top of the neck
-    c.create_line(x + s * 0.22, y + s * 0.96, x + s * 0.78, y + s * 0.96, fill=col, width=w)   # shoulders
-    c.create_line(nx, ny, nx, y + s * 0.96, fill=col, width=w)                                    # neck
-    hx, hy = _rot(nx, ny - s * 0.3, nx, ny, tilt)        # head centre, turned round the neck
-    r = s * 0.25
-    c.create_oval(hx - r, hy - r, hx + r, hy + r, outline=col, width=w)
-    for side in (-1, 1):                                 # eyes, turned with the head
-        ex, ey = _rot(hx + side * r * 0.42, hy - r * 0.05 + eyes_dy * r, hx, hy, tilt)
-        d = max(1.5, s * 0.035)
-        c.create_oval(ex - d, ey - d, ex + d, ey + d, fill=col, outline="")
-
-
-def draw_gesture_icon(c, name, x, y, s, col):
-    """The picture for a built-in gesture, in a square of side s at (x, y)."""
-    w = max(2, s * 0.06)
-    arrow = (s * 0.14, s * 0.16, s * 0.06)
-    if name in ("tilt-left", "tilt-right"):
-        side = -1 if name == "tilt-left" else 1
-        draw_head(c, x + side * s * 0.05, y, s, col, tilt=side * 34)
-        pts = [_rot(x + s * 0.5, y + s * 0.08, x + s * 0.5, y + s * 0.62, a * side) for a in (-6, 10, 26, 40)]
-        c.create_line(*[v for pt in pts for v in pt], fill=col, width=w, smooth=True, arrow="last",
-                      arrowshape=arrow)
-    elif name == "nod":
-        draw_head(c, x - s * 0.1, y, s, col, eyes_dy=0.35)
-        ax = x + s * 0.9
-        c.create_line(ax, y + s * 0.18, ax, y + s * 0.62, fill=col, width=w, arrow="both", arrowshape=arrow)
-    elif name == "look-up":
-        draw_head(c, x - s * 0.1, y, s, col, eyes_dy=-0.4)
-        ax = x + s * 0.9
-        c.create_line(ax, y + s * 0.62, ax, y + s * 0.14, fill=col, width=w, arrow="last", arrowshape=arrow)
-    elif name == "eyes-closed":
-        cx, cy = x + s * 0.5, y + s * 0.45
-        c.create_arc(cx - s * 0.42, cy - s * 0.3, cx + s * 0.42, cy + s * 0.3, start=200, extent=140,
-                     style="arc", outline=col, width=w)            # the closed lid
-        for dx in (-0.22, 0, 0.22):                                  # lashes
-            bx, by = cx + dx * s, cy + s * 0.28 - abs(dx) * s * 0.12
-            c.create_line(bx, by, bx + dx * s * 0.25, by + s * 0.14, fill=col, width=w)
-    elif name == "double-bite":
-        cx, cy = x + s * 0.5, y + s * 0.5
-        tw, th = s * 0.14, s * 0.16
-        for row, top in ((0, cy - th - s * 0.02), (1, cy + s * 0.02)):   # upper and lower teeth, closed
-            for k in range(3):
-                tx = cx - tw * 1.5 - s * 0.02 + k * (tw + s * 0.02)
-                c.create_rectangle(tx, top, tx + tw, top + th, outline=col, width=max(1.5, w * 0.7))
-        c.create_text(cx + s * 0.38, cy - s * 0.28, text="×2", fill=col, font=font(max(9, int(s * 0.15))))
 
 
 def relax_tile_color(score):
@@ -516,6 +459,7 @@ class App(ctk.CTk):
         self.cards_canvas.bind("<Enter>", lambda e: self.t_gest._hover(True))
         self.cards_canvas.bind("<Leave>", lambda e: self.t_gest._hover(False))
         self._cards_drawn = None
+        self._pictures = {}                    # (gesture, size, colour) -> picture (Tk needs us to keep them)
         self.t_keys = place(Tile(wall, "hands-free keyboard", lambda: self.show("keyboard")), 1, 3, 1, 3)
         self.t_keys.value.grid_remove()
         self.keys_canvas = tk.Canvas(self.t_keys, bg=TILE, highlightthickness=0, cursor="hand2")
@@ -802,7 +746,11 @@ class App(ctk.CTk):
             if name == "yours":
                 c.create_text(ix + icon / 2, iy + icon / 2, text="+", fill=fg, font=font(int(icon * 0.5), "light"))
             else:
-                draw_gesture_icon(c, name, ix, iy, icon, fg)
+                key = (name, int(icon), fg)
+                if key not in self._pictures:
+                    from PIL import ImageTk
+                    self._pictures[key] = ImageTk.PhotoImage(gesture_picture(name, int(icon), fg))
+                c.create_image(ix, iy, image=self._pictures[key], anchor="nw")
             tx = ix + icon + ch * 0.16
             small = font(max(8, int(icon * 0.16)))
             short = what if what != "nothing" else "off"
