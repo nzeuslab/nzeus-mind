@@ -60,6 +60,8 @@ class Engine:
         # Relax meter
         self.relax_enabled = True
         self.relax = None                 # RelaxMeter once calibrated
+        self._kept = {}                   # headset -> (jaw, relax): calibration kept across disconnects
+        self.last_error = None            # ("failed" | "lost", message) after a connection went wrong
         self.relax_score = None
         self.relax_rise = None
         self.drive_lights = False
@@ -106,6 +108,7 @@ class Engine:
         if self.state != "disconnected":
             return
         self.state = "connecting"
+        self.last_error = None
         self.headset_name = headset
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, args=(headset, address), daemon=True)
@@ -113,6 +116,10 @@ class Engine:
 
     def disconnect(self):
         self._stop.set()
+
+    def kept(self, headset):
+        """(bite, relax) calibration kept from an earlier connection of this headset, or (None, None)."""
+        return self._kept.get(headset, (None, None))
 
     def set_action(self, spec):
         """What a double bite does (older name, kept for scripts)."""
@@ -197,12 +204,24 @@ class Engine:
             settings.update(jaw_channels=self._jaw_ch, relax_channels=self._relax_ch)
             self._rec = SessionRecorder("app", hs, settings)
             self._battery_warned = None       # last battery warning said ('low' / 'empty')
+            # same headset as before (e.g. back from the hands-free keyboard): keep its calibration
+            jaw, relax = self.kept(headset)
+            if jaw is not None and jaw.fs == hs.sample_rate:
+                jaw.reset()
+                self.jaw = jaw
+            if relax is not None and relax.fs == hs.sample_rate:
+                relax.score = None
+                self.relax = relax
             self.state = "running"
             self.say(f"Connected. Recording to {self._rec.folder.name}")
-            self.say("Next: calibrate the bite (gestures tile) and relax (relax tile).")
+            if self.jaw or self.relax:
+                self.say("Kept your calibration from earlier (recalibrate any time).")
+            else:
+                self.say("Next: calibrate the bite (gestures tile) and relax (relax tile).")
             self._loop()
         except Exception as e:
             self.say(f"Connection problem: {e}")
+            self.last_error = ("lost" if self.state == "running" else "failed", str(e))
         finally:
             if self._hs:
                 self._hs.close()
@@ -210,6 +229,8 @@ class Engine:
                 self._rec.close()
                 self.say("Session saved.")
             self._hs = self._rec = None
+            if self.jaw or self.relax:
+                self._kept[headset] = (self.jaw, self.relax)
             self.jaw = self.relax = None
             self.relax_score, self.strength, self.battery = None, 0.0, None
             self.bands = self.waves = self.quality = self.heart = self.heart_wave = None

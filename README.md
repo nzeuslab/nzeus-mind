@@ -38,6 +38,8 @@ Only the **Muse S Athena** has been tested on real hardware so far; the others c
 
 The app is a wall of live tiles, one per signal: **brain**, **gestures**, **relax**, **heart**, **hands-free keyboard**, **send to apps**, **what fired** and **how to use**. Each tile shows its live value; click it to open its page, and **Esc** (or the arrow at the top left) brings you back. Until you're set up, a strip of 4 steps under the name shows what's done and what's next (connect, check the signal, calibrate bite, calibrate relax); click a step to go there. It hides once all four are done.
 
+- The **gestures** tile lists what each gesture does ("double bite → play / pause"); right after one fires it shows that one big for 10 s.
+- If connecting fails, the line under the name says why in amber and what to try.
 - **What fired** shows each gesture and what it did ("nod → play / pause", and for shortcuts and typed text, which app got it). Click it for the full log.
 - **Pause gestures** (top right) stops every gesture at once; press **Resume gestures** to turn them back on.
 - **Mini bar** (top right) shrinks the app to a slim strip that stays on top of every other window while you work: the last gesture and what it did, relax level and heart rate, plus Pause and Open. The tile flashes cyan when a gesture fires. Click a mini tile to open its page.
@@ -112,7 +114,7 @@ Check it's arriving: `.\.venv\Scripts\python.exe -m nzeus_mind.osc` prints what 
 
 ### 7. Hands-free keyboard (Arabic + English): types into any app
 
-Open the **hands-free keyboard** tile and press **Open the keyboard**. The app lets go of the headset by itself and the keyboard connects to it (a headset talks to one program at a time). It needs a headset with a motion sensor.
+Open the **hands-free keyboard** tile and press **Open the keyboard**. The app lets go of the headset by itself and the keyboard connects to it (a headset talks to one program at a time). When you close the keyboard, the app connects again by itself, and your bite and relax calibration are still there (the app keeps them for each headset until you close it). It needs a headset with a motion sensor.
 
 **It types into whichever app you click on**, like an on-screen keyboard: WhatsApp, Telegram, Word, Notepad, a browser, a search box. The keyboard sits on the right of the screen, stays on top, and never takes the focus away from your app. Its top bar shows **Typing into: …** with the app's name; if it says **CLICK THE APP TO TYPE IN**, click the text box you want once. Letters typed before that aren't lost: they're typed in as soon as you click an app.
 

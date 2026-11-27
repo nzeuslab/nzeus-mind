@@ -12,6 +12,7 @@ import winsound
 from PIL import ImageGrab
 
 import nzeus_mind.engine as engine_module
+import nzeus_mind_app as appmod
 
 
 def grab_window(app, path, corner=(20, 20)):
@@ -93,7 +94,9 @@ def drive(app, folder):
         ("log",           lambda: True,                              lambda: app.show("log")),
         ("log shot",      lambda: True,                              lambda: shot("log")),
         ("home again",    lambda: True,                              lambda: app.show("home")),
-        ("keyboard focus", lambda: True,                             lambda: app.t_send.focus_set()),
+        ("keyboard focus", lambda: True,                             lambda: (app.focus_force(), app.t_send.focus_set())),
+        ("mouse leaves",  lambda: str(app.focus_get()) == str(app.t_send), lambda: app.t_send._hover(False)),
+        ("ring stays",    lambda: app.t_send.cget("border_color") == appmod.CYAN, lambda: None),
         ("focus shot",    lambda: True,                              lambda: shot("home_keyboard_focus")),
         ("back focus",    lambda: True,                              lambda: (app.show("heart"), app.after(300, lambda: app.page["heart"].winfo_children()[0].focus_set()))),
         ("back shot",     lambda: True,                              lambda: shot("heart_back_focused")),
@@ -114,6 +117,12 @@ def drive(app, folder):
         ("mini close",    lambda: True,                              app._close_mini),
         ("disconnect",    lambda: True,                              lambda: app.connect_btn.invoke()),
         ("disconnected",  lambda: e.state == "disconnected",         lambda: shot("home_after")),
+        ("reconnect",     lambda: True,                              lambda: app.connect_btn.invoke()),
+        ("cal kept",      lambda: e.state == "running" and e.jaw is not None and e.relax is not None,
+                                                                     lambda: shot("home_reconnected_kept")),
+        ("disconnect 2",  lambda: True,                              lambda: app.connect_btn.invoke()),
+        ("fake error",    lambda: e.state == "disconnected",         lambda: setattr(e, "last_error", ("failed", "test"))),
+        ("error shot",    lambda: True,                              lambda: shot("home_connect_error")),
         ("quit",          lambda: True,                              lambda: app.destroy()),
     ]
 

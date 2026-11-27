@@ -192,9 +192,13 @@ class Tile(ctk.CTkFrame):
         self.color = color
         self.flash_until = 0.0
         self.hovered = False
+        self.focused = False           # keyboard focus: the ring stays even when the mouse leaves
+        self.list_mode = False         # small lines at the top instead of one big value
+        self.big_font = font(46, "light")
+        self.list_font = font(16)
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(0, weight=1)
-        self.value = ctk.CTkLabel(self, text="", font=font(46, "light"), text_color=TEXT, anchor="sw")
+        self.value = ctk.CTkLabel(self, text="", font=self.big_font, text_color=TEXT, anchor="sw", justify="left")
         self.value.grid(row=1, column=0, sticky="sw", padx=16)
         self.name = ctk.CTkLabel(self, text=name, font=font(17), text_color=TEXT, anchor="w")
         self.name.grid(row=2, column=0, sticky="w", padx=16)
@@ -205,8 +209,8 @@ class Tile(ctk.CTkFrame):
         tk.Frame.configure(self, takefocus=1)
         tk.Frame.bind(self, "<Return>", lambda e: on_open())
         tk.Frame.bind(self, "<space>", lambda e: on_open())
-        tk.Frame.bind(self, "<FocusIn>", lambda e: self._hover(True))
-        tk.Frame.bind(self, "<FocusOut>", lambda e: self._hover(False))
+        tk.Frame.bind(self, "<FocusIn>", lambda e: self._focus(True))
+        tk.Frame.bind(self, "<FocusOut>", lambda e: self._focus(False))
 
     def bind_all_children(self, on_open, widget=None):
         widget = widget or self
@@ -218,7 +222,26 @@ class Tile(ctk.CTkFrame):
 
     def _hover(self, on):
         self.hovered = on
-        self.configure(border_color=CYAN if on else self._face())
+        self._ring()
+
+    def _focus(self, on):
+        self.focused = on
+        self._ring()
+
+    def _ring(self):
+        self.configure(border_color=CYAN if self.hovered or self.focused else self._face())
+
+    def set_list(self, on):
+        """List mode: a few small lines at the top-left (the gestures and what they do)."""
+        if on == self.list_mode:
+            return
+        self.list_mode = on
+        if on:
+            self.value.configure(font=self.list_font, anchor="nw")
+            self.value.grid_configure(row=0, sticky="nw", pady=(14, 0))
+        else:
+            self.value.configure(font=self.big_font, anchor="sw")
+            self.value.grid_configure(row=1, sticky="sw", pady=0)
 
     def _face(self):
         return CYAN if time.time() < self.flash_until else self.color
@@ -233,7 +256,7 @@ class Tile(ctk.CTkFrame):
         face = self._face()
         on_cyan = face == CYAN
         self.configure(fg_color=face)
-        if not self.hovered:
+        if not (self.hovered or self.focused):
             self.configure(border_color=face)
         self.value.configure(text=value, text_color=BG if on_cyan else TEXT)
         self.name.configure(text_color=BG if on_cyan else TEXT)
@@ -247,6 +270,8 @@ class App(ctk.CTk):
         self.seen_signal = False                  # setup step 2: you looked at the brain page while connected
         self._strip_state = None                  # what the step strip / pause button show now (redraw on change)
         self._pause_state = None
+        self.kb_proc = None                       # the hands-free keyboard, while it's open
+        self.kb_took = False                      # it took the headset from us: connect again when it closes
         ctk.set_appearance_mode("dark")
         self.testing = testing                    # screenshot runs never change your saved settings
         self.engine = Engine(gestures_file)
@@ -418,7 +443,7 @@ class App(ctk.CTk):
         self.address.grid(row=0, column=1, padx=(8, 0))
         self.find_btn = button(conn, "Find", self._find, width=70)
         self.find_btn.grid(row=0, column=2, padx=(8, 0))
-        self.connect_btn = button(conn, "Connect", self._toggle_connect, primary=True, width=130)
+        self.connect_btn = button(conn, "Connect", self._toggle_connect, width=130)
         self.connect_btn.grid(row=0, column=3, padx=(8, 0))
         self._headset_changed()
 
@@ -436,12 +461,15 @@ class App(ctk.CTk):
         if connected and self.current == "brain" and e.quality:
             self.seen_signal = True
         steady = bool(e.quality) and sum(q == "steady" for q in e.quality) >= len(e.quality) / 2
-        done = [connected, connected and (self.seen_signal or steady), e.jaw is not None, e.relax is not None]
-        state = tuple(done)
+        kept_jaw, kept_relax = e.kept(self._kind())
+        done = [connected, connected and (self.seen_signal or steady), (e.jaw or kept_jaw) is not None,
+                (e.relax or kept_relax) is not None]
+        busy = self._kb_busy()
+        state = tuple(done) + (busy,)
         if state == self._strip_state:
             return
         self._strip_state = state
-        if all(done):
+        if all(done) or busy:
             self.step_strip.grid_remove()           # set up: the strip steps aside
             return
         self.step_strip.grid()
@@ -505,7 +533,8 @@ class App(ctk.CTk):
             t.grid(row=0, column=c, sticky="nsew", padx=(0, 8))
             t.grid_propagate(False)
             t.name.grid_remove()                       # the small line under the number says what it is
-            t.value.configure(font=font(30, "light"))
+            t.big_font, t.list_font = font(30, "light"), font(13)
+            t.value.configure(font=t.big_font)
             t.value.grid_configure(padx=12)
             t.sub.grid_configure(padx=12, pady=(0, 8))
         ctl = ctk.CTkFrame(row, fg_color=BG)
@@ -537,18 +566,21 @@ class App(ctk.CTk):
         g, t = e.last_gesture
         if g and now - t < 0.4:
             tile.flash()
-        n = len(e.board.rows())
         if not e.gestures_enabled:
+            tile.set_list(False)
             tile.show("paused", "nothing fires · press Resume")
-        elif not connected:
-            tile.show("--" if mini else f"{n} set up", "gestures · not connected" if mini else "")
-        elif e.jaw is None and not mini:
-            tile.show("calibrate bite", "5 s, face relaxed")
-        elif e.fired:
+        elif connected and e.fired and now - e.fired[-1][0] < 10:
             ft, gl, what, app = e.fired[-1]
+            tile.set_list(False)
             tile.show(gl, f"→ {what}" + (f" in {app}" if app else "") + f" · {ago(ft)}")
         else:
-            tile.show("ready", "do one: nod, tilt, double bite")
+            # nothing just fired: show what each gesture does, so you don't have to remember it
+            mapped = [f"{lab} → {what}" for _, lab, _, _, what in e.board.rows() if what != "nothing"]
+            room = 2 if mini else 4
+            lines = mapped[:room] + ([f"+ {len(mapped) - room} more"] if len(mapped) > room else [])
+            tile.set_list(True)
+            tile.show("\n".join(lines) or "nothing set yet: pick what each gesture does",
+                      "gestures" if mini else ("" if connected else "they work once you connect"))
 
     def _headset_changed(self):
         """Show the address box and Find only when this headset uses them."""
@@ -590,7 +622,10 @@ class App(ctk.CTk):
         e = self.engine
         if e.waves is None or e.bands is None:
             if not big and e.state == "disconnected":
-                return                              # the tile's Connect button says it already
+                if self._kb_busy():                 # the Connect button steps aside; say where the headset is
+                    c.create_text(w / 2, h / 2, text="the keyboard is using the headset", fill=DIM,
+                                  font=font(16), width=w - 40)
+                return                              # otherwise the tile's Connect button says it
             msg = "connect the headset to see your brain waves" if e.state == "disconnected" else "waiting for signal…"
             y = h / 2 + (80 if not big and e.state == "disconnected" else 0)     # under the Connect button
             c.create_text(w / 2, y, text=msg, fill=DIM, font=font(16 if big else 13))
@@ -1164,7 +1199,8 @@ class App(ctk.CTk):
                                                                                        padx=(18, 24), pady=6)
             ctk.CTkLabel(table, text=typ, font=font(14), text_color=DIM).grid(row=i, column=1, sticky="w", padx=(0, 24))
             ctk.CTkLabel(table, text=what, font=font(15), text_color=TEXT).grid(row=i, column=2, sticky="w")
-        ctk.CTkLabel(body, text="10 times a second while connected. Check it arrives: run  python -m nzeus_mind.osc  "
+        ctk.CTkLabel(body, text="Each signal 10 times a second while connected (so about 50 messages a second in "
+                                "all). Check it arrives: run  python -m nzeus_mind.osc  "
                                 "in the project folder.", font=font(15), text_color=DIM
                      ).grid(row=3, column=0, columnspan=4, sticky="w", pady=(14, 0))
         if s.get("on"):
@@ -1267,8 +1303,12 @@ class App(ctk.CTk):
     def _open_keyboard(self):
         """Open the hands-free keyboard in its own window. A headset talks to one program at a time, so this
         window lets go of it first, by itself: no Disconnect click for someone who can't easily click."""
+        if self._kb_busy():
+            self.kb_note.configure(text="The keyboard is already open.", text_color=DIM)
+            return
         if self.engine.state != "disconnected":
             self.kb_note.configure(text="Handing the headset to the keyboard…", text_color=GREEN)
+            self.kb_took = True
             self.engine.disconnect()
             self._keyboard_when_free(time.time())
             return
@@ -1286,9 +1326,35 @@ class App(ctk.CTk):
             cmd = [sys.executable, "--keyboard", "--headset", self._kind()]
         else:
             cmd = [sys.executable, str(Path(__file__).resolve().parent / "type_hands_free.py"), "--headset", self._kind()]
-        subprocess.Popen(cmd)
-        self.kb_note.configure(text="Opening… it connects to the headset by itself (about 15 s).", text_color=GREEN)
+        self.kb_proc = subprocess.Popen(cmd)
+        self.kb_note.configure(text="Opening… it connects to the headset by itself (about 15 s). "
+                                    "When you close it, this window connects again.", text_color=GREEN)
         self.engine.say("Opening the hands-free keyboard (it connects to the headset by itself).")
+
+    def _kb_busy(self):
+        return self.kb_proc is not None and self.kb_proc.poll() is None
+
+    def _check_keyboard(self):
+        """The keyboard closed: take the headset back if it was ours (calibration is kept)."""
+        if self.kb_proc is None or self._kb_busy():
+            return
+        self.kb_proc = None
+        self.kb_note.configure(text="")
+        if self.kb_took and self.engine.state == "disconnected":
+            self.kb_took = False
+            self.engine.say("Keyboard closed: connecting to the headset again.")
+            self.after(1500, self._toggle_connect)      # give the headset a moment to be free again
+
+    def _idle_note(self):
+        """Why we're not connected, when there's more to say than 'not connected'."""
+        e = self.engine
+        if self._kb_busy():
+            return "the hands-free keyboard is using the headset · " + \
+                   ("it comes back here when you close the keyboard" if self.kb_took else "close it to connect here")
+        if e.last_error:
+            return ("lost the headset · is it charged and close to the PC? press Connect" if e.last_error[0] == "lost"
+                    else "couldn't connect · is it on, charged, and its phone app closed? press Connect to try again")
+        return ""
 
     def _toggle_lights(self):
         if not self.engine.set_drive_lights(bool(self.lights_box.get())):
@@ -1345,6 +1411,10 @@ class App(ctk.CTk):
             bits.append(f"battery {e.battery:.0f} %" + ("  charge it soon" if warn == "low" else
                                                          "  charge it now" if warn == "empty" else ""))
         self.status.configure(text="   ".join(bits), text_color=AMBER if warn == "low" else RED if warn else DIM)
+        self._check_keyboard()
+        note = self._idle_note() if e.state == "disconnected" else ""
+        if note:
+            self.status.configure(text=note, text_color=AMBER if e.last_error and not self._kb_busy() else DIM)
         idle = e.state == "disconnected"
         self.connect_btn.configure(text="Connect" if idle else "Disconnect")
         for w in (self.headset, self.address):
@@ -1376,18 +1446,19 @@ class App(ctk.CTk):
         if self.current == "home":
             self._draw_brain(self.brain_canvas, big=False)
             self.t_brain.sub.configure(text="")
-            if e.state == "disconnected":
+            if e.state == "disconnected" and not self._kb_busy():
                 self.brain_connect.place(relx=0.5, rely=0.42, anchor="center")
             else:
                 self.brain_connect.place_forget()
             self._gesture_tile(self.t_gest, connected, now)
             if not connected:
                 self.t_relax.show("", "after you connect", color=TILE)
-            elif e.relax is None or e.relax_score is None:
+            elif e.relax is None:
                 self.t_relax.show("calibrate", "45 s", color=TILE)
+            elif e.relax_score is None:                  # calibrated (or kept): first reading on its way
+                self.t_relax.show("--", "", color=TILE)
             else:
                 self.t_relax.show(f"{e.relax_score * 100:.0f}%", "", color=relax_tile_color(e.relax_score))
-            self._draw_pulse(connected)
             if not connected:
                 self.t_heart.show("", "after you connect", color=TILE)
             elif not e.has_heart:
@@ -1395,11 +1466,12 @@ class App(ctk.CTk):
             else:
                 self.t_heart.show(f"{e.heart:.0f}" if e.heart else "--",
                                   "" if e.heart or not connected else "sit still", color=HEART)
+            self._draw_pulse(connected)                 # after the tile has its colour for this frame
             self.t_keys.show("", "arabic + english · types into any app")
             self._draw_keys()
             self.t_send.show("on" if e.osc else "off",
                              (f"OSC :{e.osc.target[1]} · {e.osc_rate:.0f} msg/s" if connected else
-                              f"OSC :{e.osc.target[1]} · sends once connected") if e.osc else "TouchDesigner, Unity, Max…")
+                              f"OSC :{e.osc.target[1]} · waiting") if e.osc else "TouchDesigner, Unity, Max…")
             fired = [f"{time.strftime('%H:%M', time.localtime(ft))}   {gl} → {what}" + (f"  in {app}" if app else "")
                      for ft, gl, what, app in reversed(list(e.fired)[-3:])]
             self.t_fired.show("\n".join(fired) or "nothing yet", "")
@@ -1414,7 +1486,9 @@ class App(ctk.CTk):
         elif self.current == "gestures":
             self._update_gestures(connected, now)
         elif self.current == "relax":
-            enable(self.relax_cal, e.state == "running", primary=True)
+            enable(self.relax_cal, e.state == "running", primary=e.relax is None)
+            self.relax_cal.configure(text=f"{'Calibrate' if e.relax is None else 'Recalibrate'} relax  "
+                                          f"{2 * RELAX_CAL_SECONDS + 5} s")
             self.relax_bar.delete("all")
             if e.state == "calibrating" and e.cal_what == "relax":
                 done = min(1.0, (now - e.cal_start) / e.cal_total)
@@ -1491,7 +1565,8 @@ class App(ctk.CTk):
                                                     button_hover_color=LINE if overflow else BG)
         except (AttributeError, tk.TclError):
             pass
-        enable(self.jaw_cal, e.state == "running", primary=True)
+        enable(self.jaw_cal, e.state == "running", primary=e.jaw is None)
+        self.jaw_cal.configure(text=f"{'Calibrate' if e.jaw is None else 'Recalibrate'} bite  {JAW_CAL_SECONDS} s")
         # bite meter: the line is the click threshold; the bar is full at 3x it
         c = self.bite_canvas
         c.delete("all")

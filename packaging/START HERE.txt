@@ -33,7 +33,8 @@ HEART       heart rate from the forehead light sensor; sit still. Shows -- when 
 SEND TO APPS  streams every signal over OSC (default 127.0.0.1 : 9000) to TouchDesigner, Unity, Max...
 
 HANDS-FREE KEYBOARD (Arabic + English) - TYPES INTO ANY APP (needs a headset with a motion sensor, like a Muse)
-- Open the keyboard tile and press "Open the keyboard" (the app hands the headset over by itself).
+- Open the keyboard tile and press "Open the keyboard" (the app hands the headset over by itself,
+  and takes it back with your calibration when you close the keyboard).
   Sit still for the first 8 s.
 - Click the app you want to type in (WhatsApp, Word, a browser...). The keyboard stays on top
   and its top bar shows "Typing into: ...".

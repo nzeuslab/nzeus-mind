@@ -300,9 +300,9 @@ Square. Every tile, panel, button, menu, field, banner, step and try box has 0 p
 ### Tiles
 Flat, bottom-anchored, and alive.
 - **Shape:** square (0 px), graphite fill, no visible border at rest (a 2 px border drawn in the tile's own fill).
-- **Content:** tile value (light 46, white), tile name (regular 17, drawn 19, white), hint (13, drawn 15, dim slate; white on a coloured tile). Tiles carry live content, not only a word: the heart tile draws the actual pulse wave above the bpm, the keyboard tile draws the top 3 rows of the real keyboard (Arabic, then English, swapping every 5 s; the key the highlight starts on in cyan), the gestures tile says what the last gesture did and when, the send tile shows messages per second.
+- **Content:** tile value (light 46, white), tile name (regular 17, drawn 19, white), hint (13, drawn 15, dim slate; white on a coloured tile). Tiles carry live content, not only a word: the heart tile draws the actual pulse wave above the bpm, the keyboard tile draws the top 3 rows of the real keyboard (Arabic, then English, swapping every 5 s; the key the highlight starts on in cyan), the gestures tile lists what each gesture does (small lines at the top) and, for 10 s after one fires, shows it big with what it did and when, the send tile shows messages per second.
 - **No filler:** a hint says something the tile doesn't (a time, a step, an example). "click here" and lines that repeat the name are cut.
-- **Hover / Focus:** a 2 px cyan outline. Tab reaches every tile; Enter or Space opens its page.
+- **Hover / Focus:** a 2 px cyan outline. Keyboard focus keeps it even when the mouse leaves. Tab reaches every tile; Enter or Space opens its page.
 - **Setup state:** until its signal is ready, the value is the next step ("calibrate", "calibrate bite") or empty, and the hint says why ("after you connect", "click here · 45 s").
 - **Signal colour:** relax takes its blended colour after calibration; heart is deep red only while connected with a heart sensor; brain is a field-ink well holding live waves, band bars and sensor dots. While disconnected the brain tile holds a large "Connect the headset" primary button (260 x 56).
 
