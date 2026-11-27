@@ -17,7 +17,8 @@ THE TILES (3: brain, gestures, hands-free keyboard)
 Click a tile to open its page; Esc goes back. Until you're set up, 4 steps under the name show
 what's next (connect, check the signal, calibrate bite, calibrate relax).
 SETTINGS (gear, top right): headset, lights, send to apps, the log, how to use.
-PAUSE GESTURES (top right) stops every gesture at once. MINI BAR keeps the live tiles on top of
+PAUSE GESTURES (top right) stops every gesture at once. Hands-free: set a gesture (or a combo) to
+"pause / resume gestures"; it still works while paused and turns them back on. MINI BAR keeps the live tiles on top of
 other windows while you work (Pause and Open on it too).
 
 BRAIN       your 4 sensors' waves + the alpha/beta/... bands. Green dot = good contact; amber/red = press it on.

@@ -110,6 +110,24 @@ def drive(app, folder):
         ("arabic keys",   lambda: True,                              lambda: setattr(app, "keys_lang", "ar")),
         ("arabic shot",   lambda: True,                              lambda: shot("home_keys_arabic")),
         ("keys switch",   lambda: True,                              lambda: setattr(app, "keys_lang", "en")),
+        # the relax corner and the heart up top: Tab reaches them, the ring shows, Enter opens their page
+        ("relax focus",   lambda: True,                              lambda: (app.focus_force(), app.relax_box.focus_set())),
+        ("relax ring",    lambda: str(app.focus_get()) == str(app.relax_box)
+                                  and app.relax_box.cget("border_color") == appmod.CYAN, lambda: shot("home_relax_focus")),
+        ("relax tab",     lambda: print("tab after brain tile:", app.t_brain.tk_focusNext()) or True,
+                                                                     lambda: app.relax_box.event_generate("<Return>")),
+        ("relax opened",  lambda: app.current == "relax",            lambda: app.show("home")),
+        ("heart focus",   lambda: True,                              lambda: (app.focus_force(), app.hr_box.focus_set())),
+        ("heart ring",    lambda: str(app.focus_get()) == str(app.hr_box)
+                                  and app.hr_box.cget("border_color") == appmod.CYAN, lambda: shot("home_heart_focus")),
+        ("heart enter",   lambda: True,                              lambda: app.hr_box.event_generate("<Return>")),
+        ("heart opened",  lambda: app.current == "heart",            lambda: app.show("home")),
+        # hands-free pause: eyes closed is set to pause / resume (throwaway gestures file), done twice
+        ("pause gesture", lambda: True,                              lambda: (e.set_gesture_action("eyes-closed", "pause"),
+                                                                              e._gesture("eyes-closed", time.time()))),
+        ("paused by it",  lambda: not e.gestures_enabled,            lambda: shot("home_paused_by_gesture")),
+        ("resume by it",  lambda: True,                              lambda: e._gesture("eyes-closed", time.time())),
+        ("resumed",       lambda: e.gestures_enabled,                lambda: e.set_gesture_action("eyes-closed", "none")),
         ("pause",         lambda: True,                              app._toggle_pause),
         ("pause shot",    lambda: not e.gestures_enabled,            lambda: shot("home_paused")),
         ("resume",        lambda: True,                              app._toggle_pause),

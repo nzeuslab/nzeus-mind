@@ -323,7 +323,8 @@ class Engine:
             self._read()
             now = time.time()
 
-            if self.jaw and self.gestures_enabled:
+            listening = self.gestures_enabled or self.pause_gesture() is not None
+            if self.jaw and listening:
                 self.strength, events = self.jaw.update(self._hs.latest_eeg(self._jaw_ch, 1.0), now - t0)
                 self.biting = self.jaw.biting
                 self._rec.strength(self.strength, self.biting)
@@ -339,13 +340,13 @@ class Engine:
             if self._gestures:
                 fired = self._gestures.update(motion, now)
                 self.head = self._gestures.head
-                if self.gestures_enabled:
+                if listening:
                     for g in fired:
                         self._gesture(g, now)
             if self._moves is not None:
                 for seg in self._moves.feed(motion):
                     self.recent_moves.append((now, seg))
-                    if self.gestures_enabled and not self.teaching and self.board.taught:
+                    if listening and not self.teaching and self.board.taught:
                         # the closest of your taught gestures, if it's close enough
                         score, name = min((g.score(seg, self.motion_rate), n) for n, g in self.board.taught.items())
                         if score <= self.board.taught[name].threshold:
@@ -378,7 +379,7 @@ class Engine:
                 if score is not None:
                     self.relax_score = score
                     self._rec.event("relax", f"{score:.3f}")
-                    if self.gestures_enabled and self._eyes.update(score, now):
+                    if (self.gestures_enabled or self.pause_gesture() is not None) and                             self._eyes.update(score, now):
                         self._gesture("eyes-closed", now)
                     rgb = relax_color(score)
                     if self.drive_lights and self._lights and now - last_light >= LIGHT_EVERY and rgb != last_rgb:
@@ -388,6 +389,11 @@ class Engine:
     def _gesture(self, name, now):
         """A gesture happened: note it, tell other apps, and do its action (and any combo it completes)."""
         for n in self.board.happened(name, now):
+            if self.board.specs.get(n) == "pause" and not self.teaching:
+                self._pause_switch(n, now)
+                continue
+            if not self.gestures_enabled:
+                continue                  # paused: only the pause / resume gesture gets through
             self.last_gesture = (n, now)
             if self._rec:
                 self._rec.event("gesture", n)
@@ -399,6 +405,28 @@ class Engine:
             if act:
                 threading.Thread(target=self._do_action, args=(act, self.board.label(n).upper() + "!"),
                                  daemon=True).start()
+
+    def pause_gesture(self):
+        """The name of the gesture set to "pause / resume gestures", or None."""
+        return next((n for n, spec in self.board.specs.items() if spec == "pause"), None)
+
+    def _pause_switch(self, name, now):
+        """The hands-free kill switch: flips every gesture off or back on, with a sound you can't miss
+        (falling = paused, rising = back on), so you know without looking."""
+        self.gestures_enabled = not self.gestures_enabled
+        on = self.gestures_enabled
+        self.last_gesture = (name, now)
+        if self._rec:
+            self._rec.event("gesture", name)
+            self._rec.event("action", "gestures on" if on else "gestures paused")
+        self.fired.append((now, self.board.label(name), "resumed gestures" if on else "paused gestures", ""))
+        threading.Thread(target=self._chime, args=(on,), daemon=True).start()
+        self.say(f"{self.board.label(name).upper()}! " + ("Gestures on." if on else
+                 "Gestures paused: only this gesture works until you do it again."))
+
+    def _chime(self, on):
+        for hz in ((520, 880) if on else (880, 520)):
+            winsound.Beep(hz, 110)
 
     def _what_it_does(self, name, act):
         return describe(self.board.specs.get(name, "none")) if act else "nothing set"

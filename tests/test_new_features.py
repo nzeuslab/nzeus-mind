@@ -203,6 +203,38 @@ def made_up_custom():
     check("pictures: all different", len({im.tobytes() for im in pics.values()}) == len(pics))
     check("eyes closed: it's in the gesture list", "eyes-closed" in GestureBoard(Path(tempfile.mkdtemp()) / "x.json").names())
 
+    # hands-free pause: a gesture set to "pause / resume gestures" flips them all off, is the only one that
+    # still works while paused, and turns them back on (critique 2026-11-27: nobody could pause without hands)
+    e = Engine(Path(tempfile.mkdtemp()) / "p.json")
+    e.set_gesture_action("nod", "beep")
+    check("pause: no pause gesture yet", e.pause_gesture() is None)
+    e.set_gesture_action("eyes-closed", "pause")
+    check("pause: it has a name on screen", describe("pause") == "pause / resume gestures")
+    check("pause: found", e.pause_gesture() == "eyes-closed")
+    e._gesture("eyes-closed", 1.0)
+    check("pause: the gesture pauses", e.gestures_enabled is False and e.fired[-1][2] == "paused gestures",
+          str(e.fired[-1]))
+    n = len(e.fired)
+    e._gesture("nod", 2.0)
+    check("pause: other gestures do nothing while paused", len(e.fired) == n and e.last_gesture[0] == "eyes-closed")
+    e._gesture("eyes-closed", 3.0)
+    check("pause: the same gesture resumes", e.gestures_enabled is True and e.fired[-1][2] == "resumed gestures")
+    e._gesture("nod", 4.0)
+    check("pause: gestures work again", e.fired[-1][1:3] == ("nod", "beep"), str(e.fired[-1]))
+    e.teaching = True
+    e._gesture("eyes-closed", 5.0)
+    check("pause: practising while teaching doesn't pause", e.gestures_enabled is True)
+    e.teaching = False
+    # on a combo: the parts must still be seen while paused, or you could never resume
+    e = Engine(Path(tempfile.mkdtemp()) / "c.json")
+    e.board.add_combo(Combo("nod then bite", "nod", "double-bite"), "pause")
+    e._gesture("nod", 10.0)
+    e._gesture("double-bite", 11.0)
+    check("pause: a combo pauses", e.gestures_enabled is False)
+    e._gesture("nod", 20.0)
+    e._gesture("double-bite", 21.0)
+    check("pause: the combo resumes while paused", e.gestures_enabled is True)
+
 
 def real_taught(folder):
     """Teach 'nod' from 3 of your cued nods; it must catch the other 2 and stay quiet elsewhere.

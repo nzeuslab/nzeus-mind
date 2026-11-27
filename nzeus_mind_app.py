@@ -59,9 +59,11 @@ QUALITY_COL = {"steady": GREEN, "busy": AMBER, "noisy": RED, "flat": RED}
 LABEL_TO_KIND = {label(k): k for k in HEADSETS}     # the drop-down shows names, the code uses short keys
 
 # what a gesture can do (shown in each gesture's drop-down; the last three ask for more)
-PRESETS = ["play / pause", "next track", "previous track", "mute", "lights on / off", "beep", "nothing"]
+PRESETS = ["play / pause", "next track", "previous track", "mute", "lights on / off", "beep",
+           "pause / resume gestures", "nothing"]
 PRESET_SPEC = {"play / pause": "play-pause", "next track": "next-track", "previous track": "prev-track",
-               "mute": "mute", "lights on / off": "lights", "beep": "beep", "nothing": "none"}
+               "mute": "mute", "lights on / off": "lights", "beep": "beep", "pause / resume gestures": "pause",
+               "nothing": "none"}
 RECORD, OPEN, TYPE = "record a shortcut…", "open an app or website…", "type text…"
 ACTION_CHOICES = PRESETS + [RECORD, OPEN, TYPE]
 # the 4 setup steps shown under the name until they're all done: (text, page it opens)
@@ -236,7 +238,7 @@ class Tile(ctk.CTkFrame):
         tk.Frame.configure(self, takefocus=1)
         tk.Frame.bind(self, "<Return>", lambda e: on_open())
         tk.Frame.bind(self, "<space>", lambda e: on_open())
-        tk.Frame.bind(self, "<FocusIn>", lambda e: self._focus(True))
+        tk.Frame.bind(self, "<FocusIn>", lambda e: self._focus(self._has_focus()))
         tk.Frame.bind(self, "<FocusOut>", lambda e: self._focus(False))
 
     def bind_all_children(self, on_open, widget=None):
@@ -250,6 +252,12 @@ class Tile(ctk.CTkFrame):
     def _hover(self, on):
         self.hovered = on
         self._ring()
+
+    def _has_focus(self):
+        try:
+            return str(self.focus_get()) == str(self)
+        except KeyError:                       # focus is in a pop-up Tk doesn't name (a drop-down list)
+            return False
 
     def _focus(self, on):
         self.focused = on
@@ -440,16 +448,18 @@ class App(ctk.CTk):
         self.brain_connect = button(self.t_brain, "Connect the headset", self._toggle_connect, primary=True,
                                     width=260, height=56)
         # relax lives on the brain tile (it IS your alpha waves): a colour square + "relax 62%"; click = relax page
-        self.relax_box = ctk.CTkFrame(self.t_brain, fg_color=FIELD, cursor="hand2")
+        self.relax_box = ctk.CTkFrame(self.t_brain, fg_color=FIELD, cursor="hand2", corner_radius=0,
+                                      border_width=0)
         self.relax_box.grid(row=2, column=1, rowspan=2, sticky="se", padx=16, pady=(0, 12))
         self.relax_swatch = tk.Canvas(self.relax_box, width=26, height=26, bg=FIELD, highlightthickness=0,
                                       cursor="hand2")
-        self.relax_swatch.pack(side="left", padx=(0, 12))
+        self.relax_swatch.pack(side="left", padx=(6, 12), pady=6)
         self.relax_label = ctk.CTkLabel(self.relax_box, text="", font=font(34, "light"), text_color=TEXT,
                                         cursor="hand2")
-        self.relax_label.pack(side="left")
+        self.relax_label.pack(side="left", padx=(0, 8), pady=5)
         for w in (self.relax_box, self.relax_swatch, self.relax_label):
             w.bind("<Button-1>", lambda e: self.show("relax"))
+        keyboard_ready(self.relax_box, lambda: self.show("relax"))
         self._relax_shown = None
         self.t_gest = place(Tile(wall, "gestures", lambda: self.show("gestures")), 0, 3, 1, 3)
         self.t_gest.value.grid_remove()
@@ -474,14 +484,17 @@ class App(ctk.CTk):
         self.status_dot.pack(side="left", padx=(0, 8))
         self.status = ctk.CTkLabel(parent, text="", font=font(16), text_color=DIM)
         self.status.pack(side="left")
+        self.pause_note = ctk.CTkLabel(parent, text="gestures paused", font=font(16), text_color=AMBER)
+        self.pause_shown = False
         # heart rate lives up here: a small drawn heart that beats at your rate + the bpm; click = heart page
-        self.hr_box = ctk.CTkFrame(parent, fg_color=bg, cursor="hand2")
+        self.hr_box = ctk.CTkFrame(parent, fg_color=bg, cursor="hand2", corner_radius=0, border_width=0)
         self.hr_heart = tk.Canvas(self.hr_box, width=24, height=22, bg=bg, highlightthickness=0, cursor="hand2")
-        self.hr_heart.pack(side="left", padx=(0, 6))
+        self.hr_heart.pack(side="left", padx=(6, 6), pady=4)
         self.hr_text = ctk.CTkLabel(self.hr_box, text="", font=font(16), text_color=TEXT, cursor="hand2")
-        self.hr_text.pack(side="left")
+        self.hr_text.pack(side="left", padx=(0, 6), pady=4)
         for w in (self.hr_box, self.hr_heart, self.hr_text):
             w.bind("<Button-1>", lambda e: self.show("heart"))
+        keyboard_ready(self.hr_box, lambda: self.show("heart"))
         self.hr_shown = False
 
     def _show_heart(self, connected, now):
@@ -490,7 +503,7 @@ class App(ctk.CTk):
         want = connected and e.has_heart
         if want != self.hr_shown:
             self.hr_shown = want
-            self.hr_box.pack(side="left", padx=(28, 0)) if want else self.hr_box.pack_forget()
+            self.hr_box.pack(side="left", padx=(22, 0)) if want else self.hr_box.pack_forget()
         if not want:
             return
         c = self.hr_heart
@@ -592,6 +605,7 @@ class App(ctk.CTk):
         if paused == self._pause_state:
             return
         self._pause_state = paused
+        self.gest_switch.deselect() if paused else self.gest_switch.select()
         for b in [self.pause_btn] + ([self.m_pause] if self.mini is not None and self.mini.winfo_exists() else []):
             short = b is not self.pause_btn
             b.configure(text=("Resume" if short else "Resume gestures") if paused else
@@ -687,7 +701,8 @@ class App(ctk.CTk):
             tile.flash()
         if not e.gestures_enabled:
             tile.set_list(False)
-            tile.show("paused", "nothing fires · press Resume")
+            pg = e.pause_gesture()
+            tile.show("paused", f"{e.board.label(pg)} to resume" if pg else "nothing fires · press Resume")
         elif connected and e.fired and now - e.fired[-1][0] < 10:
             ft, gl, what, app = e.fired[-1]
             tile.set_list(False)
@@ -711,8 +726,10 @@ class App(ctk.CTk):
         e = self.engine
         paused = not e.gestures_enabled
         last = ""
+        pause_g = e.pause_gesture()
         if paused:
-            last = "paused · nothing fires · press Resume gestures"
+            last = (f"paused · {e.board.label(pause_g)} to resume" if pause_g else
+                    "paused · nothing fires · press Resume gestures")
         elif connected and e.fired:
             ft, gl, what, app = e.fired[-1]
             last = f"last: {gl} → {what}" + (f" in {app}" if app else "") + f" · {ago(ft)}"
@@ -738,7 +755,7 @@ class App(ctk.CTk):
         icon = min(ch * 0.72, cw * 0.38)
         for i, (name, lab, what, fired) in enumerate(cards):
             x0, y0 = (i % cols) * (cw + gap), (i // cols) * (ch + gap)
-            on = what != "nothing" and not paused
+            on = what != "nothing" and (not paused or name == pause_g)     # paused: only pause / resume works
             bg = CYAN if fired else (TILE_HI if on else FIELD)
             fg = BG if fired else (TEXT if on else LINE)
             c.create_rectangle(x0, y0, x0 + cw, y0 + ch, fill=bg, outline="")
@@ -753,7 +770,7 @@ class App(ctk.CTk):
                 c.create_image(ix, iy, image=self._pictures[key], anchor="nw")
             tx = ix + icon + ch * 0.16
             small = font(max(8, int(icon * 0.16)))
-            short = what if what != "nothing" else "off"
+            short = {"nothing": "off", "pause / resume gestures": "resume" if paused else "pause all"}.get(what, what)
             measure = tkfont.Font(family=small[0], size=small[1]).measure
             while len(short) > 3 and measure(short) > x0 + cw - tx - 10:      # cut it to fit the card
                 short = short[:-2] + "…"
@@ -1420,8 +1437,10 @@ class App(ctk.CTk):
                                                                                       pady=8, padx=(0, 28))
             ctk.CTkLabel(body, text=text, font=font(16), text_color=TEXT, wraplength=640, justify="left", anchor="w"
                          ).grid(row=i, column=1, sticky="w", pady=8)
-        ctk.CTkLabel(body, text="Pause gestures (top right) stops every gesture at once. Mini bar keeps the live "
-                                "tiles on top of other windows while you work.",
+        ctk.CTkLabel(body, text="Pause gestures (top right) stops every gesture at once. Hands-free: set one gesture "
+                                "(or a combo) to \"pause / resume gestures\"; it still works while paused, so the "
+                                "same gesture turns them back on. Mini bar keeps the live tiles on top of other "
+                                "windows while you work.",
                      font=font(16), text_color=TEXT, wraplength=900, justify="left"
                      ).grid(row=len(steps), column=0, columnspan=2, sticky="w", pady=(10, 0))
         ctk.CTkLabel(body, text="Keys: Esc = back · F = that click was wrong · M = a double bite was missed. "
@@ -1596,6 +1615,10 @@ class App(ctk.CTk):
             bits.append(f"battery {e.battery:.0f} %" + ("  charge it soon" if warn == "low" else
                                                          "  charge it now" if warn == "empty" else ""))
         self.status.configure(text="   ".join(bits), text_color=AMBER if warn == "low" else RED if warn else DIM)
+        paused = connected and not e.gestures_enabled
+        if paused != self.pause_shown:            # (a flag: "is it on screen" is also False on other pages)
+            self.pause_shown = paused
+            self.pause_note.pack(side="left", padx=(22, 0), after=self.status) if paused else self.pause_note.pack_forget()
         self._check_keyboard()
         self._show_heart(connected, now)
         note = self._idle_note() if e.state == "disconnected" else ""

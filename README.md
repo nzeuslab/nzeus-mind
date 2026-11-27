@@ -41,7 +41,8 @@ The app has three live tiles: **brain** (your waves, with your **relax** level i
 - The **gestures** tile has a card for each gesture with a small picture of it: bright with what it does when it's on, dim with "off" when it does nothing. A card flashes cyan when its gesture fires.
 - If connecting fails, the line under the name says why in amber and what to try.
 - Under the gestures tile's name: the last gesture and what it did ("last: nod → play / pause", and for shortcuts and typed text, which app got it). The full log is in Settings.
-- **Pause gestures** (top right) stops every gesture at once; press **Resume gestures** to turn them back on.
+- **Pause gestures** (top right) stops every gesture at once; press **Resume gestures** to turn them back on. The status line says "gestures paused" while they're off.
+- **Hands-free pause:** set one gesture (or a combo, so it can't happen by accident) to **pause / resume gestures**. It is the only gesture that still works while paused, so doing it again turns everything back on. You hear a falling tone when it pauses and a rising tone when it resumes.
 - **Mini bar** (top right) shrinks the app to a slim strip that stays on top of every other window while you work: the last gesture and what it did, relax level and heart rate, plus Pause and Open. The tile flashes cyan when a gesture fires. Click a mini tile to open its page.
 
 ### 1. Connect
@@ -77,6 +78,7 @@ Head gestures work as soon as you connect (they need a headset with a motion sen
 | **record a shortcut…** | press the keys you want (e.g. Ctrl+Shift+M to mute in Teams, → for the next slide, Win+Shift+S for a screenshot); it goes to whichever window is in front |
 | **open an app or website…** | e.g. `https://youtube.com` or `notepad` |
 | **type text…** | types it into whichever app is in front, e.g. "On my way!" |
+| pause / resume gestures | the hands-free kill switch: stops every other gesture, and the same gesture turns them back on |
 | beep, nothing | to practise, or off |
 
 **Teach your own head gesture** (**+ teach a head gesture**): name it, do it 5 times after the beeps, then a 10-try test shows how many it **caught** and how often it **fired by itself** while you sat still. It's only saved if the test looks reliable. Pick movements you can repeat the same way, in one smooth go: a head shake, a double nod, turning your head to one side and back. If your tries are too different from each other it says so instead of saving a gesture that would misfire (a held tilt is two movements: use the built-in tilt). Tested on the author's recordings: a taught nod caught every new nod and fired 0 times in 7 minutes.
