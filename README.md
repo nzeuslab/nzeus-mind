@@ -38,7 +38,7 @@ Only the **Muse S Athena** has been tested on real hardware so far; the others c
 
 The app has three live tiles: **brain** (your waves, with your **relax** level in its corner), **gestures** and the **hands-free keyboard**. Everything you set once (which headset, lights, send to apps, the log and this guide) is under **Settings** (the gear, top right). Click a tile to open its page, and **Esc** (or the arrow at the top left) brings you back. Until you're set up, a strip of 4 steps under the name shows what's done and what's next (connect, check the signal, calibrate bite, calibrate relax); click a step to go there. It hides once all four are done. Your **heart rate** sits in the line under the name (a small heart that beats at your rate, and the bpm; only on headsets with a heart sensor); click it for the heart page with your live pulse wave.
 
-- The **gestures** tile lists what each gesture does ("double bite → play / pause"); right after one fires it shows that one big for 10 s.
+- The **gestures** tile has a card for each gesture with a small picture of it: bright with what it does when it's on, dim with "off" when it does nothing. A card flashes cyan when its gesture fires.
 - If connecting fails, the line under the name says why in amber and what to try.
 - Under the gestures tile's name: the last gesture and what it did ("last: nod → play / pause", and for shortcuts and typed text, which app got it). The full log is in Settings.
 - **Pause gestures** (top right) stops every gesture at once; press **Resume gestures** to turn them back on.

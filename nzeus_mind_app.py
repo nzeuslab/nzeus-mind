@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 import tkinter as tk
+import tkinter.font as tkfont
 from pathlib import Path
 
 import customtkinter as ctk
@@ -113,6 +114,64 @@ def gear_image(size=20, color=TEXT):
     d.ellipse((c - hole, c - hole, c + hole, c + hole), fill=(0, 0, 0, 0))
     img = img.resize((size, size), Image.LANCZOS)
     return ctk.CTkImage(light_image=img, dark_image=img, size=(size, size))
+
+
+def _rot(x, y, cx, cy, deg):
+    """Point (x, y) turned by deg degrees around (cx, cy)."""
+    import math
+    a = math.radians(deg)
+    dx, dy = x - cx, y - cy
+    return cx + dx * math.cos(a) - dy * math.sin(a), cy + dx * math.sin(a) + dy * math.cos(a)
+
+
+def draw_head(c, x, y, s, col, tilt=0, eyes_dy=0.0):
+    """A simple head on a neck: circle + two eye dots; tilt turns the head, eyes_dy looks down (+) / up (-)."""
+    w = max(2, s * 0.06)
+    nx, ny = x + s * 0.5, y + s * 0.78                   # top of the neck
+    c.create_line(x + s * 0.22, y + s * 0.96, x + s * 0.78, y + s * 0.96, fill=col, width=w)   # shoulders
+    c.create_line(nx, ny, nx, y + s * 0.96, fill=col, width=w)                                    # neck
+    hx, hy = _rot(nx, ny - s * 0.3, nx, ny, tilt)        # head centre, turned round the neck
+    r = s * 0.25
+    c.create_oval(hx - r, hy - r, hx + r, hy + r, outline=col, width=w)
+    for side in (-1, 1):                                 # eyes, turned with the head
+        ex, ey = _rot(hx + side * r * 0.42, hy - r * 0.05 + eyes_dy * r, hx, hy, tilt)
+        d = max(1.5, s * 0.035)
+        c.create_oval(ex - d, ey - d, ex + d, ey + d, fill=col, outline="")
+
+
+def draw_gesture_icon(c, name, x, y, s, col):
+    """The picture for a built-in gesture, in a square of side s at (x, y)."""
+    w = max(2, s * 0.06)
+    arrow = (s * 0.14, s * 0.16, s * 0.06)
+    if name in ("tilt-left", "tilt-right"):
+        side = -1 if name == "tilt-left" else 1
+        draw_head(c, x + side * s * 0.05, y, s, col, tilt=side * 34)
+        pts = [_rot(x + s * 0.5, y + s * 0.08, x + s * 0.5, y + s * 0.62, a * side) for a in (-6, 10, 26, 40)]
+        c.create_line(*[v for pt in pts for v in pt], fill=col, width=w, smooth=True, arrow="last",
+                      arrowshape=arrow)
+    elif name == "nod":
+        draw_head(c, x - s * 0.1, y, s, col, eyes_dy=0.35)
+        ax = x + s * 0.9
+        c.create_line(ax, y + s * 0.18, ax, y + s * 0.62, fill=col, width=w, arrow="both", arrowshape=arrow)
+    elif name == "look-up":
+        draw_head(c, x - s * 0.1, y, s, col, eyes_dy=-0.4)
+        ax = x + s * 0.9
+        c.create_line(ax, y + s * 0.62, ax, y + s * 0.14, fill=col, width=w, arrow="last", arrowshape=arrow)
+    elif name == "eyes-closed":
+        cx, cy = x + s * 0.5, y + s * 0.45
+        c.create_arc(cx - s * 0.42, cy - s * 0.3, cx + s * 0.42, cy + s * 0.3, start=200, extent=140,
+                     style="arc", outline=col, width=w)            # the closed lid
+        for dx in (-0.22, 0, 0.22):                                  # lashes
+            bx, by = cx + dx * s, cy + s * 0.28 - abs(dx) * s * 0.12
+            c.create_line(bx, by, bx + dx * s * 0.25, by + s * 0.14, fill=col, width=w)
+    elif name == "double-bite":
+        cx, cy = x + s * 0.5, y + s * 0.5
+        tw, th = s * 0.14, s * 0.16
+        for row, top in ((0, cy - th - s * 0.02), (1, cy + s * 0.02)):   # upper and lower teeth, closed
+            for k in range(3):
+                tx = cx - tw * 1.5 - s * 0.02 + k * (tw + s * 0.02)
+                c.create_rectangle(tx, top, tx + tw, top + th, outline=col, width=max(1.5, w * 0.7))
+        c.create_text(cx + s * 0.38, cy - s * 0.28, text="×2", fill=col, font=font(max(9, int(s * 0.15))))
 
 
 def relax_tile_color(score):
@@ -450,6 +509,13 @@ class App(ctk.CTk):
             w.bind("<Button-1>", lambda e: self.show("relax"))
         self._relax_shown = None
         self.t_gest = place(Tile(wall, "gestures", lambda: self.show("gestures")), 0, 3, 1, 3)
+        self.t_gest.value.grid_remove()
+        self.cards_canvas = tk.Canvas(self.t_gest, bg=TILE, highlightthickness=0, cursor="hand2")
+        self.cards_canvas.grid(row=0, column=0, sticky="nsew", padx=16, pady=(16, 8))
+        self.cards_canvas.bind("<Button-1>", lambda e: self.show("gestures"))
+        self.cards_canvas.bind("<Enter>", lambda e: self.t_gest._hover(True))
+        self.cards_canvas.bind("<Leave>", lambda e: self.t_gest._hover(False))
+        self._cards_drawn = None
         self.t_keys = place(Tile(wall, "hands-free keyboard", lambda: self.show("keyboard")), 1, 3, 1, 3)
         self.t_keys.value.grid_remove()
         self.keys_canvas = tk.Canvas(self.t_keys, bg=TILE, highlightthickness=0, cursor="hand2")
@@ -694,6 +760,59 @@ class App(ctk.CTk):
                 last = f"last: {gl} → {what}" + (f" in {app}" if app else "") + f" · {ago(ft)}"
             tile.show("\n".join(lines) or "nothing set yet: pick what each gesture does",
                       "gestures" if mini else (last if connected else ""))
+
+    def _gesture_cards(self, connected, now):
+        """One card per built-in gesture (+ one for yours): its picture, its name, what it does.
+        On = bright; set to nothing = dim "off"; a card floods cyan for a moment when it fires."""
+        e = self.engine
+        paused = not e.gestures_enabled
+        last = ""
+        if paused:
+            last = "paused · nothing fires · press Resume gestures"
+        elif connected and e.fired:
+            ft, gl, what, app = e.fired[-1]
+            last = f"last: {gl} → {what}" + (f" in {app}" if app else "") + f" · {ago(ft)}"
+        self.t_gest.show("", last)
+        rows = e.board.rows()
+        built = [(n, lab, what) for n, lab, _, kind, what in rows if kind == "built in"]
+        yours = [n for n, _, _, kind, _ in rows if kind != "built in"]
+        cards = [(n, lab, what, bool(e.board.last.get(n)) and now - e.board.last[n] < 0.6) for n, lab, what in built]
+        if yours:
+            mine_on = any(now - e.board.last.get(n, 0) < 0.6 for n in yours)
+            cards.append(("yours", f"+{len(yours)} yours", "taught + combos", mine_on))
+        c = self.cards_canvas
+        w, h = c.winfo_width(), c.winfo_height()
+        key = (w, h, paused, tuple(cards))
+        if key == self._cards_drawn or w < 60 or h < 40:
+            return
+        self._cards_drawn = key
+        c.delete("all")
+        cols = 3 if len(cards) <= 6 else 4
+        rows_n = (len(cards) + cols - 1) // cols
+        gap = 8
+        cw, ch = (w - gap * (cols - 1)) / cols, (h - gap * (rows_n - 1)) / rows_n
+        icon = min(ch * 0.72, cw * 0.38)
+        for i, (name, lab, what, fired) in enumerate(cards):
+            x0, y0 = (i % cols) * (cw + gap), (i // cols) * (ch + gap)
+            on = what != "nothing" and not paused
+            bg = CYAN if fired else (TILE_HI if on else FIELD)
+            fg = BG if fired else (TEXT if on else LINE)
+            c.create_rectangle(x0, y0, x0 + cw, y0 + ch, fill=bg, outline="")
+            ix, iy = x0 + ch * 0.14, y0 + (ch - icon) / 2
+            if name == "yours":
+                c.create_text(ix + icon / 2, iy + icon / 2, text="+", fill=fg, font=font(int(icon * 0.5), "light"))
+            else:
+                draw_gesture_icon(c, name, ix, iy, icon, fg)
+            tx = ix + icon + ch * 0.16
+            small = font(max(8, int(icon * 0.16)))
+            short = what if what != "nothing" else "off"
+            measure = tkfont.Font(family=small[0], size=small[1]).measure
+            while len(short) > 3 and measure(short) > x0 + cw - tx - 10:      # cut it to fit the card
+                short = short[:-2] + "…"
+            c.create_text(tx, y0 + ch * 0.4, text=lab, anchor="w", fill=BG if fired else (TEXT if on else DIM),
+                          font=font(max(9, int(icon * 0.2))))
+            c.create_text(tx, y0 + ch * 0.66, text=short, anchor="w",
+                          fill=BG if fired else (CYAN_HI if on else DIM), font=small)
 
     def _headset_changed(self):
         """Show the address box and Find only when this headset uses them."""
@@ -1569,7 +1688,7 @@ class App(ctk.CTk):
                 self.brain_connect.place(relx=0.5, rely=0.42, anchor="center")
             else:
                 self.brain_connect.place_forget()
-            self._gesture_tile(self.t_gest, connected, now)
+            self._gesture_cards(connected, now)
             self._show_relax(connected)
             self.t_keys.show("", "")
             self._draw_keys()
