@@ -36,9 +36,11 @@ Only the **Muse S Athena** has been tested on real hardware so far; the others c
 
 ## How to use
 
-The app is a wall of live tiles, one per signal: **brain**, **gestures**, **relax**, **heart**, **hands-free keyboard**, **send to apps**, **log** and **how to use**. Each tile shows its live value; click it to open its page, and **Esc** (or **tiles** at the top left) brings you back. Until you're set up, the tiles say what to do next ("connect first", "calibrate bite").
+The app is a wall of live tiles, one per signal: **brain**, **gestures**, **relax**, **heart**, **hands-free keyboard**, **send to apps**, **what fired** and **how to use**. Each tile shows its live value; click it to open its page, and **Esc** (or the arrow at the top left) brings you back. Until you're set up, a strip of 4 steps under the name shows what's done and what's next (connect, check the signal, calibrate bite, calibrate relax); click a step to go there. It hides once all four are done.
 
-Prefer a menu? The **sidebar layout** has the same pages in a menu down the left, a Connect page with next steps, and a slim **mini bar** that stays on top of other windows with your clicks, relax level, heart rate and last gesture. Switch with **Try the sidebar layout** (on the how-to-use page) or **Switch to tiles** (bottom of the menu); the app remembers your choice.
+- **What fired** shows each gesture and what it did ("nod → play / pause", and for shortcuts and typed text, which app got it). Click it for the full log.
+- **Pause gestures** (top right) stops every gesture at once; press **Resume gestures** to turn them back on.
+- **Mini bar** (top right) shrinks the app to a slim strip that stays on top of every other window while you work: the last gesture and what it did, relax level and heart rate, plus Pause and Open. The tile flashes cyan when a gesture fires. Click a mini tile to open its page.
 
 ### 1. Connect
 
@@ -110,7 +112,7 @@ Check it's arriving: `.\.venv\Scripts\python.exe -m nzeus_mind.osc` prints what 
 
 ### 7. Hands-free keyboard (Arabic + English): types into any app
 
-Open the **hands-free keyboard** tile and press **Open the keyboard** (disconnect first: it connects to the headset by itself). It needs a headset with a motion sensor.
+Open the **hands-free keyboard** tile and press **Open the keyboard**. The app lets go of the headset by itself and the keyboard connects to it (a headset talks to one program at a time). It needs a headset with a motion sensor.
 
 **It types into whichever app you click on**, like an on-screen keyboard: WhatsApp, Telegram, Word, Notepad, a browser, a search box. The keyboard sits on the right of the screen, stays on top, and never takes the focus away from your app. Its top bar shows **Typing into: …** with the app's name; if it says **CLICK THE APP TO TYPE IN**, click the text box you want once. Letters typed before that aren't lost: they're typed in as soon as you click an app.
 

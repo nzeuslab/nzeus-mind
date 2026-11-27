@@ -15,8 +15,10 @@ START
 
 THE TILES
 Every tile shows a live signal. Click a tile to open its page; Esc goes back. Until you're set up,
-the tiles say what to do next ("connect first", "calibrate bite").
-Prefer a menu? "Try the sidebar layout" (how to use page) gives a side menu + an always-on-top mini bar.
+4 steps under the name show what's next (connect, check the signal, calibrate bite, calibrate relax).
+WHAT FIRED   each gesture and what it did ("nod -> play / pause"). Click it for the full log.
+PAUSE GESTURES (top right) stops every gesture at once. MINI BAR keeps the live tiles on top of
+other windows while you work (Pause and Open on it too).
 
 BRAIN       your 4 sensors' waves + the alpha/beta/... bands. Green dot = good contact; amber/red = press it on.
 GESTURES    double bite, tilt left/right, nod, look up: pick what each does.
@@ -31,7 +33,8 @@ HEART       heart rate from the forehead light sensor; sit still. Shows -- when 
 SEND TO APPS  streams every signal over OSC (default 127.0.0.1 : 9000) to TouchDesigner, Unity, Max...
 
 HANDS-FREE KEYBOARD (Arabic + English) - TYPES INTO ANY APP (needs a headset with a motion sensor, like a Muse)
-- Disconnect, then open the keyboard tile and press "Open the keyboard". Sit still for the first 8 s.
+- Open the keyboard tile and press "Open the keyboard" (the app hands the headset over by itself).
+  Sit still for the first 8 s.
 - Click the app you want to type in (WhatsApp, Word, a browser...). The keyboard stays on top
   and its top bar shows "Typing into: ...".
 - Tilt left/right = move, nod down / head back = row, bite = type,

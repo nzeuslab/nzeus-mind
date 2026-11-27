@@ -15,6 +15,7 @@ import time
 import winsound
 
 import nzeus_mind.jaw as jaw_settings
+from nzeus_mind.actions import describe
 from nzeus_mind.brain import BrainView
 from nzeus_mind.colors import relax_color
 from nzeus_mind.device import JAW_SENSORS, RELAX_SENSORS, Headset, battery_warning, pick_two
@@ -83,6 +84,7 @@ class Engine:
         self.teaching = False             # while teaching/testing a gesture, nothing is acted on
         self.head = (0.0, 0.0)            # sideways, forward (g)
         self.last_gesture = ("", 0.0)     # (gesture, time)
+        self.fired = deque(maxlen=12)     # (time, gesture, what it did, app in front): cause -> effect, newest last
         self.recent_moves = deque(maxlen=60)   # (time, movement) for teaching your own gestures
         self.motion_rate = 0
 
@@ -368,9 +370,25 @@ class Engine:
             if self.osc:
                 self.osc.send("/nzeus/gesture", n)
             act = None if self.teaching else self.board.action(n)
+            if not self.teaching:
+                self.fired.append((now, self.board.label(n), self._what_it_does(n, act), self._app_in_front(n)))
             if act:
                 threading.Thread(target=self._do_action, args=(act, self.board.label(n).upper() + "!"),
                                  daemon=True).start()
+
+    def _what_it_does(self, name, act):
+        return describe(self.board.specs.get(name, "none")) if act else "nothing set"
+
+    def _app_in_front(self, name):
+        """For a shortcut or typed text it matters which app got it; media keys and lights work anywhere."""
+        if not self.board.specs.get(name, "").startswith(("keys:", "type:")):
+            return ""
+        try:
+            from nzeus_mind.typer import foreground
+            title = foreground()[2]
+        except Exception:
+            return ""
+        return title.split(" - ")[-1][:28] if title else ""
 
     def _send_osc(self):
         o = self.osc

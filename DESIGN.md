@@ -19,6 +19,10 @@ colors:
   relax-alert: "#ff0000"
   relax-settling: "#be00d2"
   relax-calm: "#0028ff"
+  relax-tile-low: "#c800a0"
+  relax-tile-mid: "#8c00d2"
+  pulse-faint: "#e9a3a3"
+  cyan-glow: "#0e3a44"
 typography:
   display:
     fontFamily: "Segoe UI Variable Display Light, Segoe UI Light, Segoe UI"
@@ -206,7 +210,10 @@ A black-and-graphite instrument with one electric cyan, a small set of status la
 - **Heart Red** (heart-red): the heart tile, and only while a headset is connected and reports a heart sensor. Grey (tile-graphite) before that, and grey with "no heart sensor" on headsets without one. White text on it.
 
 ### Tertiary
-- **Relax Alert / Relax Settling / Relax Calm** (relax-alert, relax-settling, relax-calm): the three stops the relax score blends between (0 = alert red, 0.5 = purple, 1 = calm blue). They tint the relax tile and the relax page bar after calibration, and match what the Govee lights show. Never used for anything but the relax level.
+- **Relax Alert / Relax Settling / Relax Calm** (relax-alert, relax-settling, relax-calm): the three stops the relax score blends between (0 = alert red, 0.5 = purple, 1 = calm blue). They are what the Govee lights show. Never used for anything but the relax level.
+- **Relax Tile Low / Mid** (relax-tile-low, relax-tile-mid): on screen the relax tile, mini tile and page bar blend magenta, violet, then relax-calm blue, so a low score never shows pure red next to the heart tile (two red tiles read as two hearts). White text on them.
+- **Pulse Faint** (pulse-faint): the pulse line on the heart tile while the beat isn't clear yet; it turns white once there is a bpm.
+- **Cyan Glow** (cyan-glow): the soft ring round the head dot on the gestures page; a shade of the live colour, not a second accent.
 - **Wave Violet** (wave-violet): the second brain-wave lane and the forward/back line of the head trace. Waves cycle cyan, violet, green, amber.
 
 ### Status
@@ -293,7 +300,7 @@ Square. Every tile, panel, button, menu, field, banner, step and try box has 0 p
 ### Tiles
 Flat, bottom-anchored, and alive.
 - **Shape:** square (0 px), graphite fill, no visible border at rest (a 2 px border drawn in the tile's own fill).
-- **Content:** tile value (light 46, white), tile name (regular 17, drawn 19, white), hint (13, drawn 15, dim slate; white on a coloured tile). Tiles carry live content, not only a word: the heart tile draws the actual pulse wave above the bpm, the gestures tile says how long ago the last gesture was, the send tile shows messages per second.
+- **Content:** tile value (light 46, white), tile name (regular 17, drawn 19, white), hint (13, drawn 15, dim slate; white on a coloured tile). Tiles carry live content, not only a word: the heart tile draws the actual pulse wave above the bpm, the gestures tile says what the last gesture did and when, the send tile shows messages per second.
 - **Hover / Focus:** a 2 px cyan outline. Tab reaches every tile; Enter or Space opens its page.
 - **Setup state:** until its signal is ready, the value is the next step ("calibrate", "calibrate bite") or empty, and the hint says why ("after you connect", "click here · 45 s").
 - **Signal colour:** relax takes its blended colour after calibration; heart is deep red only while connected with a heart sensor; brain is a field-ink well holding live waves, band bars and sensor dots. While disconnected the brain tile holds a large "Connect the headset" primary button (260 x 56).
@@ -316,8 +323,16 @@ When a gesture fires, its tile fills cyan for about 0.6 s and its text turns bla
 - **Disabled:** controls in the header grey out while connected (headset and address are locked during a session).
 
 ### Navigation
-- **Back control:** a drawn left arrow plus "tiles" in dim 17, a 140 x 48 target at the top-left of every page. Hover fills graphite; keyboard focus shows a 2 px cyan ring. Esc does the same from anywhere.
-- **Tile wall as home:** there is no menu or tab bar; tiles are the navigation.
+- **Back control:** a drawn left arrow plus where it leads ("tiles", or "gestures" from the teach and combo pages) in dim 17, a 170 x 48 target at the top-left of every page. Hover fills graphite; keyboard focus shows a 2 px cyan ring. Esc does the same from anywhere.
+- **Tile wall as home:** there is no menu or tab bar; tiles are the navigation. (A sidebar layout was built and compared on 2026-11-27 and removed: it read as a generic dashboard.)
+- **Setup strip:** under the status line until all four are done, then hidden: "set up" in dim 15, then 4 buttons fitted to their text ("1  connect" ... "4  calibrate relax"). Done: black fill, green text with "· done". Next: cyan with black text. Later: graphite with dim text. Each opens the page where you do it.
+- **Pause gestures:** a secondary button top right, beside Mini bar. While paused it is amber with black text ("Resume gestures") and the gestures tile says "paused". The gestures page switch is the same setting.
+
+### Mini Bar
+A separate always-on-top window (860 x 112) at the top right of the screen, black ground, 8 px gaps: a 2-wide gestures tile, a relax tile and a heart tile in the same tile grammar (light 30 value, a 14 line under it saying what it is), then Pause and Open stacked on the right. The gestures tile floods cyan when a gesture fires and reads "nod" over "→ play / pause · just now". Opening it minimises the main window; Open, its X, Esc or clicking a mini tile bring the main window back.
+
+### What Fired tile
+The 3-wide tile in the bottom row: the last three gestures, newest first, "15:50   nod → play / pause" (plus "in Notepad" for shortcuts and typed text) in body 16 white, top-left; "what fired" as its name. Click it for the full log page. Cause and effect on the wall: a gesture is never shown without what it did.
 
 ### Calibration Banner
 A full-width amber bar, 52 px high, black semibold 20 text, shown above whatever page is open while the user is asked to do something ("Eyes CLOSED, relax (2 beeps = open)"). The matching progress bar on the relax page is amber on graphite, 30 px high.

@@ -14,7 +14,7 @@ from PIL import ImageGrab
 import nzeus_mind.engine as engine_module
 
 
-def grab_window(app, path):
+def grab_window(app, path, corner=(20, 20)):
     """Screenshot of the app window only. A plain screen grab copies whatever is on top of that part of
     the screen (2026-11-27: two shots caught the owner's browser instead), so pin the window on top while
     grabbing, then check the picture really is the app (its black ground) before keeping it."""
@@ -25,11 +25,13 @@ def grab_window(app, path):
     x, y = app.winfo_rootx(), app.winfo_rooty()
     img = ImageGrab.grab(bbox=(x, y, x + app.winfo_width(), y + app.winfo_height()))
     app.attributes("-topmost", False)
-    r, g, b = img.convert("RGB").getpixel((20, 20))[:3]
+    r, g, b = img.convert("RGB").getpixel(corner)[:3]
     black = max(r, g, b) < 30
     amber = abs(r - 240) < 30 and abs(g - 160) < 30 and b < 80          # the "calibrating" bar
     if not (black or amber):
         raise RuntimeError(f"screenshot {path} doesn't show the app (another window was in front); not saved")
+    if img.convert("L").getextrema()[1] < 40:              # all black: the screen was off or locked
+        raise RuntimeError(f"screenshot {path} is all black (screen off?); not saved")
     img.save(path)
 
 
@@ -65,13 +67,16 @@ def drive(app, folder):
         ("gestures",      lambda: True,                              lambda: app.show("gestures")),
         ("cal jaw",       lambda: True,                              lambda: app.jaw_cal.invoke()),
         ("calibrating",   lambda: e.state == "calibrating",          lambda: shot("gestures_calibrating")),
-        ("jaw ready",     lambda: e.state == "running" and e.jaw,    lambda: e._gesture("nod", time.time())),
+        ("jaw ready",     lambda: e.state == "running" and e.jaw,    lambda: (e.set_gesture_action("nod", "beep"),
+                                                                              e._gesture("nod", time.time()))),
         ("gestures shot", lambda: True,                              lambda: shot("gestures")),
         ("edit action",   lambda: True,                              edit_action),
         ("edit shot",     lambda: True,                              lambda: shot("gestures_type_text")),
         ("cancel edit",   lambda: True,                              cancel_edit),
         ("teach",         lambda: True,                              app._start_teach),
         ("teach shot",    lambda: True,                              lambda: shot("teach_name")),
+        ("teach esc",     lambda: True,                              lambda: app._back()),
+        ("esc to gest",   lambda: app.current == "gestures",         lambda: None),
         ("combo",         lambda: True,                              app._start_combo),
         ("combo shot",    lambda: True,                              lambda: shot("combo")),
         ("relax",         lambda: True,                              lambda: app.show("relax")),
@@ -97,6 +102,13 @@ def drive(app, folder):
         ("home again 2",  lambda: True,                              lambda: app.show("home")),
         ("gesture flash", lambda: True,                              lambda: e._gesture("tilt-left", time.time())),
         ("home shot",     lambda: True,                              lambda: shot("home_running")),
+        ("pause",         lambda: True,                              app._toggle_pause),
+        ("pause shot",    lambda: not e.gestures_enabled,            lambda: shot("home_paused")),
+        ("resume",        lambda: True,                              app._toggle_pause),
+        ("mini",          lambda: e.gestures_enabled,                app._open_mini),
+        ("mini nod",      lambda: True,                              lambda: e._gesture("nod", time.time())),
+        ("mini shot",     lambda: True,                              lambda: grab_window(app.mini, out / "mini_bar.png", (3, 3))),
+        ("mini close",    lambda: True,                              app._close_mini),
         ("disconnect",    lambda: True,                              lambda: app.connect_btn.invoke()),
         ("disconnected",  lambda: e.state == "disconnected",         lambda: shot("home_after")),
         ("quit",          lambda: True,                              lambda: app.destroy()),

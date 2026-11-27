@@ -166,6 +166,24 @@ def made_up_custom():
     check("board: saved and loaded", b2.specs["tilt-left"] == "keys:left" and "nod then bite" in b2.combos
           and b2.specs["nod then bite"] == "type:hi")
 
+    # what fired: each gesture is remembered with what it did (shown on the tiles and the mini bar).
+    # Only "none" and "beep" are fired here, so the test never presses keys in the app in front.
+    import winsound
+    from nzeus_mind.engine import Engine
+    winsound.Beep = lambda *a: None
+    e = Engine(Path(tempfile.mkdtemp()) / "g.json")
+    e.set_gesture_action("tilt-left", "keys:left")
+    e.set_gesture_action("nod", "beep")
+    e._gesture("tilt-right", 5.0)
+    e._gesture("nod", 6.0)
+    check("what fired: nothing set", e.fired[0] == (5.0, "tilt right", "nothing set", ""), str(e.fired[0]))
+    check("what fired: the action", e.fired[-1][1:3] == ("nod", "beep"), str(e.fired[-1]))
+    check("what fired: app only for keys / text", e._app_in_front("nod") == ""
+          and isinstance(e._app_in_front("tilt-left"), str))
+    e.teaching = True
+    e._gesture("nod", 7.0)
+    check("what fired: practice while teaching isn't listed", len(e.fired) == 2, str(len(e.fired)))
+
 
 def real_taught(folder):
     """Teach 'nod' from 3 of your cued nods; it must catch the other 2 and stay quiet elsewhere.
