@@ -22,7 +22,7 @@ BUILT_IN = [
     ("look-up", "look up", "tip your head back"),
     ("eyes-closed", "eyes closed", "close your eyes and relax for 3 s"),
 ]
-DEFAULTS = {"double-bite": "play-pause"}       # head gestures start as "nothing": no surprises
+DEFAULTS = {"double-bite": "play-pause"}       # head gestures start as "off": no surprises
 
 
 class GestureBoard:

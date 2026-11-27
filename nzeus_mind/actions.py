@@ -126,7 +126,7 @@ def make_action(spec):
 def describe(spec):
     """A short friendly name for an action, for the screen: 'keys:ctrl+right' -> 'shortcut: ctrl + right'."""
     if not spec or spec == "none":
-        return "nothing"
+        return "off"
     if spec.startswith("keys:"):
         return "shortcut: " + " + ".join(spec[5:].split("+"))
     if spec.startswith("open:"):

@@ -107,6 +107,9 @@ def drive(app, folder):
         ("home again 2",  lambda: True,                              lambda: app.show("home")),
         ("gesture flash", lambda: True,                              lambda: e._gesture("tilt-left", time.time())),
         ("home shot",     lambda: True,                              lambda: shot("home_running")),
+        # a gesture set to off is seen (grey blink), not celebrated (no cyan); +0.4 s keeps the blink up for the shot
+        ("off seen",      lambda: True,                              lambda: e._gesture("tilt-left", time.time() + 0.4)),
+        ("off seen shot", lambda: True,                              lambda: shot("home_off_gesture_seen")),
         ("arabic keys",   lambda: True,                              lambda: setattr(app, "keys_lang", "ar")),
         ("arabic shot",   lambda: True,                              lambda: shot("home_keys_arabic")),
         ("keys switch",   lambda: True,                              lambda: setattr(app, "keys_lang", "en")),
@@ -142,7 +145,9 @@ def drive(app, folder):
                                                                      lambda: shot("home_reconnected_kept")),
         ("disconnect 2",  lambda: True,                              lambda: app.connect_btn.invoke()),
         ("fake error",    lambda: e.state == "disconnected",         lambda: setattr(e, "last_error", ("failed", "test"))),
-        ("error shot",    lambda: True,                              lambda: shot("home_connect_error")),
+        # the error sits under the one Connect button (the header Connect hides while that one shows)
+        ("error shot",    lambda: app.brain_error.winfo_ismapped() and not app.connect_btn.winfo_ismapped(),
+                                                                     lambda: shot("home_connect_error")),
         ("quit",          lambda: True,                              lambda: app.destroy()),
     ]
 

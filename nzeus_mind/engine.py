@@ -218,7 +218,7 @@ class Engine:
             if self.jaw or self.relax:
                 self.say("Kept your calibration from earlier (recalibrate any time).")
             else:
-                self.say("Next: calibrate the bite (gestures tile) and relax (relax tile).")
+                self.say("Next: calibrate the bite (gestures page) and relax (click relax on the brain tile).")
             self._loop()
         except Exception as e:
             self.say(f"Connection problem: {e}")
@@ -429,7 +429,7 @@ class Engine:
             winsound.Beep(hz, 110)
 
     def _what_it_does(self, name, act):
-        return describe(self.board.specs.get(name, "none")) if act else "nothing set"
+        return describe(self.board.specs.get(name, "none")) if act else "off"
 
     def _app_in_front(self, name):
         """For a shortcut or typed text it matters which app got it; media keys and lights work anywhere."""

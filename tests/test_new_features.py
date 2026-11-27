@@ -138,7 +138,7 @@ def made_up_custom():
     check("record shortcut waits for a real key", keys_from_tk("Control_L", 0x4) is None)
     check("record shortcut arrow", keys_from_tk("Right", 0) == "keys:right")
     check("friendly names", [describe(x) for x in ("keys:ctrl+right", "type:hi", "none", "play-pause")]
-          == ["shortcut: ctrl + right", 'type: "hi"', "nothing", "play / pause"])
+          == ["shortcut: ctrl + right", 'type: "hi"', "off", "play / pause"])
     check("open / type actions build", make_action("open:https://example.com").label.startswith("Open")
           and make_action("type:On my way!").label.startswith("Type"))
     for bad in ("open:", "type:"):
@@ -176,7 +176,7 @@ def made_up_custom():
     e.set_gesture_action("nod", "beep")
     e._gesture("tilt-right", 5.0)
     e._gesture("nod", 6.0)
-    check("what fired: nothing set", e.fired[0] == (5.0, "tilt right", "nothing set", ""), str(e.fired[0]))
+    check("what fired: off", e.fired[0] == (5.0, "tilt right", "off", ""), str(e.fired[0]))
     check("what fired: the action", e.fired[-1][1:3] == ("nod", "beep"), str(e.fired[-1]))
     check("what fired: app only for keys / text", e._app_in_front("nod") == ""
           and isinstance(e._app_in_front("tilt-left"), str))

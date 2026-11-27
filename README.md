@@ -38,7 +38,7 @@ Only the **Muse S Athena** has been tested on real hardware so far; the others c
 
 The app has three live tiles: **brain** (your waves, with your **relax** level in its corner), **gestures** and the **hands-free keyboard**. Everything you set once (which headset, lights, send to apps, the log and this guide) is under **Settings** (the gear, top right). Click a tile to open its page, and **Esc** (or the arrow at the top left) brings you back. Until you're set up, a strip of 4 steps under the name shows what's done and what's next (connect, check the signal, calibrate bite, calibrate relax); click a step to go there. It hides once all four are done. Your **heart rate** sits in the line under the name (a small heart that beats at your rate, and the bpm; only on headsets with a heart sensor); click it for the heart page with your live pulse wave.
 
-- The **gestures** tile has a card for each gesture with a small picture of it: bright with what it does when it's on, dim with "off" when it does nothing. A card flashes cyan when its gesture fires.
+- The **gestures** tile has a card for each gesture with a small picture of it: bright with what it does when it's on, dim with "off" when it does nothing. A card flashes cyan when its gesture fires (grey if it's set to off: seen, but it does nothing).
 - If connecting fails, the line under the name says why in amber and what to try.
 - Under the gestures tile's name: the last gesture and what it did ("last: nod → play / pause", and for shortcuts and typed text, which app got it). The full log is in Settings.
 - **Pause gestures** (top right) stops every gesture at once; press **Resume gestures** to turn them back on. The status line says "gestures paused" while they're off.
@@ -67,7 +67,7 @@ One page for every gesture, each with a drop-down for what it does:
 | nod | down and back up |
 | look up | tip your head back |
 
-Head gestures work as soon as you connect (they need a headset with a motion sensor). New head gestures start as "nothing" so nothing happens by surprise; the double bite starts as play/pause. Chewing and talking are filtered out of the double bite on purpose. Wrong click? Press **F**. A double bite that did nothing? Press **M** (both are saved for tuning). The **gestures on** switch pauses them all.
+Head gestures work as soon as you connect (they need a headset with a motion sensor). New head gestures start as "off" so nothing happens by surprise; the double bite starts as play/pause. Chewing and talking are filtered out of the double bite on purpose. Wrong click? Press **F**. A double bite that did nothing? Press **M** (both are saved for tuning). The **gestures on** switch pauses them all.
 
 **What a gesture can do:**
 
@@ -79,11 +79,11 @@ Head gestures work as soon as you connect (they need a headset with a motion sen
 | **open an app or website…** | e.g. `https://youtube.com` or `notepad` |
 | **type text…** | types it into whichever app is in front, e.g. "On my way!" |
 | pause / resume gestures | the hands-free kill switch: stops every other gesture, and the same gesture turns them back on |
-| beep, nothing | to practise, or off |
+| beep, off | to practise, or do nothing |
 
 **Teach your own head gesture** (**+ teach a head gesture**): name it, do it 5 times after the beeps, then a 10-try test shows how many it **caught** and how often it **fired by itself** while you sat still. It's only saved if the test looks reliable. Pick movements you can repeat the same way, in one smooth go: a head shake, a double nod, turning your head to one side and back. If your tries are too different from each other it says so instead of saving a gesture that would misfire (a held tilt is two movements: use the built-in tilt). Tested on the author's recordings: a taught nod caught every new nod and fired 0 times in 7 minutes.
 
-**Combos** (**+ make a combo**): two gestures in a row, e.g. **nod, then double bite** within 2 s, become one more switch. Two deliberate moves rarely happen by accident, so combos are very reliable. If you only want the combo, set its two parts to "nothing".
+**Combos** (**+ make a combo**): two gestures in a row, e.g. **nod, then double bite** within 2 s, become one more switch. Two deliberate moves rarely happen by accident, so combos are very reliable. If you only want the combo, set its two parts to "off".
 
 Your gestures are saved on your PC (`%APPDATA%\NZEUS Mind\gestures.json` in the ready-made app) and are there next time.
 
