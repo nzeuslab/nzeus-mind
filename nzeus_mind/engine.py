@@ -22,7 +22,7 @@ from nzeus_mind.device import JAW_SENSORS, RELAX_SENSORS, Headset, battery_warni
 from nzeus_mind.device import label as device_label
 from nzeus_mind.custom_gestures import MotionEvents
 from nzeus_mind.gesture_board import GestureBoard
-from nzeus_mind.gestures import HeadGestures
+from nzeus_mind.gestures import EyesClosed, HeadGestures
 from nzeus_mind.heart import HeartRate
 from nzeus_mind.jaw import JawDetector
 from nzeus_mind.osc import OscSender
@@ -86,6 +86,7 @@ class Engine:
         self.teaching = False             # while teaching/testing a gesture, nothing is acted on
         self.head = (0.0, 0.0)            # sideways, forward (g)
         self.last_gesture = ("", 0.0)     # (gesture, time)
+        self._eyes = EyesClosed()         # the "eyes closed" gesture, from the relax level
         self.fired = deque(maxlen=12)     # (time, gesture, what it did, app in front): cause -> effect, newest last
         self.recent_moves = deque(maxlen=60)   # (time, movement) for teaching your own gestures
         self.motion_rate = 0
@@ -377,6 +378,8 @@ class Engine:
                 if score is not None:
                     self.relax_score = score
                     self._rec.event("relax", f"{score:.3f}")
+                    if self.gestures_enabled and self._eyes.update(score, now):
+                        self._gesture("eyes-closed", now)
                     rgb = relax_color(score)
                     if self.drive_lights and self._lights and now - last_light >= LIGHT_EVERY and rgb != last_rgb:
                         threading.Thread(target=self._lights.color, args=rgb, daemon=True).start()

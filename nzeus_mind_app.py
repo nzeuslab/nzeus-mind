@@ -1,7 +1,8 @@
 r"""
 NZEUS Mind - the app window.
 
-A wall of live tiles, one per signal: brain, gestures, relax, heart, keyboard, send to apps, log, help.
+Three live tiles: brain (with your relax level), gestures, and the hands-free keyboard. Heart rate sits
+in the line under the name; the setup things (headset, lights, send to apps, log, help) live in settings.
 Each tile shows its live value and opens its own page when clicked (Esc or "tiles" goes back).
 Until you're set up, a strip of 4 steps under the name says what to do next (connect, check, calibrate x2).
 The mini bar keeps the live tiles on top of other windows while you work; Pause gestures stops them all.
@@ -88,6 +89,30 @@ def font(size, kind="text"):
 
 def hex_color(rgb):
     return "#%02x%02x%02x" % tuple(int(v) for v in rgb)
+
+
+def gear_image(size=20, color=TEXT):
+    """A gear drawn with Pillow (8 square teeth, a hole in the middle), smoothed by drawing it 4x and
+    shrinking it. Drawn, not an emoji, so it matches the flat look."""
+    import math
+    from PIL import Image, ImageDraw
+    k = 4
+    big = size * k
+    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    c, outer, inner, teeth = big / 2, big * 0.48, big * 0.36, 8
+    pts = []
+    for i in range(teeth * 2):                       # alternate: a tooth, a gap, a tooth...
+        r = outer if i % 2 == 0 else inner
+        mid = math.pi * 2 * i / (teeth * 2)
+        for side in (-0.45, 0.45):
+            a = mid + side * math.pi * 2 / (teeth * 2)
+            pts.append((c + r * math.cos(a), c + r * math.sin(a)))
+    d.polygon(pts, fill=color)
+    hole = big * 0.16
+    d.ellipse((c - hole, c - hole, c + hole, c + hole), fill=(0, 0, 0, 0))
+    img = img.resize((size, size), Image.LANCZOS)
+    return ctk.CTkImage(light_image=img, dark_image=img, size=(size, size))
 
 
 def relax_tile_color(score):
@@ -315,6 +340,7 @@ class App(ctk.CTk):
         self._send_page()
         self._log_page()
         self._help_page()
+        self._settings_page(headset)
         self.show("home")
 
         self.bind("<Escape>", lambda e: self._back())
@@ -353,9 +379,11 @@ class App(ctk.CTk):
         self.page[key].tkraise()
         self.focus_set()
 
+    BACK = {"teach": "gestures", "combo": "gestures", "send": "settings", "log": "settings", "help": "settings"}
+
     def _back(self):
-        """Esc: teach and combo go back to gestures, every other page to the tiles."""
-        self.show("gestures" if self.current in ("teach", "combo") else "home")
+        """Esc: teach and combo go back to gestures, the pages inside settings to settings, the rest home."""
+        self.show(self.BACK.get(self.current, "home"))
 
     # ---------- home: the tile wall ----------
     def _home(self, headset):
@@ -371,9 +399,8 @@ class App(ctk.CTk):
         status = ctk.CTkFrame(top, fg_color=BG)
         status.grid(row=1, column=0, sticky="w", padx=(4, 0))
         self._status_line(status)
-        conn = ctk.CTkFrame(top, fg_color=BG)
-        conn.grid(row=0, column=2, rowspan=2, sticky="se")
-        self._connect_controls(conn, headset)
+        self.connect_btn = button(top, "Connect", self._toggle_connect, width=150)
+        self.connect_btn.grid(row=0, column=2, rowspan=2, sticky="se")
         # under them: the setup steps (left, until all done) and pause / mini bar (right)
         self.step_strip = ctk.CTkFrame(top, fg_color=BG)
         self.step_strip.grid(row=2, column=0, columnspan=2, sticky="w", pady=(14, 0))
@@ -383,13 +410,15 @@ class App(ctk.CTk):
         self.pause_btn = button(tools, "Pause gestures", self._toggle_pause, width=190)
         self.pause_btn.pack(side="left")
         button(tools, "Mini bar", self._open_mini, width=120).pack(side="left", padx=(8, 0))
+        button(tools, " Settings", lambda: self.show("settings"), width=140, image=gear_image(),
+               compound="left").pack(side="left", padx=(8, 0))
 
-        # the tile wall: 6 columns x 3 rows; rows are kept square-ish as the window resizes
+        # the tile wall: 6 columns x 2 rows: brain (left, both rows), gestures and keyboard (right)
         wall = ctk.CTkFrame(page, fg_color=BG)
         wall.grid(row=1, column=0, sticky="nsew", padx=(44, 34), pady=(0, 18))
         for c in range(6):
             wall.grid_columnconfigure(c, weight=1, uniform="tile")
-        for r in range(3):
+        for r in range(2):
             wall.grid_rowconfigure(r, weight=1, uniform="row")
         self.wall = wall
         g = 10                                            # gap between tiles
@@ -403,13 +432,24 @@ class App(ctk.CTk):
         self.t_brain = place(Tile(wall, "brain", lambda: self.show("brain"), color=FIELD), 0, 0, 2, 3)
         self.t_brain.value.grid_remove()
         self.brain_canvas = tk.Canvas(self.t_brain, bg=FIELD, highlightthickness=0, cursor="hand2")
-        self.brain_canvas.grid(row=0, column=0, sticky="nsew", padx=14, pady=(14, 4))
+        self.brain_canvas.grid(row=0, column=0, columnspan=2, sticky="nsew", padx=14, pady=(14, 4))
         self.brain_canvas.bind("<Button-1>", lambda e: self.show("brain"))
         # while disconnected, the biggest tile holds the one thing to do first
         self.brain_connect = button(self.t_brain, "Connect the headset", self._toggle_connect, primary=True,
                                     width=260, height=56)
-        self.t_gest = place(Tile(wall, "gestures", lambda: self.show("gestures")), 0, 3, 1, 2)
-        self.t_relax = place(Tile(wall, "relax", lambda: self.show("relax")), 0, 5)
+        # relax lives on the brain tile (it IS your alpha waves): a colour square + "relax 62%"; click = relax page
+        self.relax_box = ctk.CTkFrame(self.t_brain, fg_color=FIELD, cursor="hand2")
+        self.relax_box.grid(row=2, column=1, rowspan=2, sticky="se", padx=16, pady=(0, 12))
+        self.relax_swatch = tk.Canvas(self.relax_box, width=26, height=26, bg=FIELD, highlightthickness=0,
+                                      cursor="hand2")
+        self.relax_swatch.pack(side="left", padx=(0, 12))
+        self.relax_label = ctk.CTkLabel(self.relax_box, text="", font=font(34, "light"), text_color=TEXT,
+                                        cursor="hand2")
+        self.relax_label.pack(side="left")
+        for w in (self.relax_box, self.relax_swatch, self.relax_label):
+            w.bind("<Button-1>", lambda e: self.show("relax"))
+        self._relax_shown = None
+        self.t_gest = place(Tile(wall, "gestures", lambda: self.show("gestures")), 0, 3, 1, 3)
         self.t_keys = place(Tile(wall, "hands-free keyboard", lambda: self.show("keyboard")), 1, 3, 1, 3)
         self.t_keys.value.grid_remove()
         self.keys_canvas = tk.Canvas(self.t_keys, bg=TILE, highlightthickness=0, cursor="hand2")
@@ -417,12 +457,7 @@ class App(ctk.CTk):
         self.keys_canvas.bind("<Button-1>", lambda e: self.show("keyboard"))
         self._keys_drawn = None
         self.keys_lang = None                       # None = switch every 5 s; "ar" / "en" holds one (tests)
-        self.t_send = place(Tile(wall, "send to apps", lambda: self.show("send")), 2, 0)
-        # what fired: each gesture and what it did (the full log is one click away)
-        self.t_fired = place(Tile(wall, "what fired", lambda: self.show("log")), 2, 1, 1, 3)
-        self.t_fired.value.configure(font=font(16), justify="left", anchor="nw", wraplength=620)
-        self.t_fired.value.grid_configure(row=0, sticky="nw", pady=(14, 0))
-        self.t_help = place(Tile(wall, "how to use", lambda: self.show("help")), 2, 4, 1, 2)
+
 
     def _status_line(self, parent, bg=BG):
         self.status_dot = tk.Canvas(parent, width=12, height=12, bg=bg, highlightthickness=0)
@@ -463,18 +498,38 @@ class App(ctk.CTk):
         self.hr_text.configure(text=f"{e.heart:.0f} bpm" if e.heart else "-- bpm",
                                text_color=TEXT if e.heart else DIM)
 
-    def _connect_controls(self, conn, headset):
-        """Headset, its address (only when it needs one), Find, Connect: in one row."""
-        self.headset = option_menu(conn, list(LABEL_TO_KIND), lambda _: self._headset_changed(), width=250)
+    def _settings_page(self, headset):
+        """Everything you set once: which headset, the lights, sending to other apps; plus the log and help."""
+        page = self._new_page("settings", "", "settings")
+        body = page.body
+
+        def heading(text, row):
+            ctk.CTkLabel(body, text=text, font=font(15, "bold"), text_color=DIM).grid(
+                row=row, column=0, sticky="w", pady=(0 if row == 0 else 30, 8))
+        heading("headset", 0)
+        conn = ctk.CTkFrame(body, fg_color=BG)
+        conn.grid(row=1, column=0, sticky="w")
+        self.headset = option_menu(conn, list(LABEL_TO_KIND), lambda _: self._headset_changed(), width=300)
         self.headset.set(label(headset))
         self.headset.grid(row=0, column=0)
-        self.address = entry(conn, width=210)
+        self.address = entry(conn, width=230)
         self.address.grid(row=0, column=1, padx=(8, 0))
-        self.find_btn = button(conn, "Find", self._find, width=70)
+        self.find_btn = button(conn, "Find", self._find, width=80)
         self.find_btn.grid(row=0, column=2, padx=(8, 0))
-        self.connect_btn = button(conn, "Connect", self._toggle_connect, width=130)
-        self.connect_btn.grid(row=0, column=3, padx=(8, 0))
         self._headset_changed()
+        heading("lights", 2)
+        self.lights_box = ctk.CTkSwitch(body, text="Govee lights follow my relax level (red = alert, blue = relaxed)",
+                                        font=font(16), progress_color=CYAN, command=self._toggle_lights,
+                                        switch_width=52, switch_height=26)
+        self.lights_box.grid(row=3, column=0, sticky="w")
+        switch_ready(self.lights_box)
+        heading("more", 4)
+        more = ctk.CTkFrame(body, fg_color=BG)
+        more.grid(row=5, column=0, sticky="w")
+        self.send_link = button(more, "Send to apps", lambda: self.show("send"), width=240, height=46)
+        self.send_link.pack(side="left")
+        button(more, "Log", lambda: self.show("log"), width=140, height=46).pack(side="left", padx=(8, 0))
+        button(more, "How to use", lambda: self.show("help"), width=180, height=46).pack(side="left", padx=(8, 0))
 
     def _setup_steps(self, parent):
         """4 flat cells: done (green), next (cyan), later (grey). Each opens the page where you do it."""
@@ -589,6 +644,31 @@ class App(ctk.CTk):
         self._close_mini()
         self.show(page)
 
+    def _show_relax(self, connected):
+        """The relax corner of the brain tile: a colour square and 'relax 62%'; hidden until connected."""
+        e = self.engine
+        if not connected:
+            state = None
+        elif e.relax is None:
+            state = ("relax: calibrate", None)
+        elif e.relax_score is None:
+            state = ("relax --", None)
+        else:
+            state = (f"relax {e.relax_score * 100:.0f}%", relax_tile_color(e.relax_score))
+        if state == self._relax_shown:
+            return
+        self._relax_shown = state
+        if state is None:
+            self.relax_box.grid_remove()
+            return
+        self.relax_box.grid()
+        text, col = state
+        self.relax_label.configure(text=text, text_color=TEXT if col else DIM)
+        self.relax_swatch.delete("all")
+        if col:
+            self.relax_swatch.create_rectangle(0, 0, 26, 26, fill=col, outline="")
+        self.relax_swatch.configure(width=26 if col else 1)
+
     def _gesture_tile(self, tile, connected, now, mini=False):
         """The last gesture AND what it did ('nod' / '-> play / pause · just now'): cause and effect."""
         e = self.engine
@@ -605,11 +685,15 @@ class App(ctk.CTk):
         else:
             # nothing just fired: show what each gesture does, so you don't have to remember it
             mapped = [f"{lab} → {what}" for _, lab, _, _, what in e.board.rows() if what != "nothing"]
-            room = 2 if mini else 4
+            room = 2 if mini else 5
             lines = mapped[:room] + ([f"+ {len(mapped) - room} more"] if len(mapped) > room else [])
             tile.set_list(True)
+            last = ""
+            if e.fired:
+                ft, gl, what, app = e.fired[-1]
+                last = f"last: {gl} → {what}" + (f" in {app}" if app else "") + f" · {ago(ft)}"
             tile.show("\n".join(lines) or "nothing set yet: pick what each gesture does",
-                      "gestures" if mini else ("" if connected else "they work once you connect"))
+                      "gestures" if mini else (last if connected else "they work once you connect"))
 
     def _headset_changed(self):
         """Show the address box and Find only when this headset uses them."""
@@ -1156,11 +1240,10 @@ class App(ctk.CTk):
                                 "eyes. After that, the number shows how relaxed you are (alpha brain waves).",
                      font=font(16), text_color=DIM, wraplength=640, justify="left"
                      ).grid(row=4, column=0, sticky="w", pady=(14, 0))
-        self.lights_box = ctk.CTkSwitch(body, text="Govee lights follow my relax level (red = alert, blue = relaxed)",
-                                        font=font(16), progress_color=CYAN, command=self._toggle_lights,
-                                        switch_width=52, switch_height=26)
-        self.lights_box.grid(row=5, column=0, sticky="w", pady=(24, 0))
-        switch_ready(self.lights_box)
+        ctk.CTkLabel(body, text="Close your eyes and relax for 3 s and the \"eyes closed\" gesture fires (pick what "
+                                "it does on the gestures page). Lights can follow this level: settings.",
+                     font=font(16), text_color=DIM, wraplength=640, justify="left"
+                     ).grid(row=5, column=0, sticky="w", pady=(18, 0))
 
     # ---------- heart ----------
     def _heart_page(self):
@@ -1195,7 +1278,7 @@ class App(ctk.CTk):
 
     # ---------- send to apps ----------
     def _send_page(self):
-        page = self._new_page("send", "send to", "apps")
+        page = self._new_page("send", "send to", "apps", back="settings")
         body = page.body
         ctk.CTkLabel(body, text="Live signals go to other programs over OSC (TouchDesigner, Unity, Unreal, Max, "
                                 "Pure Data, Processing, Resolume…). Point the other program's OSC input at this "
@@ -1241,7 +1324,7 @@ class App(ctk.CTk):
 
     # ---------- log ----------
     def _log_page(self):
-        page = self._new_page("log", "", "log")
+        page = self._new_page("log", "", "log", back="settings")
         body = page.body
         body.grid_columnconfigure(0, weight=1)
         body.grid_rowconfigure(0, weight=1)
@@ -1252,17 +1335,18 @@ class App(ctk.CTk):
 
     # ---------- help ----------
     def _help_page(self):
-        page = self._new_page("help", "how to", "use")
+        page = self._new_page("help", "how to", "use", back="settings")
         body = page.body
         steps = [
-            ("1  connect", "Put the headset on (snug, sensors on skin), turn it on, close its phone app. Pick it at "
-                           "the top and press Connect. Bluetooth headsets are found by themselves."),
+            ("1  connect", "Put the headset on (snug, sensors on skin), turn it on, close its phone app. Pick it in "
+                           "settings (once) and press Connect. Bluetooth headsets are found by themselves."),
             ("2  check the signal", "Open brain. Green dots = good contact. Close your eyes: alpha should rise."),
-            ("3  calibrate", "Gestures: calibrate the bite (5 s, face relaxed). Relax: 45 s, eyes open then closed."),
+            ("3  calibrate", "Bite: 5 s, face relaxed (gestures page). Relax: 45 s, eyes open then closed (click relax on "
+                            "the brain tile)."),
             ("4  make it do things", "On the gestures page pick what each gesture does: a media key, a shortcut you "
                                      "record, an app or website, or text to type. Teach your own head gestures and "
-                                     "combine two into a combo."),
-            ("5  build with it", "Send to apps streams every signal to TouchDesigner, Unity, Max and more."),
+                                     "combine two into a combo. Closing your eyes for 3 s is a gesture too."),
+            ("5  build with it", "Settings > Send to apps streams every signal to TouchDesigner, Unity, Max and more."),
         ]
         for i, (title, text) in enumerate(steps):
             ctk.CTkLabel(body, text=title, font=font(26, "light"), text_color=CYAN).grid(row=i, column=0, sticky="nw",
@@ -1436,6 +1520,8 @@ class App(ctk.CTk):
         self.status_dot.create_oval(1, 1, 11, 11, fill=dot, outline="")
         bits = [{"disconnected": "not connected", "connecting": "connecting… (up to 20 s)", "running": "connected",
                  "calibrating": "calibrating"}[e.state]]
+        if e.state == "disconnected":
+            bits.append(self.headset.get() + "  (change in settings)")
         if connected:
             bits.append(label(e.headset_name))
         warn = battery_warning(e.battery)
@@ -1484,23 +1570,9 @@ class App(ctk.CTk):
             else:
                 self.brain_connect.place_forget()
             self._gesture_tile(self.t_gest, connected, now)
-            if not connected:
-                self.t_relax.show("", "after you connect", color=TILE)
-            elif e.relax is None:
-                self.t_relax.show("calibrate", "45 s", color=TILE)
-            elif e.relax_score is None:                  # calibrated (or kept): first reading on its way
-                self.t_relax.show("--", "", color=TILE)
-            else:
-                self.t_relax.show(f"{e.relax_score * 100:.0f}%", "", color=relax_tile_color(e.relax_score))
+            self._show_relax(connected)
             self.t_keys.show("", "arabic + english · types into any app")
             self._draw_keys()
-            self.t_send.show("on" if e.osc else "off",
-                             (f"OSC :{e.osc.target[1]} · {e.osc_rate:.0f} msg/s" if connected else
-                              f"OSC :{e.osc.target[1]} · waiting") if e.osc else "TouchDesigner, Unity, Max…")
-            fired = [f"{time.strftime('%H:%M', time.localtime(ft))}   {gl} → {what}" + (f"  in {app}" if app else "")
-                     for ft, gl, what, app in reversed(list(e.fired)[-3:])]
-            self.t_fired.show("\n".join(fired) or "nothing yet", "")
-            self.t_help.show("", "start here" if not connected else "")
 
         self.head_hist.append((now, e.head[0], e.head[1]))
         # ----- the page that's open -----
@@ -1529,6 +1601,8 @@ class App(ctk.CTk):
                 self.relax_big.configure(text="--", text_color=TEXT)
                 self.relax_text.configure(text=f"calibrating… follow the bar at the top · {max(0, e.cal_total - (now - e.cal_start)):.0f} s left in all" if e.state == "calibrating"
                                           else "press Calibrate to start" if connected else "connect the headset first")
+        elif self.current == "settings":
+            self.send_link.configure(text=f"Send to apps · on :{e.osc.target[1]}" if e.osc else "Send to apps · off")
         elif self.current == "heart":
             self._draw_pulse(connected)
             self.heart_big.configure(text=f"{e.heart:.0f}" if e.heart else "--")

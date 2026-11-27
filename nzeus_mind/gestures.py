@@ -20,6 +20,37 @@ FOLLOW = 0.02                           # how fast "straight" follows a resting 
 NAMES = {"tilt-left": "Tilt left", "tilt-right": "Tilt right", "nod": "Nod", "look-up": "Look up"}
 
 
+# "eyes closed": the one switch that is a real brain signal (alpha waves rise when you close your eyes and
+# relax). Uses the calibrated relax level (0..1).
+EYES_ON = 0.7                           # this relaxed...
+EYES_HOLD = 3.0                         # ...for this long = fire once
+EYES_OFF = 0.4                          # below this again (eyes open) = ready for the next one
+
+
+class EyesClosed:
+    """update(relax level, time) -> True once when you've kept your eyes closed and relaxed for EYES_HOLD s."""
+
+    def __init__(self):
+        self.since = None                # when the level went above EYES_ON
+        self.armed = True                # False after firing, until you open your eyes again
+
+    def update(self, level, now):
+        if level is None:
+            return False
+        if level < EYES_OFF:
+            self.armed, self.since = True, None
+            return False
+        if not self.armed or level < EYES_ON:
+            self.since = None
+            return False
+        if self.since is None:
+            self.since = now
+        if now - self.since >= EYES_HOLD:
+            self.armed, self.since = False, None
+            return True
+        return False
+
+
 class HeadGestures:
     def __init__(self, side_axis=1, nod_axis=0):
         self.side_axis, self.nod_axis = side_axis, nod_axis

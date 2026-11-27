@@ -329,6 +329,13 @@ When a gesture fires, its tile fills cyan for about 0.6 s and its text turns bla
 - **Setup strip:** under the status line until all four are done, then hidden: "set up" in dim 15, then 4 buttons fitted to their text ("1  connect" ... "4  calibrate relax"). Done: black fill, green text with "· done". Next: cyan with black text. Later: graphite with dim text. Each opens the page where you do it.
 - **Pause gestures:** a secondary button top right, beside Mini bar. While paused it is amber with black text ("Resume gestures") and the gestures tile says "paused". The gestures page switch is the same setting.
 
+### The 3-tile wall (2026-11-27)
+The owner asked to simplify again: the wall is brain (3x2), gestures (3x1) and hands-free keyboard (3x1).
+- **Relax** is a corner of the brain tile (it is the alpha wave): a 26 px colour square in the relax tile colour + "relax 62%" in light 34; click = relax page. Its big colour tile is gone; the colour square keeps it on camera.
+- **Eyes closed** is a gesture in the list (relax level above 70 % for 3 s fires once, below 40 % re-arms).
+- **Settings** (secondary button with a drawn Pillow gear, never an emoji) holds headset picker / address / Find, the lights switch, and buttons to Send to apps, Log, How to use; those pages' back arrows lead to settings.
+- The header keeps Connect, Pause gestures, Mini bar, Settings; the status line shows the chosen headset while not connected.
+
 ### Mini Bar
 A separate always-on-top window (860 x 112) at the top right of the screen, black ground, 8 px gaps: a 2-wide gestures tile, a relax tile and a heart tile in the same tile grammar (light 30 value, a 14 line under it saying what it is), then Pause and Open stacked on the right. The gestures tile floods cyan when a gesture fires and reads "nod" over "→ play / pause · just now". Opening it minimises the main window; Open, its X, Esc or clicking a mini tile bring the main window back.
 

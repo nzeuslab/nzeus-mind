@@ -184,6 +184,18 @@ def made_up_custom():
     e._gesture("nod", 7.0)
     check("what fired: practice while teaching isn't listed", len(e.fired) == 2, str(len(e.fired)))
 
+    # "eyes closed": relax level held high for 3 s fires once; opening your eyes re-arms it
+    from nzeus_mind.gestures import EyesClosed
+    eyes = EyesClosed()
+
+    def feed(levels, t0):
+        return [t0 + i * 0.5 for i, lv in enumerate(levels) if eyes.update(lv, t0 + i * 0.5)]
+    check("eyes closed: a short relaxed moment doesn't fire", feed([0.3, 0.8, 0.8, 0.8, 0.3], 0) == [])
+    check("eyes closed: 3 s relaxed fires once", feed([0.8] * 12, 10) == [13.0])
+    check("eyes closed: stays relaxed, no repeat", feed([0.8] * 10, 40) == [])
+    check("eyes closed: open eyes, close again = fires again", feed([0.3] + [0.8] * 8, 50) == [53.5])
+    check("eyes closed: it's in the gesture list", "eyes-closed" in GestureBoard(Path(tempfile.mkdtemp()) / "x.json").names())
+
 
 def real_taught(folder):
     """Teach 'nod' from 3 of your cued nods; it must catch the other 2 and stay quiet elsewhere.

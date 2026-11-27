@@ -36,11 +36,11 @@ Only the **Muse S Athena** has been tested on real hardware so far; the others c
 
 ## How to use
 
-The app is a wall of live tiles, one per signal: **brain**, **gestures**, **relax**, **hands-free keyboard**, **send to apps**, **what fired** and **how to use**. Each tile shows its live value; click it to open its page, and **Esc** (or the arrow at the top left) brings you back. Until you're set up, a strip of 4 steps under the name shows what's done and what's next (connect, check the signal, calibrate bite, calibrate relax); click a step to go there. It hides once all four are done. Your **heart rate** sits in the line under the name (a small heart that beats at your rate, and the bpm; only on headsets with a heart sensor); click it for the heart page with your live pulse wave.
+The app has three live tiles: **brain** (your waves, with your **relax** level in its corner), **gestures** and the **hands-free keyboard**. Everything you set once (which headset, lights, send to apps, the log and this guide) is under **Settings** (the gear, top right). Click a tile to open its page, and **Esc** (or the arrow at the top left) brings you back. Until you're set up, a strip of 4 steps under the name shows what's done and what's next (connect, check the signal, calibrate bite, calibrate relax); click a step to go there. It hides once all four are done. Your **heart rate** sits in the line under the name (a small heart that beats at your rate, and the bpm; only on headsets with a heart sensor); click it for the heart page with your live pulse wave.
 
 - The **gestures** tile lists what each gesture does ("double bite → play / pause"); right after one fires it shows that one big for 10 s.
 - If connecting fails, the line under the name says why in amber and what to try.
-- **What fired** shows each gesture and what it did ("nod → play / pause", and for shortcuts and typed text, which app got it). Click it for the full log.
+- Under the gestures tile's name: the last gesture and what it did ("last: nod → play / pause", and for shortcuts and typed text, which app got it). The full log is in Settings.
 - **Pause gestures** (top right) stops every gesture at once; press **Resume gestures** to turn them back on.
 - **Mini bar** (top right) shrinks the app to a slim strip that stays on top of every other window while you work: the last gesture and what it did, relax level and heart rate, plus Pause and Open. The tile flashes cyan when a gesture fires. Click a mini tile to open its page.
 
@@ -48,7 +48,7 @@ The app is a wall of live tiles, one per signal: **brain**, **gestures**, **rela
 
 1. Put the headset on: snug, sensors touching skin (on a Muse: forehead, and behind both ears).
 2. Turn it on. Close its phone app (a headset talks to one device at a time) and unplug its USB cable.
-3. Pick your headset at the top right and press **Connect**. Bluetooth headsets with no address yet are searched for automatically (or press **Find**). The first connection takes about 15 seconds.
+3. Pick your headset in **Settings** (once; it's remembered) and press **Connect**. Bluetooth headsets with no address yet are searched for automatically (or press **Find**). The first connection takes about 15 seconds.
 4. **Battery** (headsets that report it, like the Muse S Athena): shown under the name. At 15 % it turns amber and warns you to charge soon; at 5 % it turns red (it will switch off any minute). The hands-free keyboard shows the same level and warning.
 
 ### 2. Brain: see your signals
@@ -88,8 +88,10 @@ Your gestures are saved on your PC (`%APPDATA%\NZEUS Mind\gestures.json` in the 
 ### 4. Relax meter: alpha waves
 
 - Press **Calibrate relax (45 s)**: about 20 s with **eyes open** looking at one spot, then 20 s with **eyes closed**, relaxed. A yellow bar at the top tells you what to do; two beeps tell you to open your eyes.
-- After that the tile shows how relaxed you are (eyes closed, calm breathing = high), and changes colour from red (alert) to blue (relaxed). A small rise with eyes closed usually means the sensors behind the ears aren't touching well.
-- **Govee lights follow my relax level**: the lights fade the same red-to-blue.
+- Click **relax** on the brain tile (or step 4 of the setup strip) to calibrate.
+- After that the brain tile shows how relaxed you are (eyes closed, calm breathing = high) with a colour square going from magenta (alert) to blue (relaxed). A small rise with eyes closed usually means the sensors behind the ears aren't touching well.
+- **Eyes closed is a gesture**: close your eyes and relax for about 3 s and the **eyes closed** gesture fires once (open your eyes to use it again). Pick what it does on the gestures page, like any gesture. It's the one switch that's a real brain signal (alpha waves), not a muscle.
+- **Govee lights follow my relax level** (Settings): the lights fade red-to-blue.
 
 ### 5. Heart rate
 
@@ -97,7 +99,7 @@ Read from the light sensor on your forehead (blood flow changes how much light b
 
 ### 6. Send to apps (OSC): build with it
 
-Turn on **sending** and every signal streams to other programs over OSC, 10 times a second: TouchDesigner, Unity, Unreal, Max, Pure Data, Processing, Resolume… Point the other program's OSC input at the address and port shown (default `127.0.0.1` port `9000`).
+In **Settings > Send to apps**, turn on **sending** and every signal streams to other programs over OSC, 10 times a second: TouchDesigner, Unity, Unreal, Max, Pure Data, Processing, Resolume… Point the other program's OSC input at the address and port shown (default `127.0.0.1` port `9000`).
 
 | Address | Type | What |
 |---|---|---|
