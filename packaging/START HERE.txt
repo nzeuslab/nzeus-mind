@@ -37,7 +37,8 @@ SEND TO APPS  (Settings) streams every signal over OSC (default 127.0.0.1 : 9000
 
 HANDS-FREE KEYBOARD (Arabic + English) - TYPES INTO ANY APP (needs a headset with a motion sensor, like a Muse)
 - Open the keyboard tile and press "Open the keyboard" (the app hands the headset over by itself,
-  and takes it back with your calibration when you close the keyboard).
+  and takes it back with your calibration when you close the keyboard). To close it hands-free,
+  bite its CLOSE key twice (bottom row, like Send), or press Esc.
   Sit still for the first 8 s.
 - Click the app you want to type in (WhatsApp, Word, a browser...). The keyboard stays on top
   and its top bar shows "Typing into: ...".

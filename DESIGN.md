@@ -53,9 +53,9 @@ typography:
     fontSize: "20px"
     fontWeight: 600
   tile-name:
-    fontFamily: "Segoe UI Variable Text, Segoe UI, Arial"
-    fontSize: "17px"
-    fontWeight: 400
+    fontFamily: "Segoe UI Variable Display Light, Segoe UI Light, Segoe UI"
+    fontSize: "34px"
+    fontWeight: 300
   body:
     fontFamily: "Segoe UI Variable Text, Segoe UI, Arial"
     fontSize: "16px"
@@ -188,7 +188,7 @@ One black wall of flat tiles, one tile per signal, each showing its live number 
 
 Density is low and deliberate. A tile holds three things at most: a big light value, a lowercase name, and a dim hint line. Pages behind the tiles follow one frame: a "tiles" back control, a giant two-colour lowercase title, then the content on black. Explanations are short, dim, and wrap at 640 px.
 
-Colour is earned. A tile stays graphite until its signal is live: the relax tile takes the relax colour only after calibration, and the heart turns deep red only while a clear pulse is read. The rejected default is the grey settings form with meters stacked in cards; there are no borders, bevels, gradients or shadows anywhere.
+Colour is earned. A tile stays graphite until its signal is live: the relax corner takes the relax colour only after calibration (and shows "--" until the signal is in), and the heart, the heart page panel and the mini bar heart turn deep red only while a clear pulse is read. The rejected default is the grey settings form with meters stacked in cards; there are no borders, bevels, gradients or shadows anywhere.
 
 **Key Characteristics:**
 - Pure black ground with flat graphite tiles separated by a 10 px black gap.
@@ -254,7 +254,7 @@ A black-and-graphite instrument with one electric cyan, a small set of status la
 - **Title** (light, 34): the instruction at each teach step ("Do your "double nod" after each beep."). Stat blocks in the teach test use 54 light.
 - **Title small** (light, 28; 26 for help step titles in cyan): gesture names in the gestures list, and plain-language notices.
 - **Banner** (semibold, 20): the calibration instruction across the top.
-- **Tile name** (regular, 17): the lowercase name under a tile value, and the "tiles" back label.
+- **Tile name** (light, 34): the lowercase name at the bottom of each tile ("brain", "gestures", "hands-free keyboard"). The "tiles" back label is regular 17.
 - **Body** (regular, 16): explanations and switch labels. Dim slate, wrapped at 640 px.
 - **Label** (regular, 15): field labels, menu text, secondary button text, gesture-list group headers ("built in", "yours" in semibold dim).
 - **Button** (semibold, 15): primary button text.
@@ -273,9 +273,11 @@ The window opens at 1320 x 900, or smaller to fit the screen (92 % of its width,
 
 **The Readable Floor.** Every size of 17 or less is drawn 2 pt larger than the number written in the code (a caption written as 13 shows at 15), so nothing that must be read is small.
 
-**The tile wall.** A 6-column, 3-row grid of uniform cells with a 10 px gap, inside a 44 px left gutter (34 px right). Rows and columns stretch with the window so tiles stay square-ish. Placement: brain 3 x 2 (top left), gestures 2 x 1, relax 1 x 1, heart 1 x 1, hands-free keyboard 2 x 1, send to apps 1 x 1, log 3 x 1, how to use 2 x 1. Above the wall: the app name top-left with the status line (dot, connection, headset, battery) under it, and the connect controls (headset menu, address, Find, Connect) bottom-right of the header.
+**The tile wall.** A 6-column, 2-row grid of uniform cells with a 10 px gap, inside a 44 px left gutter (34 px right). Rows and columns stretch with the window. Placement: brain 3 x 2 (left), gestures 3 x 1 (top right), hands-free keyboard 3 x 1 (bottom right). Relax lives in the brain tile's corner, heart rate in the status line.
 
-**Tile anatomy.** The value, name and hint are stacked and anchored to the bottom-left, 16 px from the left edge and 12 px from the bottom. Empty space sits above them. The log tile is the exception: three lines of dim text from the top-left.
+**The header.** The app name top-left; under it the status line: dot, connection, headset, battery, an amber "gestures paused" while paused, the small heart + bpm, and Connect / Disconnect at the end in a slot of fixed height (it hides while the brain tile's big Connect shows). The header never changes height when you connect. Under that, one row: the setup step strip on the left (until all 4 steps are done) and the tools on the right: Pause gestures (only while connected, or while paused), Mini bar, Settings.
+
+**Tile anatomy.** The live content fills the top of the tile (waves and bars, gesture cards, the keyboard picture); the name and hint are stacked bottom-left, 16 px from the left edge and 12 px from the bottom.
 
 **Pages.** One frame for every page: the back control at top-left (34 px in, 18 px down), the headline 44 px in, then the body 48 px in with 32 px below. Explanation text wraps at 640 px. Content stacks with 14 to 24 px between groups.
 
@@ -300,7 +302,7 @@ Square. Every tile, panel, button, menu, field, banner, step and try box has 0 p
 ### Tiles
 Flat, bottom-anchored, and alive.
 - **Shape:** square (0 px), graphite fill, no visible border at rest (a 2 px border drawn in the tile's own fill).
-- **Content:** tile value (light 46, white), tile name (light 34, white: every tile says what it is in big letters; owner 2026-11-27), hint (13, drawn 15, dim slate; white on a coloured tile). Tiles carry live content, not only a word: the keyboard tile draws the top 3 rows of the real keyboard (English, the key the highlight starts on a lighter grey, not cyan; just its title under it, no hint line), the gestures tile is a 3 x 2 grid of cards, one per built-in gesture (+ one for yours): a solid figure like road-sign pictograms (nzeus_mind/pictograms.py: a filled head and shoulders drawn 4x and shrunk, eyes and mouth cut out; head + neck lean for tilts, eyes down / up + arrow for nod / look up, clenched teeth + x2 for the bite, closed lids for eyes closed; one colour per state; never emoji), the name, and what it does (bright cyan while connected, white while not); a gesture set to off is a sunken field-ink card with a dim picture and "off" (one word for "does nothing" everywhere: cards, drop-downs, "last:" line); the card floods cyan for 0.6 s when it fires, and blinks grey (line fill, white text) when an "off" gesture is seen, because nothing happened; a gesture set to "pause / resume gestures" says what it will do next ("pause all", or "resume" while paused) and is the one card that stays lit while paused, and the status line adds an amber "gestures paused"; under the tile name: "last: nod -> beep · just now" (paused: "paused · eyes closed to resume"), the send tile shows messages per second.
+- **Content:** tile value (light 46, white), tile name (light 34, white: every tile says what it is in big letters; owner 2026-11-27), hint (13, drawn 15, dim slate; white on a coloured tile). Tiles carry live content, not only a word: the keyboard tile draws the top 3 rows of the real keyboard (English, the key the highlight starts on a lighter grey, not cyan; just its title under it, no hint line), the gestures tile is a 3 x 2 grid of cards, one per built-in gesture (+ one for yours): a solid figure like road-sign pictograms (nzeus_mind/pictograms.py: a filled head and shoulders drawn 4x and shrunk, eyes and mouth cut out; head + neck lean for tilts, eyes down / up + arrow for nod / look up, clenched teeth + x2 for the bite, closed lids for eyes closed; one colour per state; never emoji), the name, and what it does (bright cyan while connected, white while not); a gesture set to off is a sunken field-ink card with a dim picture and "off" (one word for "does nothing" everywhere: cards, drop-downs, "last:" line); the card floods cyan for 0.6 s when it fires, and blinks grey (line fill, white text) when an "off" gesture is seen, because nothing happened; a gesture set to "pause / resume gestures" says what it will do next ("pause all", or "resume" while paused) and is the one card that stays lit while paused, and the status line adds an amber "gestures paused"; under the tile name: "last: nod -> beep · just now" (paused: "paused · eyes closed to resume"). 
 - **No filler:** a hint says something the tile doesn't (a time, a step, an example). "click here" and lines that repeat the name are cut.
 - **Hover / Focus:** a 2 px cyan outline. Keyboard focus keeps it even when the mouse leaves. Tab reaches every tile, plus the relax corner on the brain tile and the heart in the status line (they open their pages too); Enter or Space opens its page. A tile rings only when it has the focus itself, not when something inside it does.
 - **Setup state:** until its signal is ready, the value is the next step ("calibrate", "calibrate bite") or empty, and the hint says why ("after you connect", "click here · 45 s").
@@ -327,23 +329,22 @@ When a gesture fires, its tile fills cyan for about 0.6 s and its text turns bla
 - **Back control:** a drawn left arrow plus where it leads ("tiles", or "gestures" from the teach and combo pages) in dim 17, a 170 x 48 target at the top-left of every page. Hover fills graphite; keyboard focus shows a 2 px cyan ring. Esc does the same from anywhere.
 - **Tile wall as home:** there is no menu or tab bar; tiles are the navigation. (A sidebar layout was built and compared on 2026-11-27 and removed: it read as a generic dashboard.)
 - **Setup strip:** under the status line until all four are done, then hidden: "set up" in dim 15, then 4 buttons fitted to their text ("1  connect" ... "4  calibrate relax"). Done: black fill, green text with "· done". Next: cyan with black text. Later: graphite with dim text. Each opens the page where you do it.
-- **Pause gestures:** a secondary button top right, beside Mini bar. While paused it is amber with black text ("Resume gestures") and the gestures tile says "paused". The gestures page switch is the same setting.
+- **Pause gestures:** a secondary button top right, beside Mini bar, shown while connected (or while paused, so you can always resume). While paused it is amber with black text ("Resume gestures") and the gestures tile says "paused". The gestures page switch is the same setting.
+- **Remove** (your taught gestures and combos) asks once: the first press turns it amber "Sure?" for 4 s, a second press removes.
 
 ### The 3-tile wall (2026-11-27)
 The owner asked to simplify again: the wall is brain (3x2), gestures (3x1) and hands-free keyboard (3x1).
 - **Relax** is a corner of the brain tile (it is the alpha wave): a 26 px colour square in the relax tile colour + "relax 62%" in light 34; click = relax page. Its big colour tile is gone; the colour square keeps it on camera.
 - **Eyes closed** is a gesture in the list (relax level above 70 % for 3 s fires once, below 40 % re-arms).
 - **Settings** (secondary button with a drawn Pillow gear, never an emoji) holds headset picker / address / Find, the lights switch, and buttons to Send to apps, Log, How to use; those pages' back arrows lead to settings.
-- The header keeps Connect, Pause gestures, Mini bar, Settings; the status line shows the chosen headset while not connected.
+- The header: Connect / Disconnect at the end of the status line; Pause gestures, Mini bar, Settings in the tools row; the status line shows the chosen headset while not connected.
+- **Keyboard tile:** the picture of the English keys; under its name, only while the keyboard is open: "open now · bite close twice on it to come back here". The keyboard has a close key (bottom row, two bites like Send) so a hands-free user can leave it; NZEUS Mind reconnects by itself.
 
 ### Mini Bar
 A separate always-on-top window (860 x 112) at the top right of the screen, black ground, 8 px gaps: a 2-wide gestures tile, a relax tile and a heart tile in the same tile grammar (light 30 value, a 14 line under it saying what it is), then Pause and Open stacked on the right. The gestures tile floods cyan when a gesture fires and reads "nod" over "→ play / pause · just now". Opening it minimises the main window; Open, its X, Esc or clicking a mini tile bring the main window back.
 
-### What Fired tile
-The 3-wide tile in the bottom row: the last three gestures, newest first, "15:50   nod → play / pause" (plus "in Notepad" for shortcuts and typed text) in body 16 white, top-left; "what fired" as its name. Click it for the full log page. Cause and effect on the wall: a gesture is never shown without what it did.
-
 ### Calibration Banner
-A full-width amber bar, 52 px high, black semibold 20 text, shown above whatever page is open while the user is asked to do something ("Eyes CLOSED, relax (2 beeps = open)"). The matching progress bar on the relax page is amber on graphite, 30 px high.
+A full-width amber bar, 52 px high, black semibold 20 text, shown above whatever page is open while the user is asked to do something ("Eyes CLOSED, relax (2 beeps = open)"). A "Cancel (Esc)" secondary button sits at its right end; Esc cancels too. Cancelling keeps the calibration you had before. The matching progress bar on the relax page is amber on graphite, 30 px high.
 
 ### Step Strip and Try Boxes (teach flow)
 - **Step strip:** four equal graphite cells, 48 px high, numbered lowercase steps in body 16. Current step: cyan with black text. Done: green text. Upcoming: dim slate.
@@ -357,7 +358,7 @@ A full-width amber bar, 52 px high, black semibold 20 text, shown above whatever
 ## Do's and Don'ts
 
 ### Do:
-- **Do** put every new signal on the wall as its own tile in the 6-column grid, value bottom-left, with a lowercase name and a dim hint.
+- **Do** keep the wall to the three tiles; a new signal gets its own page (or a corner of a tile, like relax) and earns a wall tile only if people glance at it all the time.
 - **Do** keep a tile graphite (#161b22) until its signal is live, and write the next step on it while it waits.
 - **Do** show "--" or "no sensor" instead of a number the headset can't back.
 - **Do** use cyan for the live value, the selected item, the primary action, and keyboard focus, with black text on it.
@@ -374,5 +375,5 @@ A full-width amber bar, 52 px high, black semibold 20 text, shown above whatever
 - **Don't** colour the heart red before there is a clear pulse, or the relax tile before calibration.
 - **Don't** put white text on cyan, amber or green.
 - **Don't** set titles or tile values in bold; size and the light cut carry them.
-- **Don't** stack meters in bordered cards or build a grey settings form; a new setting lives on its tile's page.
+- **Don't** stack meters in bordered cards or build a grey settings form; a new setting lives on its own page or in Settings.
 - **Don't** show focus by hover alone; keyboard focus must be visible without a mouse.

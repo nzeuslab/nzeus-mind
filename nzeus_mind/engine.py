@@ -98,6 +98,7 @@ class Engine:
         self._rec = None
         self._thread = None
         self._stop = threading.Event()
+        self._cancel = threading.Event()           # Cancel on the calibration banner
         self._task = None                 # calibration request for the background thread
 
     # ---------- called by the window ----------
@@ -173,6 +174,15 @@ class Engine:
     def calibrate_relax(self):
         if self.state == "running":
             self._task = "relax"
+
+    def cancel_calibration(self):
+        """Stop a calibration half way; the calibration you had before (if any) is kept."""
+        if self.state == "calibrating":
+            self._cancel.set()
+
+    def _halted(self):
+        """True when a calibration must stop: disconnecting, or Cancel."""
+        return self._stop.is_set() or self._cancel.is_set()
 
     def mark(self, label):
         """User feedback: 'false_click' or 'missed'."""
@@ -258,7 +268,7 @@ class Engine:
     def _wait(self, seconds, collect=None, channels=None, length=1.0, every=TICK):
         """Keep reading for `seconds`; optionally collect windows. Returns the windows."""
         out, end = [], time.time() + seconds
-        while time.time() < end and not self._stop.is_set():
+        while time.time() < end and not self._halted():
             time.sleep(every)
             self._read()
             if collect is not None:
@@ -270,9 +280,11 @@ class Engine:
         self.cal_what, self.cal_start, self.cal_total = "jaw", time.time(), JAW_CAL_SECONDS
         self.state = "calibrating"
         self.instruction = "Relax your face and jaw"
+        self._cancel.clear()
         self._rec.event("jaw_cal_start")
         rest = self._wait(JAW_CAL_SECONDS, collect=True, channels=self._jaw_ch, length=1.0)
-        if self._stop.is_set():
+        if self._halted():
+            self._cancelled("jaw")
             return
         det = JawDetector(self._hs.sample_rate)
         det.calibrate(rest)
@@ -286,20 +298,25 @@ class Engine:
         self.cal_total = RELAX_WINDOW + 2 * RELAX_CAL_SECONDS + 1
         self.state = "calibrating"
         self.instruction = "Eyes OPEN, look at one spot"
+        self._cancel.clear()
         self._wait(RELAX_WINDOW)                       # make sure a full window exists
         self._rec.event("relax_cal_open")
         open_w = self._wait(RELAX_CAL_SECONDS, collect=True, channels=self._relax_ch,
                             length=RELAX_WINDOW, every=RELAX_EVERY)
+        if self._halted():
+            self._cancelled("relax")
+            return
         self.instruction = "Eyes CLOSED, relax (2 beeps = open)"
         winsound.Beep(800, 300)
         self._wait(1.0)
         self._rec.event("relax_cal_closed")
         closed_w = self._wait(RELAX_CAL_SECONDS, collect=True, channels=self._relax_ch,
                               length=RELAX_WINDOW, every=RELAX_EVERY)
-        winsound.Beep(1000, 150)
-        winsound.Beep(1000, 150)
-        if self._stop.is_set():
+        if self._halted():
+            self._cancelled("relax")
             return
+        winsound.Beep(1000, 150)
+        winsound.Beep(1000, 150)
         meter = RelaxMeter(self._hs.sample_rate)
         self.relax_rise = meter.calibrate(open_w, closed_w)
         self.relax = meter
@@ -307,6 +324,15 @@ class Engine:
         self._rec.event("relax_cal_end", f"rise_x={self.relax_rise:.2f}")
         tip = "" if self.relax_rise >= 1.2 else " (small - check the band sits snugly behind your ears)"
         self.say(f"Relax meter ready: your alpha rises x{self.relax_rise:.1f} with eyes closed{tip}.")
+
+    def _cancelled(self, what):
+        self._cancel.clear()
+        if self._stop.is_set():
+            return                                     # disconnecting: nothing to say
+        self._rec.event(f"{what}_cal_cancelled")
+        kept = self.jaw if what == "jaw" else self.relax
+        self.say(f"{'Bite' if what == 'jaw' else 'Relax'} calibration cancelled" +
+                 ("; the earlier one is still in use." if kept else "."))
 
     def _loop(self):
         last_relax = last_light = last_brain = last_heart = last_osc = 0.0

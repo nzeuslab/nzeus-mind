@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 WORDS_FILES = {"ar": HERE / "arabic_words.txt", "en": HERE / "english_words.txt"}
 LEARNED_FILE = RECORDINGS / "keyboard" / "learned_words.txt"
 
-SPACE, DELETE, SEND, LANG = "SPACE", "DELETE", "SEND", "LANG"
+SPACE, DELETE, SEND, LANG, CLOSE = "SPACE", "DELETE", "SEND", "LANG", "CLOSE"
 
 LAYOUTS = {
     # Arabic reads right-to-left, so the MOST common letters sit on the RIGHT.
@@ -28,7 +28,7 @@ LAYOUTS = {
         ["ى", "ة", "ش", "ج", "ح", "ق", "ف"],
         ["ذ", "ض", "ث", "ز", "خ", "ط", "ص"],
         ["ؤ", "ئ", "ء", "إ", "أ", "ظ", "غ"],
-        [LANG, SEND, "؟", "،", SPACE, DELETE],
+        [CLOSE, LANG, SEND, "؟", "،", SPACE, DELETE],
     ],
     # English reads left-to-right, so the MOST common letters (e t a o i n s...) sit on the LEFT.
     "en": [
@@ -37,7 +37,7 @@ LAYOUTS = {
         ["w", "f", "g", "y", "p", "b", "v"],
         ["k", "j", "x", "q", "z", "'", "-"],
         [".", ",", "?", "!", "@", ":", ")"],
-        [LANG, DELETE, SPACE, SEND],
+        [LANG, DELETE, SPACE, SEND, CLOSE],
     ],
 }
 LETTER_ROWS = LAYOUTS["ar"]          # (older name, kept for scripts that import it)
@@ -80,6 +80,7 @@ class Keyboard:
         self.lang = lang if lang in LAYOUTS else "ar"
         self.text = ""
         self.send_armed_until = 0.0                          # SEND needs a second bite to confirm
+        self.close_armed_until = 0.0                         # so does CLOSE (leaves the keyboard)
         self.home()
 
     # ----- layout -----
@@ -163,8 +164,16 @@ class Keyboard:
 
     def press(self, now=0.0):
         """Type the highlighted key. Returns what happened: 'type', 'word', 'space', 'delete', 'lang',
-        'arm-send' (first bite on SEND), 'send' (second bite) or 'none'."""
+        'arm-send' (first bite on SEND), 'send' (second bite), 'arm-close' / 'close' (the same for CLOSE)
+        or 'none'."""
         k = self.key()
+        if k == CLOSE:
+            if now < self.close_armed_until:
+                self.close_armed_until = 0.0
+                return "close"
+            self.close_armed_until = now + 3.0
+            return "arm-close"
+        self.close_armed_until = 0.0
         if k == SEND:
             if not self.text.strip():
                 return "none"

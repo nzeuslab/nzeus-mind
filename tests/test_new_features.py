@@ -235,6 +235,18 @@ def made_up_custom():
     e._gesture("double-bite", 21.0)
     check("pause: the combo resumes while paused", e.gestures_enabled is True)
 
+    # Cancel on the calibration banner: only while calibrating, and it stops the wait at once
+    import time as _time
+    e = Engine(Path(tempfile.mkdtemp()) / "k.json")
+    e._read = lambda: None
+    e.cancel_calibration()
+    check("cancel: does nothing unless calibrating", not e._cancel.is_set())
+    e.state = "calibrating"
+    e.cancel_calibration()
+    t = _time.time()
+    e._wait(5.0)
+    check("cancel: the calibration wait stops at once", _time.time() - t < 0.5, f"{_time.time() - t:.2f} s")
+
 
 def real_taught(folder):
     """Teach 'nod' from 3 of your cued nods; it must catch the other 2 and stay quiet elsewhere.

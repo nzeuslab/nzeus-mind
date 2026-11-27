@@ -87,6 +87,23 @@ def main():
     check("learned English", kb.word_lists["en"], ["fine", "I'm", "sam", "hello"])
     check("learned Arabic", kb.word_lists["ar"], ["مرحبا"])
 
+    # CLOSE: the hands-free way out of the keyboard, two bites like SEND so it can't happen by one slip
+    from nzeus_mind.keyboard import CLOSE
+    for lang in ("en", "ar"):
+        kb = Keyboard(words=[], lang=lang)
+        kb.row = len(kb.rows()) - 1
+        kb.col = kb.rows()[-1].index(CLOSE)
+        check(f"{lang} close: first bite only arms it", kb.press(10.0), "arm-close")
+        check(f"{lang} close: second bite in 3 s closes", kb.press(11.5), "close")
+        check(f"{lang} close: a slow second bite only re-arms", (kb.press(20.0), kb.press(24.0)),
+              ("arm-close", "arm-close"))
+        kb.text = "hi"
+        kb.press(30.0)
+        kb.col = kb.rows()[-1].index("DELETE")
+        kb.press(31.0)
+        kb.col = kb.rows()[-1].index(CLOSE)
+        check(f"{lang} close: another key in between cancels the first bite", kb.press(32.0), "arm-close")
+
     print("ALL PASS" if ok else "SOMETHING FAILED")
     sys.exit(0 if ok else 1)
 

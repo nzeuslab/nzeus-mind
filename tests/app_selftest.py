@@ -13,6 +13,7 @@ from PIL import ImageGrab
 
 import nzeus_mind.engine as engine_module
 import nzeus_mind_app as appmod
+from nzeus_mind.custom_gestures import Combo
 
 
 def grab_window(app, path, corner=(20, 20)):
@@ -50,6 +51,13 @@ def drive(app, folder):
         grab_window(app, out / f"{n[0]:02d}_{name}.png")
         print(f"screenshot {name} at {time.time() - t0:.1f} s")
 
+    y0 = []
+
+    def remove_btn():
+        cell = app.gest_rows["test combo"][3]
+        return next(w for w in cell.winfo_children() if getattr(w, "cget", None) and
+                    isinstance(w, appmod.ctk.CTkButton))
+
     def edit_action():
         app._action_chosen("tilt-right", "type text…")
 
@@ -57,7 +65,8 @@ def drive(app, folder):
         app._build_gesture_rows()
 
     steps = [
-        ("start",         lambda: True,                              lambda: shot("home_disconnected")),
+        ("start",         lambda: True,                              lambda: (shot("home_disconnected"),
+                                                                              y0.append(app.settings_btn.winfo_rooty()))),
         ("help",          lambda: True,                              lambda: app.show("help")),
         ("help shot",     lambda: True,                              lambda: shot("help")),
         ("settings",      lambda: True,                              lambda: app.show("settings")),
@@ -65,9 +74,14 @@ def drive(app, folder):
         ("home",          lambda: True,                              lambda: app.show("home")),
         ("connect",       lambda: True,                              lambda: app.connect_btn.invoke()),
         ("connected",     lambda: e.state == "running" and e.bands,  lambda: shot("home_connected")),
+        ("header steady", lambda: abs(app.settings_btn.winfo_rooty() - y0[0]) <= 1, lambda: None),
         ("brain",         lambda: True,                              lambda: app.show("brain")),
         ("brain shot",    lambda: True,                              lambda: shot("brain")),
         ("gestures",      lambda: True,                              lambda: app.show("gestures")),
+        ("cal to cancel", lambda: True,                              lambda: app.jaw_cal.invoke()),
+        ("cancel shot",   lambda: e.state == "calibrating",          lambda: shot("calibrating_cancel")),
+        ("esc cancels",   lambda: True,                              lambda: app._back()),
+        ("cancelled",     lambda: e.state == "running" and e.jaw is None and app.current == "gestures", lambda: None),
         ("cal jaw",       lambda: True,                              lambda: app.jaw_cal.invoke()),
         ("calibrating",   lambda: e.state == "calibrating",          lambda: shot("gestures_calibrating")),
         ("jaw ready",     lambda: e.state == "running" and e.jaw,    lambda: (e.set_gesture_action("nod", "beep"),
@@ -80,6 +94,14 @@ def drive(app, folder):
         ("teach shot",    lambda: True,                              lambda: shot("teach_name")),
         ("teach esc",     lambda: True,                              lambda: app._back()),
         ("esc to gest",   lambda: app.current == "gestures",         lambda: None),
+        ("add combo",     lambda: True,                              lambda: (e.board.add_combo(
+                                                                              Combo("test combo", "nod", "look-up")),
+                                                                              app._build_gesture_rows())),
+        ("remove once",   lambda: True,                              lambda: remove_btn().invoke()),
+        ("asks first",    lambda: "test combo" in e.board.combos and remove_btn().cget("text") == "Sure?",
+                                                                     lambda: shot("gestures_remove_sure")),
+        ("remove twice",  lambda: True,                              lambda: remove_btn().invoke()),
+        ("removed",       lambda: "test combo" not in e.board.combos, lambda: None),
         ("combo",         lambda: True,                              app._start_combo),
         ("combo shot",    lambda: True,                              lambda: shot("combo")),
         ("relax",         lambda: True,                              lambda: app.show("relax")),

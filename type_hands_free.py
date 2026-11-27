@@ -8,6 +8,7 @@ NZEUS Mind - HANDS-FREE KEYBOARD. Type Arabic or English with your head and jaw,
     top row                 -> word suggestions (bite one to type the whole word)
     SEND                    -> bite once, then bite again within 3 s to send
     EN / عربي (bottom row)  -> switch between Arabic and English
+    CLOSE (bottom row)      -> bite once, then again within 3 s: closes the keyboard (NZEUS Mind reconnects)
 
 Uses the live rules from signal_test.py (tuned on your signal test, 2026-11-26).
 
@@ -38,7 +39,7 @@ import numpy as np
 
 import signal_test as st
 from nzeus_mind.device import battery_warning
-from nzeus_mind.keyboard import DELETE, LANG, SEND, SPACE, Keyboard, has_arabic, word_lang
+from nzeus_mind.keyboard import CLOSE, DELETE, LANG, SEND, SPACE, Keyboard, has_arabic, word_lang
 from nzeus_mind.paths import load_settings, save_settings
 
 from nzeus_mind.paths import RECORDINGS  # noqa: E402  (project folder, or Documents\NZEUS Mind in the .exe)
@@ -57,8 +58,8 @@ RECONNECT_AFTER_S = 4.0    # no data this long = reconnect by itself (2026-11-26
 LOST_AFTER_S = 2.0         # no data for this long = show "HEADBAND LOST" (2026-11-26: it switched off mid-test)
 ARABIC_FONT = r"C:\Windows\Fonts\DUBAI-MEDIUM.TTF"
 # the names written on the special keys, in each layout
-LABELS = {"ar": {SEND: "إرسال", SPACE: "مسافة", DELETE: "حذف", LANG: "EN"},
-          "en": {SEND: "Send", SPACE: "space", DELETE: "delete", LANG: "عربي"}}
+LABELS = {"ar": {SEND: "إرسال", SPACE: "مسافة", DELETE: "حذف", LANG: "EN", CLOSE: "إغلاق"},
+          "en": {SEND: "Send", SPACE: "space", DELETE: "delete", LANG: "عربي", CLOSE: "close"}}
 SURE = {"ar": "أكيد؟", "en": "Sure?"}                     # SEND after the first bite
 
 
@@ -375,7 +376,7 @@ def run(args):
         return r
 
     def do(action, now):
-        nonlocal flash, toast, typed
+        nonlocal flash, toast, typed, running
         if action == "left":
             kb.move(-1)
         elif action == "right":
@@ -409,6 +410,11 @@ def run(args):
                     save_settings(settings)
             elif result == "arm-send":
                 toast = ("BITE AGAIN TO SEND", now)
+            elif result == "arm-close":
+                toast = ("BITE AGAIN TO CLOSE", now)
+            elif result == "close":                                 # hands-free way out: back to NZEUS Mind
+                rec.event("closed", "close key")
+                running = False
             elif result == "send" and typer:
                 # type anything still waiting, then Enter (sends in chat apps); nothing is saved or copied
                 if typer.sync(kb.text) and typer.enter():
@@ -607,7 +613,7 @@ def run(args):
                 key_rects.append((r, ri, ci))
                 here = (ri, ci) == (kb.row, kb.col)
                 pressed = flash[0] == (ri, ci) and now - flash[1] < 0.25
-                armed = key == SEND and now < kb.send_armed_until
+                armed = (key == SEND and now < kb.send_armed_until) or (key == CLOSE and now < kb.close_armed_until)
                 if pressed:
                     pygame.draw.rect(screen, (255, 255, 255), r)
                 elif here:
@@ -619,7 +625,7 @@ def run(args):
                     pygame.draw.rect(screen, st.GRID_HI if ri else (60, 60, 70), r, 1)
                 key_names = LABELS[kb.lang]
                 label = key_names.get(key, key)
-                if key == SEND and armed:
+                if key in (SEND, CLOSE) and armed:
                     label = SURE[kb.lang]
                 if not label:
                     continue

@@ -328,6 +328,8 @@ class App(ctk.CTk):
         # calibration banner: shown above every page while you're asked to do something
         self.banner = ctk.CTkLabel(self, text="", font=font(20, "bold"), fg_color=AMBER, text_color=BG,
                                    corner_radius=0, height=52)
+        self.banner_cancel = button(self.banner, "Cancel  (Esc)", self.engine_cancel, width=140, height=36)
+        self.banner_cancel.place(relx=1.0, rely=0.5, x=-16, anchor="e")
         self.pages = ctk.CTkFrame(self, fg_color=BG, corner_radius=0)
         self.pages.grid(row=1, column=0, sticky="nsew")
         self.pages.grid_columnconfigure(0, weight=1)
@@ -392,8 +394,15 @@ class App(ctk.CTk):
     BACK = {"teach": "gestures", "combo": "gestures", "send": "settings", "log": "settings", "help": "settings"}
 
     def _back(self):
-        """Esc: teach and combo go back to gestures, the pages inside settings to settings, the rest home."""
+        """Esc: cancels a calibration first; otherwise teach and combo go back to gestures, the pages inside
+        settings to settings, the rest home."""
+        if self.engine.state == "calibrating":
+            self.engine_cancel()
+            return
         self.show(self.BACK.get(self.current, "home"))
+
+    def engine_cancel(self):
+        self.engine.cancel_calibration()
 
     # ---------- home: the tile wall ----------
     def _home(self, headset):
@@ -409,20 +418,19 @@ class App(ctk.CTk):
         status = ctk.CTkFrame(top, fg_color=BG)
         status.grid(row=1, column=0, sticky="w", padx=(4, 0))
         self._status_line(status)
-        self.connect_btn = button(top, "Connect", self._toggle_connect, width=150)
-        self.connect_btn.grid(row=0, column=2, rowspan=2, sticky="se")
-        self.connect_shown = True
         # under them: the setup steps (left, until all done) and pause / mini bar (right)
         self.step_strip = ctk.CTkFrame(top, fg_color=BG)
         self.step_strip.grid(row=2, column=0, columnspan=2, sticky="w", pady=(14, 0))
         self._setup_steps(self.step_strip)
+        # one row of tools: [Pause gestures] Mini bar  Settings
         tools = ctk.CTkFrame(top, fg_color=BG)
         tools.grid(row=2, column=2, sticky="e", pady=(14, 0))
         self.pause_btn = button(tools, "Pause gestures", self._toggle_pause, width=190)
-        self.pause_btn.pack(side="left")
-        button(tools, "Mini bar", self._open_mini, width=120).pack(side="left", padx=(8, 0))
-        button(tools, " Settings", lambda: self.show("settings"), width=140, image=gear_image(),
-               compound="left").pack(side="left", padx=(8, 0))
+        self.mini_btn = button(tools, "Mini bar", self._open_mini, width=120)
+        self.settings_btn = button(tools, " Settings", lambda: self.show("settings"), width=140, image=gear_image(),
+                                   compound="left")
+        self._tools_state = None
+        self._arrange_tools(False, False)
 
         # the tile wall: 6 columns x 2 rows: brain (left, both rows), gestures and keyboard (right)
         wall = ctk.CTkFrame(page, fg_color=BG)
@@ -504,6 +512,11 @@ class App(ctk.CTk):
             w.bind("<Button-1>", lambda e: self.show("heart"))
         keyboard_ready(self.hr_box, lambda: self.show("heart"))
         self.hr_shown = False
+        # Connect / Disconnect at the end of the line, in a slot that keeps the line the same height with or
+        # without it (the header used to jump when you connected)
+        self.conn_slot = ctk.CTkFrame(parent, fg_color=bg, width=1, height=40, corner_radius=0)
+        self.conn_slot.pack(side="left", padx=(28, 0))
+        self.connect_btn = button(self.conn_slot, "Connect", self._toggle_connect, width=130, height=34)
 
     def _show_heart(self, connected, now):
         """Heart up top: hidden without a heart sensor; grey '--' while the pulse isn't clear."""
@@ -511,7 +524,7 @@ class App(ctk.CTk):
         want = connected and e.has_heart
         if want != self.hr_shown:
             self.hr_shown = want
-            self.hr_box.pack(side="left", padx=(22, 0)) if want else self.hr_box.pack_forget()
+            self.hr_box.pack(side="left", padx=(22, 0), before=self.conn_slot) if want else self.hr_box.pack_forget()
         if not want:
             return
         c = self.hr_heart
@@ -598,6 +611,18 @@ class App(ctk.CTk):
             else:
                 cell.configure(text=text + "   ", fg_color=TILE, hover_color=TILE_HI, text_color=DIM)
 
+    def _arrange_tools(self, show_connect, show_pause):
+        """Connect hides while the brain tile's big Connect shows; Pause while there's nothing to pause."""
+        state = (show_connect, show_pause)
+        if state == self._tools_state:
+            return
+        self._tools_state = state
+        self.connect_btn.pack(pady=3) if show_connect else self.connect_btn.pack_forget()
+        for b in (self.pause_btn, self.mini_btn, self.settings_btn):
+            b.pack_forget()
+        for i, b in enumerate(([self.pause_btn] if show_pause else []) + [self.mini_btn, self.settings_btn]):
+            b.pack(side="left", padx=(0 if i == 0 else 8, 0))
+
     def _toggle_pause(self):
         self._set_gestures(not self.engine.gestures_enabled)
 
@@ -683,7 +708,7 @@ class App(ctk.CTk):
             state = None
         elif e.relax is None:
             state = ("relax: calibrate", None)
-        elif e.relax_score is None:
+        elif e.relax_score is None or not e.bands:
             state = ("relax --", None)
         else:
             state = (f"relax {e.relax_score * 100:.0f}%", relax_tile_color(e.relax_score))
@@ -971,8 +996,9 @@ class App(ctk.CTk):
         last = ctk.CTkLabel(cell, text="-", font=font(15), text_color=DIM, width=70, anchor="w")
         last.grid(row=0, column=1, sticky="w", padx=(16, 0))
         if kind != "built in":
-            button(cell, "Remove", lambda n=name: self._remove_gesture(n), width=80, height=34
-                   ).grid(row=0, column=2, padx=(4, 0))
+            rm = button(cell, "Remove", None, width=80, height=34)
+            rm.configure(command=lambda n=name, b=rm: self._remove_gesture(n, b))
+            rm.grid(row=0, column=2, padx=(4, 0))
         self.gest_rows[name] = (title, menu, last, cell)
 
     def _action_chosen(self, name, choice):
@@ -1021,7 +1047,13 @@ class App(ctk.CTk):
             button(box, "Save", save, primary=True, width=70).pack(side="left", padx=(8, 0))
             button(box, "Cancel", done, width=80).pack(side="left", padx=(8, 0))
 
-    def _remove_gesture(self, name):
+    def _remove_gesture(self, name, btn=None):
+        """First press: the button turns amber and asks "Sure?" for 4 s. Second press: removed."""
+        if btn is not None and btn.cget("text") != "Sure?":
+            btn.configure(text="Sure?", fg_color=AMBER, hover_color=AMBER, text_color=BG)
+            btn.after(4000, lambda: btn.winfo_exists() and btn.configure(
+                text="Remove", fg_color=TILE_HI, hover_color=LINE, text_color=TEXT))
+            return
         self.engine.board.remove(name)
         self.engine.say(f"Removed {name}.")
         self._build_gesture_rows()
@@ -1368,7 +1400,9 @@ class App(ctk.CTk):
         body = page.body
         ctk.CTkLabel(body, text="Type Arabic or English into any app with your head and jaw: tilt to move, nod or "
                                 "look up for rows, bite to type. The EN / عربي key switches language. It opens in "
-                                "its own window, takes over the headset, and types into whichever app you click.",
+                                "its own window and takes over the headset. It types into the app in front, so open "
+                                "your chat or document first. To come back here, bite its close key twice (or press "
+                                "Esc): this app reconnects by itself.",
                      font=font(18), text_color=TEXT, wraplength=640, justify="left").grid(row=0, column=0, sticky="w")
         self.kb_note = ctk.CTkLabel(body, text="", font=font(16), text_color=AMBER)
         self.kb_note.grid(row=1, column=0, sticky="w", pady=(16, 0))
@@ -1648,9 +1682,7 @@ class App(ctk.CTk):
         idle = e.state == "disconnected"
         self.connect_btn.configure(text="Connect" if idle else "Disconnect")
         big_connect = idle and not self._kb_busy()
-        if big_connect == self.connect_shown:
-            self.connect_shown = not big_connect
-            self.connect_btn.grid_remove() if big_connect else self.connect_btn.grid()
+        self._arrange_tools(not big_connect, connected or not e.gestures_enabled)
         for w in (self.headset, self.address):
             w.configure(state="normal" if idle else "disabled")
         if self.find_btn.cget("text") == "Find":
@@ -1694,7 +1726,7 @@ class App(ctk.CTk):
                 self.brain_error.place_forget()
             self._gesture_cards(connected, now)
             self._show_relax(connected)
-            self.t_keys.show("", "")
+            self.t_keys.show("", "open now · bite close twice on it to come back here" if self._kb_busy() else "")
             self._draw_keys()
 
         self.head_hist.append((now, e.head[0], e.head[1]))
@@ -1770,7 +1802,7 @@ class App(ctk.CTk):
         if wave is None or len(wave) < 4:
             c.configure(bg=TILE)
             return
-        c.configure(bg=HEART)
+        c.configure(bg=HEART if self.engine.heart else TILE)
         w, h = c.winfo_width(), c.winfo_height()
         span = max(1e-6, float(abs(wave).max()))
         step = max(1, len(wave) // 160)
