@@ -5,7 +5,11 @@ A wall of live tiles, one per signal: brain, gestures, relax, heart, keyboard, s
 Each tile shows its live value and opens its own page when clicked (Esc or "tiles" goes back).
 Until you're set up, the tiles say what to do next (connect, calibrate).
 
-Run:  .venv\Scripts\python.exe nzeus_mind_app.py
+Two layouts to choose from (the last one used is remembered; each has a button to switch):
+      tiles   = the wall of live tiles (default)
+      sidebar = a menu down the left, one page at a time, plus an always-on-top mini bar
+
+Run:  .venv\Scripts\python.exe nzeus_mind_app.py                    (add --layout sidebar to try the other one)
       .venv\Scripts\python.exe nzeus_mind_app.py --headset fake   (test without a headset)
       .venv\Scripts\python.exe nzeus_mind_app.py --keyboard       (the hands-free keyboard; the .exe uses this)
 """
@@ -34,6 +38,7 @@ from nzeus_mind.paths import FROZEN, load_settings, save_settings
 BG = "#000000"
 TILE = "#161b22"          # a resting tile
 TILE_HI = "#202833"       # a tile under the mouse
+SIDE = "#11161d"          # the sidebar layout's menu
 FIELD = "#0d1117"         # inputs and drawing areas
 LINE = "#30363d"
 TEXT = "#ffffff"
@@ -227,8 +232,11 @@ class Tile(ctk.CTkFrame):
 
 
 class App(ctk.CTk):
-    def __init__(self, headset, gestures_file=None, testing=False):
+    def __init__(self, headset, gestures_file=None, testing=False, layout="tiles"):
         super().__init__()
+        self.layout = layout if layout in ("tiles", "sidebar") else "tiles"
+        self.home_key = "home" if self.layout == "tiles" else "connect"
+        self.mini = None                          # the always-on-top mini bar (sidebar layout), when open
         ctk.set_appearance_mode("dark")
         self.testing = testing                    # screenshot runs never change your saved settings
         self.engine = Engine(gestures_file)
@@ -244,14 +252,15 @@ class App(ctk.CTk):
         self.minsize(min(w, 960), min(h, 640))
         self.maxsize(max(w, 1600), max(h, 1040))      # maximising stops here instead of filling an ultrawide
         self.configure(fg_color=BG)
-        self.grid_columnconfigure(0, weight=1)
+        side = 1 if self.layout == "sidebar" else 0     # the pages sit right of the menu in the sidebar layout
+        self.grid_columnconfigure(side, weight=1)
         self.grid_rowconfigure(1, weight=1)
 
         # calibration banner: shown above every page while you're asked to do something
         self.banner = ctk.CTkLabel(self, text="", font=font(20, "bold"), fg_color=AMBER, text_color=BG,
                                    corner_radius=0, height=52)
         self.pages = ctk.CTkFrame(self, fg_color=BG, corner_radius=0)
-        self.pages.grid(row=1, column=0, sticky="nsew")
+        self.pages.grid(row=1, column=side, sticky="nsew")
         self.pages.grid_columnconfigure(0, weight=1)
         self.pages.grid_rowconfigure(0, weight=1)
         self.page = {}
@@ -261,7 +270,11 @@ class App(ctk.CTk):
         self.head_hist = deque(maxlen=90)          # (time, sideways, forward) for the teach trace
         self.trace = None
 
-        self._home(headset)
+        if self.layout == "tiles":
+            self._home(headset)
+        else:
+            self._sidebar()
+            self._connect_page(headset)
         self._brain_page()
         self._gestures_page()
         self._teach_page()
@@ -272,9 +285,9 @@ class App(ctk.CTk):
         self._send_page()
         self._log_page()
         self._help_page()
-        self.show("home")
+        self.show(self.home_key)
 
-        self.bind("<Escape>", lambda e: self.show("home"))
+        self.bind("<Escape>", lambda e: self.show(self.home_key))
         self.bind("<Key-f>", lambda e: self._mark("false_click"))
         self.bind("<Key-m>", lambda e: self._mark("missed"))
         self.protocol("WM_DELETE_WINDOW", self._close)
@@ -289,6 +302,15 @@ class App(ctk.CTk):
         page.grid_columnconfigure(0, weight=1)
         self.page[key] = page
         if title is None:
+            return page
+        if self.layout == "sidebar":
+            text = f"{title} {accent or ''}".strip()
+            ctk.CTkLabel(page, text=text[:1].upper() + text[1:], font=("Bahnschrift", round(40 * UI_SCALE), "bold"),
+                         text_color=TEXT).grid(row=1, column=0, sticky="w", padx=44, pady=(34, 22))
+            body = ctk.CTkFrame(page, fg_color=BG)
+            body.grid(row=2, column=0, sticky="nsew", padx=48, pady=(0, 32))
+            page.grid_rowconfigure(2, weight=1)
+            page.body = body
             return page
         back_arrow(page, lambda: self.show("home")).grid(row=0, column=0, sticky="w", padx=34, pady=(18, 0))
         head = ctk.CTkFrame(page, fg_color=BG)
@@ -305,9 +327,15 @@ class App(ctk.CTk):
         return page
 
     def show(self, key):
+        if key == "home":
+            key = self.home_key
         self.current = key
         self.page[key].tkraise()
         self.focus_set()
+        for k, b in getattr(self, "nav", {}).items():          # sidebar: light up the open page
+            on = k == key or (k == "gestures" and key in ("teach", "combo"))
+            b.configure(fg_color=TILE_HI if on else SIDE, text_color=TEXT if on else DIM,
+                        font=font(16, "bold" if on else "text"))
 
     # ---------- home: the tile wall ----------
     def _home(self, headset):
@@ -322,24 +350,10 @@ class App(ctk.CTk):
         ctk.CTkLabel(name, text=" mind", font=font(76, "light"), text_color=CYAN).pack(side="left")
         status = ctk.CTkFrame(top, fg_color=BG)
         status.grid(row=1, column=0, sticky="w", padx=(4, 0))
-        self.status_dot = tk.Canvas(status, width=12, height=12, bg=BG, highlightthickness=0)
-        self.status_dot.pack(side="left", padx=(0, 8))
-        self.status = ctk.CTkLabel(status, text="", font=font(16), text_color=DIM)
-        self.status.pack(side="left")
-
-        # connect controls: headset, its address (only when it needs one), Find, Connect
+        self._status_line(status)
         conn = ctk.CTkFrame(top, fg_color=BG)
         conn.grid(row=0, column=2, rowspan=2, sticky="se")
-        self.headset = option_menu(conn, list(LABEL_TO_KIND), lambda _: self._headset_changed(), width=250)
-        self.headset.set(label(headset))
-        self.headset.grid(row=0, column=0)
-        self.address = entry(conn, width=210)
-        self.address.grid(row=0, column=1, padx=(8, 0))
-        self.find_btn = button(conn, "Find", self._find, width=70)
-        self.find_btn.grid(row=0, column=2, padx=(8, 0))
-        self.connect_btn = button(conn, "Connect", self._toggle_connect, primary=True, width=130)
-        self.connect_btn.grid(row=0, column=3, padx=(8, 0))
-        self._headset_changed()
+        self._connect_controls(conn, headset)
 
         # the tile wall: 6 columns x 3 rows; rows are kept square-ish as the window resizes
         wall = ctk.CTkFrame(page, fg_color=BG)
@@ -377,6 +391,120 @@ class App(ctk.CTk):
         self.t_log.value.configure(font=font(14), justify="left", anchor="nw", text_color=DIM, wraplength=560)
         self.t_log.value.grid_configure(row=0, sticky="nw", pady=(14, 0))
         self.t_help = place(Tile(wall, "how to use", lambda: self.show("help")), 2, 4, 1, 2)
+
+    def _status_line(self, parent, bg=BG):
+        self.status_dot = tk.Canvas(parent, width=12, height=12, bg=bg, highlightthickness=0)
+        self.status_dot.pack(side="left", padx=(0, 8))
+        self.status = ctk.CTkLabel(parent, text="", font=font(16), text_color=DIM)
+        self.status.pack(side="left")
+
+    def _connect_controls(self, conn, headset):
+        """Headset, its address (only when it needs one), Find, Connect: in one row."""
+        self.headset = option_menu(conn, list(LABEL_TO_KIND), lambda _: self._headset_changed(), width=250)
+        self.headset.set(label(headset))
+        self.headset.grid(row=0, column=0)
+        self.address = entry(conn, width=210)
+        self.address.grid(row=0, column=1, padx=(8, 0))
+        self.find_btn = button(conn, "Find", self._find, width=70)
+        self.find_btn.grid(row=0, column=2, padx=(8, 0))
+        self.connect_btn = button(conn, "Connect", self._toggle_connect, primary=True, width=130)
+        self.connect_btn.grid(row=0, column=3, padx=(8, 0))
+        self._headset_changed()
+
+    # ---------- sidebar layout ----------
+    def _sidebar(self):
+        """The menu down the left: name, one entry per page, the headset's status, the mini bar."""
+        bar = ctk.CTkFrame(self, fg_color=SIDE, corner_radius=0, width=250)
+        bar.grid(row=1, column=0, sticky="nsw")
+        bar.grid_propagate(False)
+        bar.pack_propagate(False)
+        ctk.CTkLabel(bar, text="NZEUS MIND", font=("Bahnschrift", round(26 * UI_SCALE), "bold"),
+                     text_color=CYAN).pack(anchor="w", padx=22, pady=(26, 28))
+        self.nav = {}
+        for key, text in (("connect", "Connect"), ("brain", "Brain"), ("gestures", "Gestures"), ("relax", "Relax"),
+                          ("heart", "Heart rate"), ("keyboard", "Keyboard"), ("send", "Send to apps"),
+                          ("log", "Log"), ("help", "How to use")):
+            b = ctk.CTkButton(bar, text=text, anchor="w", height=46, corner_radius=10, fg_color=SIDE,
+                              hover_color=TILE_HI, text_color=DIM, font=font(16),
+                              command=lambda k=key: self.show(k))
+            b.pack(fill="x", padx=10, pady=2)
+            keyboard_ready(b, lambda k=key: self.show(k))
+            self.nav[key] = b
+        bottom = ctk.CTkFrame(bar, fg_color=SIDE)
+        bottom.pack(side="bottom", fill="x", padx=18, pady=18)
+        st = ctk.CTkFrame(bottom, fg_color=SIDE)
+        st.pack(fill="x", pady=(0, 10))
+        self.side_dot = tk.Canvas(st, width=12, height=12, bg=SIDE, highlightthickness=0)
+        self.side_dot.pack(side="left", padx=(4, 10), anchor="n", pady=(8, 0))
+        self.side_status = ctk.CTkLabel(st, text="", font=font(14), text_color=DIM, justify="left", anchor="w")
+        self.side_status.pack(side="left")
+        self.mini_btn = button(bottom, "Mini bar (always on top)", self._open_mini)
+        self.mini_btn.pack(fill="x", pady=(0, 8))
+        button(bottom, "Switch to tiles", lambda: self._switch_layout("tiles")).pack(fill="x")
+
+    def _connect_page(self, headset):
+        page = self._new_page("connect", "connect", None)
+        body = page.body
+        ctk.CTkLabel(body, text="Put the headset on (snug, sensors on skin), turn it on, close its phone app, then "
+                                "pick it here and press Connect. Bluetooth headsets are found by themselves.",
+                     font=font(16), text_color=DIM, wraplength=640, justify="left").pack(anchor="w")
+        conn = ctk.CTkFrame(body, fg_color=BG)
+        conn.pack(anchor="w", pady=(22, 0))
+        self._connect_controls(conn, headset)
+        st = ctk.CTkFrame(body, fg_color=BG)
+        st.pack(anchor="w", pady=(18, 0))
+        self._status_line(st)
+        ctk.CTkLabel(body, text="Next steps", font=font(15, "bold"), text_color=DIM).pack(anchor="w", pady=(36, 6))
+        grid = ctk.CTkFrame(body, fg_color=BG)
+        grid.pack(anchor="w")
+        self.next_steps = []
+        for i in range(4):
+            mark = ctk.CTkLabel(grid, text="", font=font(15, "bold"), width=60, anchor="w")
+            mark.grid(row=i, column=0, sticky="w", pady=3)
+            what = ctk.CTkLabel(grid, text="", font=font(17), text_color=TEXT, anchor="w")
+            what.grid(row=i, column=1, sticky="w", pady=3)
+            self.next_steps.append((mark, what))
+
+    def _open_mini(self):
+        """A slim always-on-top bar with the live numbers; the main window steps aside until you open it again."""
+        if self.mini is not None and self.mini.winfo_exists():
+            self.mini.lift()
+            return
+        m = ctk.CTkToplevel(self)
+        m.title("NZEUS Mind")
+        m.configure(fg_color=TILE)
+        m.attributes("-topmost", True)
+        m.resizable(False, False)
+        scale = ctk.ScalingTracker.get_window_scaling(self)
+        sw = self.winfo_screenwidth() / scale
+        m.geometry(f"700x70+{int(sw - 740)}+40")
+        row = ctk.CTkFrame(m, fg_color=TILE)
+        row.pack(fill="both", expand=True, padx=16)
+        self.mini_vals = {}
+        ctk.CTkLabel(row, text="NZ", font=("Bahnschrift", round(26 * UI_SCALE), "bold"), text_color=CYAN
+                     ).pack(side="left", padx=(0, 22))
+        for key, unit in (("clicks", "clicks"), ("relax", "relaxed"), ("bpm", "bpm"), ("gesture", "last")):
+            v = ctk.CTkLabel(row, text="-", font=("Bahnschrift", round(26 * UI_SCALE), "bold"), text_color=TEXT)
+            v.pack(side="left")
+            ctk.CTkLabel(row, text=unit, font=font(13), text_color=DIM).pack(side="left", padx=(8, 22))
+            self.mini_vals[key] = v
+        open_b = button(row, "Open", lambda: (self.deiconify(), self.lift(), m.destroy()), width=80, height=36)
+        open_b.pack(side="right")
+        m.protocol("WM_DELETE_WINDOW", lambda: (self.deiconify(), m.destroy()))
+        self.mini = m
+        self.iconify()
+
+    def _switch_layout(self, layout):
+        """Remember the other layout and reopen the app in it."""
+        if not self.testing:
+            settings = load_settings()
+            settings["layout"] = layout
+            save_settings(settings)
+        args = [a for a in sys.argv[1:] if not a.startswith("--layout")]
+        cmd = [sys.executable] + ([] if FROZEN else [str(Path(__file__).resolve())]) + args + ["--layout", layout]
+        self.engine.disconnect()
+        subprocess.Popen(cmd)
+        self.after(300, self.destroy)
 
     def _headset_changed(self):
         """Show the address box and Find only when this headset uses them."""
@@ -514,7 +642,7 @@ class App(ctk.CTk):
             if section == "yours" and not items:
                 ctk.CTkLabel(self.gest_list, text="Your own gestures show up here: teach a head movement, or "
                                                   "combine two gestures into one.",
-                             font=font(15), text_color=DIM, anchor="w", justify="left", wraplength=640
+                             font=font(15), text_color=DIM, anchor="w", justify="left", wraplength=520
                              ).grid(row=r + 1, column=0, columnspan=3, sticky="w", pady=(6, 0))
             ctk.CTkLabel(self.gest_list, text=section, font=font(15, "bold"), text_color=DIM, anchor="w"
                          ).grid(row=r, column=0, sticky="w", pady=(10 if r else 0, 2))
@@ -1027,6 +1155,9 @@ class App(ctk.CTk):
                                                                                       pady=8, padx=(0, 28))
             ctk.CTkLabel(body, text=text, font=font(16), text_color=TEXT, wraplength=640, justify="left", anchor="w"
                          ).grid(row=i, column=1, sticky="w", pady=8)
+        button(body, f"Try the {'sidebar' if self.layout == 'tiles' else 'tiles'} layout",
+               lambda: self._switch_layout("sidebar" if self.layout == "tiles" else "tiles")
+               ).grid(row=len(steps) + 1, column=0, sticky="w", pady=(22, 0))
         ctk.CTkLabel(body, text="Keys: Esc = back to tiles · F = that click was wrong · M = a double bite was missed. "
                                 "Full guide: github.com/nzeuslab/nzeus-mind. Not a medical device.",
                      font=font(15), text_color=DIM).grid(row=len(steps), column=0, columnspan=2, sticky="w",
@@ -1164,10 +1295,37 @@ class App(ctk.CTk):
         if self.find_btn.cget("text") == "Find":
             self.find_btn.configure(state="normal" if idle else "disabled")
 
+        if self.layout == "sidebar":
+            self.side_dot.delete("all")
+            self.side_dot.create_oval(1, 1, 11, 11, fill=dot, outline="")
+            self.side_status.configure(text=(label(e.headset_name) + (f"\nbattery {e.battery:.0f} %" if e.battery
+                                                                       is not None else "")) if connected
+                                       else "not connected", text_color=GREEN if connected else DIM)
+            if self.current == "connect":
+                steps = [("Connect the headset", connected),
+                         ("Check the signal: open Brain, dots should be green", connected and bool(e.quality)
+                          and all(q == "steady" for q in e.quality)),
+                         ("Calibrate the bite: open Gestures", e.jaw is not None),
+                         ("Calibrate relax: open Relax", e.relax is not None)]
+                first_open = next((i for i, (_, ok) in enumerate(steps) if not ok), None)
+                for i, ((mark, what), (t, ok)) in enumerate(zip(self.next_steps, steps)):
+                    mark.configure(text="done" if ok else "next" if i == first_open else "",
+                                   text_color=GREEN if ok else CYAN)
+                    what.configure(text=t, text_color=DIM if ok else TEXT)
+            if self.mini is not None and self.mini.winfo_exists():
+                g, t = e.last_gesture
+                self.mini_vals["clicks"].configure(text=str(e.clicks))
+                self.mini_vals["relax"].configure(
+                    text=f"{e.relax_score * 100:.0f}%" if e.relax_score is not None else "-",
+                    text_color=hex_color(relax_color(e.relax_score)) if e.relax_score is not None else TEXT)
+                self.mini_vals["bpm"].configure(text=f"{e.heart:.0f}" if e.heart else "--", text_color=RED)
+                self.mini_vals["gesture"].configure(text=e.board.label(g) if g else "-",
+                                                    text_color=CYAN if g and now - t < 2 else TEXT)
+
         # banner while calibrating
         if e.state == "calibrating" and e.instruction:
             self.banner.configure(text=e.instruction)
-            self.banner.grid(row=0, column=0, sticky="ew")
+            self.banner.grid(row=0, column=0, columnspan=2, sticky="ew")
         else:
             self.banner.grid_remove()
 
@@ -1245,7 +1403,8 @@ class App(ctk.CTk):
         elif self.current == "keyboard":
             enable(self.keyboard_btn, not connected, primary=True)
             if connected:
-                self.kb_note.configure(text="Disconnect first (Disconnect, top right of the tiles): the headset "
+                self.kb_note.configure(text="Disconnect first (" + ("top right of the tiles" if self.layout == "tiles"
+                                                                    else "on the Connect page") + "): the headset "
                                             "talks to one program at a time, and the keyboard connects by itself.",
                                        text_color=AMBER)
             elif "Disconnect first" in self.kb_note.cget("text"):
@@ -1338,6 +1497,7 @@ def main():
         return
     ap = argparse.ArgumentParser()
     ap.add_argument("--headset", default=load_settings().get("headset", "muse-athena"), choices=list(HEADSETS))
+    ap.add_argument("--layout", choices=["tiles", "sidebar"], default=load_settings().get("layout", "tiles"))
     ap.add_argument("--screenshot", help=argparse.SUPPRESS)          # for automatic visual checks
     ap.add_argument("--demo", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
@@ -1346,7 +1506,7 @@ def main():
     if testing:                              # a throwaway gestures file: tests never touch yours
         import tempfile
         gestures_file = Path(tempfile.mkdtemp()) / "gestures.json"
-    app = App(args.headset, gestures_file=gestures_file, testing=testing)
+    app = App(args.headset, gestures_file=gestures_file, testing=testing, layout=args.layout)
     if testing:
         sys.path.insert(0, str(Path(__file__).parent / "tests"))
         import app_selftest

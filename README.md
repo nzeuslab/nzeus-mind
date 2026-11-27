@@ -38,6 +38,8 @@ Only the **Muse S Athena** has been tested on real hardware so far; the others c
 
 The app is a wall of live tiles, one per signal: **brain**, **gestures**, **relax**, **heart**, **hands-free keyboard**, **send to apps**, **log** and **how to use**. Each tile shows its live value; click it to open its page, and **Esc** (or **tiles** at the top left) brings you back. Until you're set up, the tiles say what to do next ("connect first", "calibrate bite").
 
+Prefer a menu? The **sidebar layout** has the same pages in a menu down the left, a Connect page with next steps, and a slim **mini bar** that stays on top of other windows with your clicks, relax level, heart rate and last gesture. Switch with **Try the sidebar layout** (on the how-to-use page) or **Switch to tiles** (bottom of the menu); the app remembers your choice.
+
 ### 1. Connect
 
 1. Put the headset on: snug, sensors touching skin (on a Muse: forehead, and behind both ears).

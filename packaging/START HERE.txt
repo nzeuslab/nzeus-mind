@@ -16,6 +16,7 @@ START
 THE TILES
 Every tile shows a live signal. Click a tile to open its page; Esc goes back. Until you're set up,
 the tiles say what to do next ("connect first", "calibrate bite").
+Prefer a menu? "Try the sidebar layout" (how to use page) gives a side menu + an always-on-top mini bar.
 
 BRAIN       your 4 sensors' waves + the alpha/beta/... bands. Green dot = good contact; amber/red = press it on.
 GESTURES    double bite, tilt left/right, nod, look up: pick what each does.
