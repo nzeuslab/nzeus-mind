@@ -40,6 +40,7 @@ OSC_EVERY = 0.1            # seconds between OSC messages
 VIEW_SENSORS = ["TP9", "AF7", "AF8", "TP10"]     # shown in the brain view (Muse); else the first 4
 JAW_CAL_SECONDS = 5
 RELAX_CAL_SECONDS = 20
+MIN_RELAX_RISE = 1.0     # alpha with eyes closed must be at least this many times alpha with eyes open
 
 
 class Engine:
@@ -68,6 +69,7 @@ class Engine:
         self.last_error = None            # ("failed" | "lost", message) after a connection went wrong
         self.relax_score = None
         self.relax_rise = None
+        self.relax_failed = None          # the rise of the last relax calibration that didn't work (< 1.0)
         self.drive_lights = False
         self._lights = None
 
@@ -348,10 +350,22 @@ class Engine:
         winsound.Beep(1000, 150)
         winsound.Beep(1000, 150)
         meter = RelaxMeter(self._hs.sample_rate)
-        self.relax_rise = meter.calibrate(open_w, closed_w)
+        rise = meter.calibrate(open_w, closed_w)
+        self._rec.note("relax_calibration", {"low": meter.low, "high": meter.high, "rise_x": rise})
+        self._rec.event("relax_cal_end", f"rise_x={rise:.2f}")
+        if rise < MIN_RELAX_RISE and self.headset_name != "fake":
+            # alpha didn't rise with eyes closed: the level would mean nothing. Keep the earlier calibration.
+            self.relax_failed = rise
+            self.say(f"Relax calibration didn't work: your alpha didn't rise with eyes closed (x{rise:.1f}). "
+                     "Check the band sits snugly behind your ears, keep your eyes closed until the two beeps, "
+                     "and try again." + (" Your earlier calibration is still in use." if self.relax else ""))
+            return
+        self.relax_failed = None
+        self.relax_rise = rise
         self.relax = meter
-        self._rec.note("relax_calibration", {"low": meter.low, "high": meter.high, "rise_x": self.relax_rise})
-        self._rec.event("relax_cal_end", f"rise_x={self.relax_rise:.2f}")
+        if rise < MIN_RELAX_RISE:
+            self.say("Simulated headset: its made-up signal can't close its eyes, so this calibration is kept "
+                     "anyway for trying the app.")
         tip = "" if self.relax_rise >= 1.2 else " (small - check the band sits snugly behind your ears)"
         self.say(f"Relax meter ready: your alpha rises x{self.relax_rise:.1f} with eyes closed{tip}.")
         self._save_calibration(self.headset_name)

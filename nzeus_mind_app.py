@@ -348,6 +348,10 @@ class App(ctk.CTk):
         self.configure(fg_color=BG)
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
+        # what the app just said (it used to go only to the log): dim for news, amber for problems
+        self.note = ctk.CTkLabel(self, text="", font=font(15), text_color=DIM, anchor="w", height=30)
+        self.note.grid(row=2, column=0, sticky="ew", padx=48, pady=(0, 8))
+        self.note_until = 0.0
 
         # calibration banner: shown above every page while you're asked to do something
         self.banner = ctk.CTkLabel(self, text="", font=font(20, "bold"), fg_color=AMBER, text_color=BG,
@@ -674,6 +678,15 @@ class App(ctk.CTk):
             b.pack_forget()
         for i, b in enumerate(([self.pause_btn] if show_pause else []) + [self.mini_btn, self.settings_btn]):
             b.pack(side="left", padx=(0 if i == 0 else 8, 0))
+
+    PROBLEM_WORDS = ("can't", "couldn't", "didn't work", "not available", "failed", "must be", "problem",
+                     "lost", "turn sending on first", "charge it")
+
+    def _show_note(self, text, now):
+        """Show what the app just said along the bottom for 6 s; amber when something went wrong."""
+        problem = any(w in text.lower() for w in self.PROBLEM_WORDS)
+        self.note.configure(text=text, text_color=AMBER if problem else DIM)
+        self.note_until = now + (10 if problem else 6)
 
     def _toggle_pause(self):
         self._set_gestures(not self.engine.gestures_enabled)
@@ -1059,6 +1072,34 @@ class App(ctk.CTk):
             tk.Frame.bind(b, "<space>", lambda e, b=b: b.invoke())
             tk.Frame.bind(b, "<FocusIn>", lambda e, b=b: b.configure(fg_color=TILE), "+")
             tk.Frame.bind(b, "<FocusOut>", lambda e, b=b: b.configure(fg_color=BG), "+")
+        self._follow_focus(self.gest_list)
+
+    def _follow_focus(self, frame):
+        """Tab to a control below (or above) the visible part of a scrolling list scrolls it into view, so the
+        keyboard focus never disappears off screen."""
+        def walk(w):
+            for child in w.winfo_children():
+                try:
+                    takes = str(tk.Misc.cget(child, "takefocus")) in ("1", "True")
+                except Exception:
+                    takes = False
+                if takes:
+                    tk.Misc.bind(child, "<FocusIn>", lambda e, c=child: self._scroll_into_view(frame, c), "+")
+                walk(child)
+        walk(frame)
+
+    def _scroll_into_view(self, frame, widget):
+        canvas = frame._parent_canvas
+        frame.update_idletasks()
+        total = max(1, frame.winfo_height())
+        y = widget.winfo_rooty() - frame.winfo_rooty()
+        bottom = y + widget.winfo_height()
+        top_frac, bottom_frac = canvas.yview()
+        view_top, view_bottom = top_frac * total, bottom_frac * total
+        if y < view_top + 10:
+            canvas.yview_moveto(max(0.0, (y - 30) / total))
+        elif bottom > view_bottom - 10:
+            canvas.yview_moveto(min(1.0, (bottom + 30 - (view_bottom - view_top)) / total))
 
     def _gesture_row(self, r, name, label_, hint, kind, action):
         names = ctk.CTkFrame(self.gest_list, fg_color=BG)
@@ -1432,6 +1473,14 @@ class App(ctk.CTk):
         built = {lab: n for n, lab, _ in BUILT_IN}
         first, second = self.combo_first.get(), self.combo_second.get()
         what = self.combo_action.get()
+        if first == second:
+            self.combo_msg.configure(text="Pick two different gestures.", text_color=AMBER)
+        elif what == "off":
+            self.combo_msg.configure(text="It does nothing yet: pick what it does under \"it does\" (or keep it off "
+                                          "if you only use it in other apps through Send to apps).",
+                                     text_color=AMBER)
+        else:
+            self.combo_msg.configure(text="")
         self._draw_cards(self.combo_canvas, [
             (built.get(first), first, "first", False),
             (built.get(second), second, f"then, within {self.combo_within.get()}", False),
@@ -1826,12 +1875,16 @@ class App(ctk.CTk):
         now = time.time()
         while not e.log.empty():
             line = e.log.get()
+            self._show_note(line.split("  ", 1)[-1], now)
             self.log_lines.append(line)
             self.log.configure(state="normal")
             self.log.insert("end", line + "\n")
             self.log.see("end")
             self.log.configure(state="disabled")
         connected = e.state in ("running", "calibrating")
+        if self.note_until and now > self.note_until:
+            self.note.configure(text="")
+            self.note_until = 0.0
 
         # header: status line + connect controls
         dot = {"disconnected": DIM, "connecting": AMBER, "running": GREEN, "calibrating": AMBER}[e.state]
@@ -1937,9 +1990,21 @@ class App(ctk.CTk):
                 self.relax_bar.create_rectangle(0, 0, self.relax_bar.winfo_width() * e.relax_score, 30, fill=col,
                                                 outline="")
                 tip = "" if e.relax_rise >= 1.2 else "  (small: check the band sits snugly behind your ears)"
-                self.relax_text.configure(text=f"your alpha rises x{e.relax_rise:.1f} with eyes closed{tip}")
+                if e.relax_failed is not None:            # a new try failed: say so, the earlier one is in use
+                    self.relax_text.configure(text=f"The last calibration didn't work (x{e.relax_failed:.1f}), so "
+                                                   f"your earlier one is still in use. Check the band sits snugly "
+                                                   f"behind your ears and try again.", text_color=AMBER)
+                else:
+                    self.relax_text.configure(text=f"your alpha rises x{e.relax_rise:.1f} with eyes closed{tip}",
+                                              text_color=DIM)
+            elif e.relax_failed is not None and e.state != "calibrating":
+                self.relax_big.configure(text="--", text_color=TEXT)
+                self.relax_text.configure(text=f"That calibration didn't work: your alpha didn't rise with eyes "
+                                               f"closed (x{e.relax_failed:.1f}). Check the band sits snugly behind "
+                                               f"your ears and press Calibrate again.", text_color=AMBER)
             else:
                 self.relax_big.configure(text="--", text_color=TEXT)
+                self.relax_text.configure(text_color=DIM)
                 self.relax_text.configure(text=f"calibrating… follow the bar at the top · {max(0, e.cal_total - (now - e.cal_start)):.0f} s left in all" if e.state == "calibrating"
                                           else "press Calibrate to start" if connected else "connect the headset first")
         elif self.current == "send":

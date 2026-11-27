@@ -349,6 +349,14 @@ The keyboard (type_hands_free.py, its own pygame window) uses the same tokens: b
 ### Hands-free start
 Everything a hands-free user needs after a helper's one-time setup: Settings > "Connect by itself when the app starts", bite and relax calibration saved for each headset (calibration file next to the settings), and a gesture action "open the keyboard" (card text "keyboard").
 
+### Messages line
+What the app says (it used to reach only the log) shows along the bottom of every page, 48 px in, body 15: dim for news ("Sent /nzeus/test 1 to 127.0.0.1:9000."), amber for problems ("Lights not available…", "Relax calibration didn't work…"), for 6 s (10 s for problems), then it clears. The line keeps its height when empty, so pages never jump.
+
+### Nothing that does nothing, silently
+- A relax calibration where alpha doesn't rise with eyes closed (under x1.0) fails: the earlier calibration stays in use, step 4 stays not done, and the relax page says so in amber with the fit tip. (The simulated headset keeps it, and says why.)
+- A combo set to "off" can be saved (it still goes to other apps), but the page says in amber that it does nothing yet.
+- Scrolling lists follow the keyboard focus: Tab to a row below the fold scrolls it into view.
+
 ### Pages fill the window (owner 2026-11-28)
 No page leaves a big empty black area. The pattern: explanations and controls in a left column (text wrapped at 430 px), and the page's live or visual thing filling the right.
 - **Relax:** the big number, bar, button and text left; right: "the last 2 minutes" graph on field ink, the line in the relax colours, a dashed line at 70 % labelled "above this for 3 s = eyes closed".

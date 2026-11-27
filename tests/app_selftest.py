@@ -54,6 +54,15 @@ def drive(app, folder):
     y0 = []
     sent0, opened = [], []
 
+    def bottom_btn():
+        add = app.gest_list.winfo_children()[-1]            # the row with "teach" and "make a combo"
+        return add.winfo_children()[-1]
+
+    def visible_in_list(w):
+        c = app.gest_list._parent_canvas
+        top, bottom = c.winfo_rooty(), c.winfo_rooty() + c.winfo_height()
+        return top <= w.winfo_rooty() and w.winfo_rooty() + w.winfo_height() <= bottom
+
     def remove_btn():
         cell = app.gest_rows["test combo"][3]
         return next(w for w in cell.winfo_children() if getattr(w, "cget", None) and
@@ -95,6 +104,8 @@ def drive(app, folder):
         ("teach shot",    lambda: True,                              lambda: shot("teach_name")),
         ("teach esc",     lambda: True,                              lambda: app._back()),
         ("esc to gest",   lambda: app.current == "gestures",         lambda: None),
+        ("focus bottom",  lambda: True,                              lambda: (app.focus_force(), bottom_btn().focus_set())),
+        ("scrolled to it", lambda: visible_in_list(bottom_btn()),   lambda: shot("gestures_focus_scrolled")),
         ("add combo",     lambda: True,                              lambda: (e.board.add_combo(
                                                                               Combo("test combo", "nod", "look-up")),
                                                                               app._build_gesture_rows())),
@@ -104,17 +115,22 @@ def drive(app, folder):
         ("remove twice",  lambda: True,                              lambda: remove_btn().invoke()),
         ("removed",       lambda: "test combo" not in e.board.combos, lambda: None),
         ("combo",         lambda: True,                              app._start_combo),
-        ("combo shot",    lambda: True,                              lambda: shot("combo")),
+        ("combo shot",    lambda: "does nothing yet" in app.combo_msg.cget("text"), lambda: shot("combo")),
         ("relax",         lambda: True,                              lambda: app.show("relax")),
         ("cal relax",     lambda: True,                              lambda: app.relax_cal.invoke()),
         ("relax eyes",    lambda: "CLOSED" in e.instruction,         lambda: shot("relax_calibrating")),
         ("relax ready",   lambda: e.state == "running" and e.relax_score is not None and len(app.relax_hist) >= 8, lambda: shot("relax")),
+        # a failed new try (as a real headset would report it): the page says so in amber
+        ("relax failed",  lambda: True,                              lambda: setattr(e, "relax_failed", 0.8)),
+        ("failed said",   lambda: "didn't work" in app.relax_text.cget("text"), lambda: shot("relax_failed_retry")),
+        ("failed clear",  lambda: True,                              lambda: setattr(e, "relax_failed", None)),
         ("heart",         lambda: True,                              lambda: app.show("heart")),
         ("heart shot",    lambda: True,                              lambda: shot("heart")),
         ("send",          lambda: True,                              lambda: app.show("send")),
         ("send on",       lambda: True,                              lambda: (app.osc_switch.select(), app._toggle_osc())),
         ("send test",     lambda: e.osc is not None,                 lambda: (sent0.append(e.osc.sent), app._osc_test())),
         ("test went",     lambda: e.osc.sent > sent0[0] and app.osc_big.cget("text") != "off", lambda: None),
+        ("note shows",    lambda: "/nzeus/test" in app.note.cget("text"), lambda: None),
         ("send shot",     lambda: True,                              lambda: shot("send")),
         # a gesture set to "open the keyboard" reaches the window (the real keyboard isn't started in a test)
         ("kb gesture",    lambda: True,                              lambda: (setattr(app, "_open_keyboard",

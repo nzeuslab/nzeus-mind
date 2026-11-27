@@ -271,6 +271,37 @@ def made_up_custom():
     e4.calibration_file = cal
     check("calibration: a damaged file just means calibrate again", e4.kept("muse-athena") == (None, None))
 
+    # a relax calibration where alpha doesn't rise with eyes closed is a failed one (real headsets)
+    import nzeus_mind.engine as engine_mod
+
+    class _Rec:
+        def note(self, *a): pass
+        def event(self, *a): pass
+
+    class _Hs:
+        sample_rate = 256
+
+    def relax_cal(rise, headset="muse-athena", before=None):
+        e = Engine(Path(tempfile.mkdtemp()) / "r.json")
+        e._hs, e._rec, e.headset_name, e.relax, e._relax_ch = _Hs(), _Rec(), headset, before, []
+        e._wait = lambda *a, **k: []
+        real = engine_mod.RelaxMeter.calibrate
+        engine_mod.RelaxMeter.calibrate = lambda self, o, c: rise
+        try:
+            e._calibrate_relax()
+        finally:
+            engine_mod.RelaxMeter.calibrate = real
+        return e
+    e = relax_cal(0.8)
+    check("relax: alpha falling = calibration failed, not used", e.relax is None and e.relax_failed == 0.8)
+    old_meter = RelaxMeter(256)
+    e = relax_cal(0.8, before=old_meter)
+    check("relax: a failed one keeps the earlier calibration", e.relax is old_meter)
+    e = relax_cal(1.3)
+    check("relax: alpha rising = calibrated", e.relax is not None and e.relax_failed is None and e.relax_rise == 1.3)
+    e = relax_cal(0.8, headset="fake")
+    check("relax: the simulated headset keeps it (it can't close its eyes)", e.relax is not None)
+
     # a gesture can open the hands-free keyboard (the window opens it)
     e = Engine(Path(tempfile.mkdtemp()) / "kb.json")
     e.set_gesture_action("look-up", "keyboard")
