@@ -357,6 +357,14 @@ What the app says (it used to reach only the log) shows along the bottom of ever
 - A combo set to "off" can be saved (it still goes to other apps), but the page says in amber that it does nothing yet.
 - Scrolling lists follow the keyboard focus: Tab to a row below the fold scrolls it into view.
 
+### Round 7 details (2026-11-28)
+- **Status line:** its words sit in a box of fixed width (760, scaled), with "gestures paused" right after them, so the heart and Connect / Disconnect never move when the words change.
+- **Brain tile on the wall:** band bars are slate (dim) with a 3 px cyan live edge and the share under each ("beta 42%"); the sensor dots are also said in words ("contact good", amber "2 sensors: press on").
+- **Relax graph:** the line is the relax colour lightened 35 % toward white (reads on field ink); the "above this for 3 s" label sits on its own field-ink patch, drawn over the line.
+- **Bite calibration:** the bite panel shows an amber progress bar and "calibrating · keep your jaw loose · 4 s". Disabled buttons are hairline-grey filled (visible on black and on tiles).
+- **Words:** "never" for a gesture that hasn't fired; multipliers as "1.3×"; app messages like "nod → beep", never shouted.
+- **Hands-free keyboard in Arabic:** every word on it follows the keyboard's language (hint, labels, help lines, counts, headband lost), right-aligned in the Arabic font; numbers are drawn as their own piece beside the words.
+
 ### Gestures page
 - "teach a head gesture" and "make a combo" (cyan outline buttons, full column width) sit in the left column under the "gestures on" switch, always on screen, not at the end of the scrolling list.
 - Every action menu is grouped, "off" first, with a line between groups: off | play / pause, next, previous, mute | lights, beep | pause / resume gestures, open the keyboard | record a shortcut…, open an app or website…, type text…

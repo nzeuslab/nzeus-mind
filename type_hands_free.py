@@ -66,6 +66,29 @@ BG, FIELD, TILE, TILE_HI, LINE = (0, 0, 0), (13, 17, 23), (22, 27, 34), (32, 40,
 TEXT, DIM = (255, 255, 255), (154, 164, 174)
 CYAN, CYAN_HI, CYAN_GLOW = (34, 211, 238), (103, 232, 249), (14, 58, 68)
 AMBER, RED = (240, 160, 32), (248, 81, 73)
+# the words on the keyboard window, in the keyboard's language (numbers are drawn beside them, never inside)
+WORDS = {
+    "en": {"hint": "tilt to move · nod or look up for rows · bite to type",
+           "where": "it types into the app in front",
+           "suggestions": "suggestions", "head": "your head", "bite": "your bite",
+           "typed": "keys typed", "rate": "a minute",
+           "help1": "tilt = move · nod / look up = row",
+           "help2": "bite = type · left = delete · right = space",
+           "sit": "Sit like you'll type and look at the middle", "sec": "s",
+           "lost": "headband lost", "lost2": "Is it on and charged? Trying to reconnect by itself.",
+           "title": "hands-free keyboard", "calibrating": "calibrating", "battery": "battery",
+           "typing_into": "typing into:", "open_app": "open the app to type in"},
+    "ar": {"hint": "ميّل راسك للتنقّل · نزّله أو ارفعه لتغيير الصف · عضّة للكتابة",
+           "where": "يكتب في التطبيق المفتوح قدامك",
+           "suggestions": "اقتراحات", "head": "راسك", "bite": "عضّتك",
+           "typed": "حرف مكتوب", "rate": "بالدقيقة",
+           "help1": "إمالة = تنقّل · نزول / رفع = صف",
+           "help2": "عضّة = كتابة · يسار بس = حذف · يمين بس = مسافة",
+           "sit": "اجلس مثل ما راح تكتب وطالع النص", "sec": "ث",
+           "lost": "انقطعت العصابة", "lost2": "هل هي شغّالة ومشحونة؟ نحاول نرجع نتصل تلقائياً.",
+           "title": "لوحة مفاتيح بدون يدين", "calibrating": "معايرة", "battery": "البطارية",
+           "typing_into": "يكتب في:", "open_app": "افتح التطبيق اللي تبي تكتب فيه"},
+}
 
 
 def copy_to_clipboard(text):
@@ -311,6 +334,26 @@ def run(args):
         f.set_script("Latn")
         f.set_direction(pygame.DIRECTION_LTR)
         return f
+    ar_s, ar_m, ar_l = arabic(17), arabic(20), arabic(32)
+
+    def word(key):
+        return WORDS[kb.lang][key]
+
+    def say_left(key, color, x, y, size="s", right=None, number=None):
+        """A label in the keyboard's language. English: left-aligned at x. Arabic: right-aligned at `right`.
+        A number goes in its own piece (before the words in English, to their left in Arabic)."""
+        if kb.lang == "ar" and right is not None:
+            f = {"s": ar_s, "m": ar_m, "l": ar_l}[size]
+            r = text(f, word(key), color, right, y, "topright")
+            if number is not None:
+                text({"s": mono_s, "m": mono_m, "l": mono_l}[size], number, color, r.left - int(6 * s), y, "topright")
+            return r
+        f = {"s": mono_s, "m": mono_m, "l": mono_l}[size]
+        return text(f, (f"{number} " if number is not None else "") + word(key), color, x, y)
+
+    def say_center(key, color, cx, y, size="m"):
+        f = ({"s": ar_s, "m": ar_m, "l": ar_l} if kb.lang == "ar" else {"s": mono_s, "m": mono_m, "l": mono_l})[size]
+        return text(f, word(key), color, cx, y, "midtop")
     sizes = (70, 66, 44) if args.wide else (46, 40, 30)
     ar_msg, ar_key, ar_small = (arabic(z) for z in sizes)
     en_msg, en_key, en_small = (english(z) for z in sizes)
@@ -410,6 +453,7 @@ def run(args):
             if result in ("type", "space", "delete", "word"):
                 typed += 1
             if result == "lang":
+                flash = ((-1, -1), 0.0)            # the other layout: don't blink whatever key is now in that spot
                 toast = ("ENGLISH" if kb.lang == "en" else "ARABIC", now)
                 if not args.demo:                                   # (test runs leave your setting alone)
                     settings = load_settings()
@@ -550,24 +594,29 @@ def run(args):
         name_r = text(mono_m, " mind", CYAN, name_r.right, int(11 * s))
         run_r = pygame.Rect(name_r.right + int(14 * s), int(10 * s), int(130 * s), int(28 * s))
         if calibrated:
-            text(mono_s, "hands-free keyboard", DIM, run_r.x, run_r.y + int(4 * s))
+            title_r = text(ar_s if kb.lang == "ar" else mono_s, word("title"), DIM, run_r.x, run_r.y + int(4 * s))
         else:                                                 # amber = do this now (like the app's banner)
             pygame.draw.rect(screen, AMBER, run_r)
-            text(mono_s, "calibrating", BG, run_r.centerx, run_r.y + int(4 * s), "midtop")
+            text(ar_s if kb.lang == "ar" else mono_s, word("calibrating"), BG, run_r.centerx, run_r.y + int(4 * s),
+                 "midtop")
         el = int(now - t_start)
         timer_r = text(mono_s, f"{el // 60:02d}:{el % 60:02d}", DIM, W - M, int(14 * s), "topright")
         if battery is not None:                               # battery %, amber when low, red almost empty
             bcol = {"low": AMBER, "empty": RED}.get(warn, DIM)
-            timer_r = text(mono_s, f"battery {battery:.0f}%", bcol, timer_r.left - int(14 * s), int(14 * s), "topright")
+            timer_r = text(mono_s, f"{battery:.0f}%", bcol, timer_r.left - int(14 * s), int(14 * s), "topright")
+            timer_r = text(ar_s if kb.lang == "ar" else mono_s, word("battery"), bcol, timer_r.left - int(6 * s),
+                           int(14 * s) - (int(3 * s) if kb.lang == "ar" else 0), "topright")
         if typer:                                             # which app the keys go to
             where = typer.target()
-            label_ = f"typing into: {where}" if where else "open the app to type in"
+            label_ = f"{word('typing_into')} {where}" if where and kb.lang == "en" else \
+                (where if where else word("open_app"))                # (Arabic: just the app's name)
             if calibrated:
-                run_r = pygame.Rect(run_r.x, run_r.y, mono_s.size("hands-free keyboard")[0], run_r.height)
+                run_r = pygame.Rect(run_r.x, run_r.y, title_r.width, run_r.height)
             room = timer_r.left - run_r.right - int(24 * s)
             while label_ and ui_s.size(label_)[0] > room:
                 label_ = label_[:-2]
-            text(ui_s, label_, TEXT if where else AMBER, run_r.right + int(12 * s), int(13 * s))
+            text(ui_s if (where or kb.lang == "en") else ar_s, label_, TEXT if where else AMBER,
+                 run_r.right + int(12 * s), int(13 * s))
 
         # message box
         pygame.draw.rect(screen, FIELD, box)
@@ -607,11 +656,9 @@ def run(args):
             cx_ = cursor_x - int(8 * s) if rtl else cursor_x + int(4 * s)
             pygame.draw.rect(screen, CYAN, (cx_, cy, int(4 * s), msg_line_h - int(12 * s)))
         if not kb.text:
-            text(mono_m, "tilt to move · nod or look up for rows · bite to type", DIM, box.centerx,
-                 box.centery - int(10 * s), "midtop")
+            say_center("hint", DIM, box.centerx, box.centery - int(10 * s))
             if typer:
-                text(mono_m, "it types into the app in front", DIM, box.centerx,
-                     box.centery + int(22 * s), "midtop")
+                say_center("where", DIM, box.centerx, box.centery + int(22 * s))
 
         # keyboard grid (row 0 = suggestions)
         key_rects = []
@@ -649,11 +696,11 @@ def run(args):
                     img = pygame.transform.smoothscale_by(img, (r.width - 8) / img.get_width())
                 screen.blit(img, img.get_rect(center=r.center))
             if ri == 0:
-                text(mono_s, "suggestions", DIM, M, top - int(22 * s))
+                say_left("suggestions", DIM, M, top - int(24 * s), right=W - M)
 
         # bottom: what your head and jaw are doing right now
         pygame.draw.rect(screen, TILE, pad)
-        text(mono_s, "your head", DIM, pad.x + int(10 * s), pad.y + int(6 * s))
+        say_left("head", DIM, pad.x + int(10 * s), pad.y + int(6 * s), right=pad.right - int(10 * s))
         cx, cy = pad.centerx, pad.centery + int(8 * s)
         pygame.draw.line(screen, LINE, (pad.x + 8, cy), (pad.right - 8, cy), 1)
         pygame.draw.line(screen, LINE, (cx, pad.y + 30), (cx, pad.bottom - 8), 1)
@@ -662,7 +709,7 @@ def run(args):
         pygame.draw.circle(screen, CYAN_GLOW, dot, int(16 * s))
         pygame.draw.circle(screen, CYAN, dot, int(10 * s))
         pygame.draw.rect(screen, TILE, meter)
-        text(mono_s, "your bite", DIM, meter.x + int(10 * s), meter.y + int(6 * s))
+        say_left("bite", DIM, meter.x + int(10 * s), meter.y + int(6 * s), right=meter.right - int(10 * s))
         ear = float(max(nums["emg_x"][0], nums["emg_x"][3]))
         fill = min(1.0, ear / (st.BITE_X * 1.5))
         bar = pygame.Rect(meter.x + int(10 * s), meter.y + int(30 * s), meter.width - int(20 * s), int(26 * s))
@@ -671,22 +718,29 @@ def run(args):
         lx = bar.x + int(bar.width * st.BITE_X / (st.BITE_X * 1.5))
         pygame.draw.line(screen, (255, 255, 255), (lx, bar.y - 4), (lx, bar.bottom + 4), 1)
         mins = max(1e-6, (now - t_start) / 60)
-        text(mono_s, f"{typed} key{'' if typed == 1 else 's'} typed · {typed / mins:.1f} a minute", DIM, meter.x + int(10 * s),
-             bar.bottom + int(10 * s))
-        text(mono_s, "tilt = move · nod / look up = row", TEXT, meter.x + int(10 * s), bar.bottom + int(34 * s))
-        text(mono_s, "bite = type · left only = delete · right only = space", TEXT, meter.x + int(10 * s),
-             bar.bottom + int(56 * s))
+        right = meter.right - int(10 * s)
+        if kb.lang == "en":
+            text(mono_s, f"{typed} key{'' if typed == 1 else 's'} typed · {typed / mins:.1f} a minute", DIM,
+                 meter.x + int(10 * s), bar.bottom + int(10 * s))
+        else:
+            r = say_left("typed", DIM, 0, bar.bottom + int(8 * s), right=right, number=str(typed))
+            say_left("rate", DIM, 0, bar.bottom + int(8 * s), right=r.left - int(40 * s), number=f"{typed / mins:.1f}")
+        help_size = "m" if kb.lang == "en" else "s"          # (the Arabic font runs wider)
+        say_left("help1", TEXT, meter.x + int(10 * s), bar.bottom + int(36 * s), size=help_size, right=right)
+        say_left("help2", TEXT, meter.x + int(10 * s), bar.bottom + int(64 * s), size=help_size, right=right)
         if not calibrated:
-            text(mono_m, f"Sit like you'll type and look at the middle: {max(0, CALIBRATE_S - (now - t_start)):.0f} s",
-                 AMBER,
-                 meter.x + int(10 * s), bar.bottom + int(86 * s))
+            left_s = f"{max(0, CALIBRATE_S - (now - t_start)):.0f} {word('sec')}"
+            if kb.lang == "en":
+                text(mono_m, f"{word('sit')}: {left_s}", AMBER, meter.x + int(10 * s), bar.bottom + int(96 * s))
+            else:
+                say_left("sit", AMBER, 0, bar.bottom + int(96 * s), size="m", right=right,
+                         number=f"{max(0, CALIBRATE_S - (now - t_start)):.0f}")
 
         if now - last_data > LOST_AFTER_S:   # no data: say so loudly instead of silently doing nothing
             lost = pygame.Rect(box.x, top + row_h, box.width, int(150 * s))
             pygame.draw.rect(screen, AMBER, lost)
-            text(mono_l, "headband lost", BG, lost.centerx, lost.y + int(26 * s), "midtop")
-            text(mono_m, "Is it on and charged? Trying to reconnect by itself.", BG, lost.centerx,
-                 lost.y + int(84 * s), "midtop")
+            say_center("lost", BG, lost.centerx, lost.y + int(26 * s), size="l")
+            say_center("lost2", BG, lost.centerx, lost.y + int(84 * s), size="m")
 
         if warn:                                               # battery banner along the bottom of the message box
             ban = pygame.Rect(box.x + 1, box.bottom - int(40 * s), box.width - 2, int(39 * s))

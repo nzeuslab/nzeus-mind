@@ -175,7 +175,7 @@ class Engine:
         try:
             self.board.set_action(gesture, spec)
             act = self.board.action(gesture)
-            self.say(f"{self.board.label(gesture)} will now: {act.label if act else 'do nothing'}")
+            self.say(f"{self.board.label(gesture)} will now: {describe(spec)}")
             return True
         except Exception as e:
             self.say(f"Can't use that: {e}")
@@ -356,7 +356,7 @@ class Engine:
         if rise < MIN_RELAX_RISE and self.headset_name != "fake":
             # alpha didn't rise with eyes closed: the level would mean nothing. Keep the earlier calibration.
             self.relax_failed = rise
-            self.say(f"Relax calibration didn't work: your alpha didn't rise with eyes closed (x{rise:.1f}). "
+            self.say(f"Relax calibration didn't work: your alpha didn't rise with eyes closed ({rise:.1f}×). "
                      "Check the band sits snugly behind your ears, keep your eyes closed until the two beeps, "
                      "and try again." + (" Your earlier calibration is still in use." if self.relax else ""))
             return
@@ -367,7 +367,7 @@ class Engine:
             self.say("Simulated headset: its made-up signal can't close its eyes, so this calibration is kept "
                      "anyway for trying the app.")
         tip = "" if self.relax_rise >= 1.2 else " (small - check the band sits snugly behind your ears)"
-        self.say(f"Relax meter ready: your alpha rises x{self.relax_rise:.1f} with eyes closed{tip}.")
+        self.say(f"Relax meter ready: your alpha rises {self.relax_rise:.1f}× with eyes closed{tip}.")
         self._save_calibration(self.headset_name)
 
     def _cancelled(self, what):
@@ -481,7 +481,7 @@ class Engine:
             if not self.teaching:
                 self.fired.append((now, self.board.label(n), self._what_it_does(n, act), self._app_in_front(n)))
             if act:
-                threading.Thread(target=self._do_action, args=(act, self.board.label(n).upper() + "!"),
+                threading.Thread(target=self._do_action, args=(act, self.board.label(n) + " →"),
                                  daemon=True).start()
 
     def pause_gesture(self):
@@ -499,8 +499,8 @@ class Engine:
             self._rec.event("action", "gestures on" if on else "gestures paused")
         self.fired.append((now, self.board.label(name), "resumed gestures" if on else "paused gestures", ""))
         threading.Thread(target=self._chime, args=(on,), daemon=True).start()
-        self.say(f"{self.board.label(name).upper()}! " + ("Gestures on." if on else
-                 "Gestures paused: only this gesture works until you do it again."))
+        self.say(f"{self.board.label(name)} → " + ("gestures on." if on else
+                 "gestures paused: only this gesture works until you do it again."))
 
     def _chime(self, on):
         for hz in ((520, 880) if on else (880, 520)):

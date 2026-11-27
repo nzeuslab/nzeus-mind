@@ -128,14 +128,20 @@ def gear_image(size=20, color=TEXT):
     return ctk.CTkImage(light_image=img, dark_image=img, size=(size, size))
 
 
+def lighten(hex_colour, k):
+    """The colour mixed k of the way to white (a line that has to read on a dark panel)."""
+    rgb = [int(hex_colour[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#%02x%02x%02x" % tuple(round(v + (255 - v) * k) for v in rgb)
+
+
 def relax_tile_color(score):
     return hex_color(blend(score, RELAX_TILE_STOPS))
 
 
 def ago(t):
-    """'just now', '20 s ago', '3 min ago' or '-'."""
+    """'just now', '20 s ago', '3 min ago' or 'never'."""
     if not t:
-        return "-"
+        return "never"
     s = time.time() - t
     return "just now" if s < 3 else f"{s:.0f} s ago" if s < 60 else f"{s / 60:.0f} min ago"
 
@@ -190,7 +196,7 @@ def enable(btn, on, primary=False):
     if on:
         btn.configure(state="normal", fg_color=CYAN if primary else TILE_HI, text_color=BG if primary else TEXT)
     else:
-        btn.configure(state="disabled", fg_color=TILE, text_color_disabled=DIM)
+        btn.configure(state="disabled", fg_color=LINE, text_color_disabled=DIM)   # visible on black and on tiles
 
 
 def option_menu(parent, values, command=None, width=260):
@@ -464,7 +470,7 @@ class App(ctk.CTk):
         ctk.CTkLabel(name, text="nzeus", font=font(76, "light"), text_color=TEXT).pack(side="left")
         ctk.CTkLabel(name, text=" mind", font=font(76, "light"), text_color=CYAN).pack(side="left")
         status = ctk.CTkFrame(top, fg_color=BG)
-        status.grid(row=1, column=0, sticky="w", padx=(4, 0))
+        status.grid(row=1, column=0, columnspan=3, sticky="w", padx=(4, 0))   # (spans: its fixed width never pushes the tools)
         self._status_line(status)
         # under them: the setup steps (left, until all done) and pause / mini bar (right)
         self.step_strip = ctk.CTkFrame(top, fg_color=BG)
@@ -546,9 +552,13 @@ class App(ctk.CTk):
     def _status_line(self, parent, bg=BG):
         self.status_dot = tk.Canvas(parent, width=12, height=12, bg=bg, highlightthickness=0)
         self.status_dot.pack(side="left", padx=(0, 8))
-        self.status = ctk.CTkLabel(parent, text="", font=font(16), text_color=DIM)
+        # the words live in a box of fixed width: whatever they say, the heart and Disconnect stay put
+        self.status_box = ctk.CTkFrame(parent, fg_color=bg, corner_radius=0, width=int(760 * UI_SCALE), height=46)
+        self.status_box.pack_propagate(False)
+        self.status_box.pack(side="left")
+        self.status = ctk.CTkLabel(self.status_box, text="", font=font(16), text_color=DIM, anchor="w")
         self.status.pack(side="left")
-        self.pause_note = ctk.CTkLabel(parent, text="gestures paused", font=font(16), text_color=AMBER)
+        self.pause_note = ctk.CTkLabel(self.status_box, text="gestures paused", font=font(16), text_color=AMBER)
         self.pause_shown = False
         # heart rate lives up here: a small drawn heart that beats at your rate + the bpm; click = heart page
         self.hr_box = ctk.CTkFrame(parent, fg_color=bg, cursor="hand2", corner_radius=0, border_width=0)
@@ -997,6 +1007,11 @@ class App(ctk.CTk):
             for i, q in enumerate(e.quality):                    # sensor dots, top right
                 x = w - 12 - (len(e.quality) - 1 - i) * 26
                 c.create_oval(x - 9, 2, x + 9, 20, fill=QUALITY_COL[q], outline="")
+            # the dots in words, so colour isn't the only clue (and it reads on camera)
+            busy = sum(q != "steady" for q in e.quality)
+            c.create_text(w - 12 - (len(e.quality) - 1) * 26 - 22, 11, anchor="e", font=font(13),
+                          text="contact good" if not busy else f"{busy} sensor{'s' if busy > 1 else ''}: press on",
+                          fill=DIM if not busy else AMBER)
         # band bars
         top = h - bars_h
         bw = (w - left) / len(BANDS)
@@ -1005,15 +1020,16 @@ class App(ctk.CTk):
             x0 = left + k * bw + 6
             x1 = left + (k + 1) * bw - 6
             bar_top = top + (bars_h - 22) * (1 - min(1.0, share * 2))    # 50 % fills the bar
-            c.create_rectangle(x0, top, x1, h - 22, fill=TILE, outline="")
+            floor = h - 28                           # room under the bars for the names (and their tails)
+            bar_top = top + (floor - top) * (1 - min(1.0, share * 2))
+            c.create_rectangle(x0, top, x1, floor, fill=TILE, outline="")
             if big:
-                c.create_rectangle(x0, bar_top, x1, h - 22, fill=CYAN, outline="")
-            else:                                   # quieter on the wall: cyan means "press" / "fired" there
-                c.create_rectangle(x0, bar_top, x1, h - 22, fill=CYAN_GLOW, outline="")
+                c.create_rectangle(x0, bar_top, x1, floor, fill=CYAN, outline="")
+            else:                                   # on the wall: slate bars (readable), a cyan live edge
+                c.create_rectangle(x0, bar_top, x1, floor, fill=DIM, outline="")
                 if share > 0.02:                    # (no cyan line along the floor of an empty bar)
-                    c.create_line(x0, bar_top + 1, x1, bar_top + 1, fill=CYAN, width=2)
-            txt = f"{name}  {share * 100:.0f}%" if big else name
-            c.create_text((x0 + x1) / 2, h - 10, text=txt, fill=DIM, font=font(13))
+                    c.create_line(x0, bar_top + 1, x1, bar_top + 1, fill=CYAN, width=3)
+            c.create_text((x0 + x1) / 2, h - 14, text=f"{name}  {share * 100:.0f}%", fill=DIM, font=font(13))
 
     # ---------- gestures ----------
     def _gestures_page(self):
@@ -1042,7 +1058,7 @@ class App(ctk.CTk):
         head = ctk.CTkFrame(side, fg_color=TILE, corner_radius=0)
         head.pack(fill="x", pady=(12, 0))
         ctk.CTkLabel(head, text="your head now", font=font(15), text_color=DIM).pack(anchor="w", padx=16, pady=(14, 6))
-        self.head_canvas = tk.Canvas(head, width=288, height=200, bg=FIELD, highlightthickness=0)
+        self.head_canvas = tk.Canvas(head, width=288, height=150, bg=FIELD, highlightthickness=0)
         self.head_canvas.pack(padx=16, pady=(0, 16))
 
         self.gest_switch = ctk.CTkSwitch(side, text="gestures on", font=font(16), progress_color=CYAN,
@@ -1563,7 +1579,10 @@ class App(ctk.CTk):
             c.create_line(left, y, w - 16, y, fill=TILE)
         y_on = bottom - EYES_ON * (bottom - top)
         c.create_line(left, y_on, w - 16, y_on, fill=LINE, dash=(6, 6))
-        c.create_text(w - 16, y_on - 4, text="above this for 3 s = eyes closed", anchor="se", fill=DIM, font=font(13))
+        c.create_text(w - 16, y_on - 6, text="above this for 3 s = eyes closed", anchor="se", fill=DIM,
+                      font=font(13), tags="label")
+        x0, y0, x1, y1 = c.bbox("label")
+        c.create_rectangle(x0 - 6, y0 - 2, x1 + 4, y1 + 2, fill=FIELD, outline="", tags="labelbg")
         c.create_text(left, bottom + 6, text="2 min ago", anchor="nw", fill=DIM, font=font(13))
         c.create_text(w - 16, bottom + 6, text="now", anchor="ne", fill=DIM, font=font(13))
         pts = [(t, v) for t, v in self.relax_hist if now - t <= 120]
@@ -1575,7 +1594,9 @@ class App(ctk.CTk):
             return
         xy = [(left + (w - 32) * (1 - (now - t) / 120), bottom - v * (bottom - top), v) for t, v in pts]
         for (x1, y1, v1), (x2, y2, _) in zip(xy, xy[1:]):
-            c.create_line(x1, y1, x2, y2, fill=relax_tile_color(v1), width=3)
+            c.create_line(x1, y1, x2, y2, fill=lighten(relax_tile_color(v1), 0.35), width=3)
+        c.tag_raise("labelbg")
+        c.tag_raise("label")
 
         # ---------- heart ----------
     def _heart_page(self):
@@ -1670,7 +1691,7 @@ class App(ctk.CTk):
                 ("/nzeus/relax", "float", "0-1 relax level (after calibrating)"),
                 ("/nzeus/heart", "float", "heart rate in bpm (when the pulse is clear)"),
                 ("/nzeus/bands", "5 floats", "share of delta, theta, alpha, beta, gamma (add up to 1)"),
-                ("/nzeus/head", "2 floats", "head tilt sideways and forward (g)"),
+                ("/nzeus/head", "2 floats", "head tilt sideways and forward (in g: 1 = gravity)"),
                 ("/nzeus/battery", "float", "battery %"),
                 ("/nzeus/test", "int", "1, when you press Send a test")]
         table = ctk.CTkFrame(body, fg_color=TILE, corner_radius=0)
@@ -1838,7 +1859,7 @@ class App(ctk.CTk):
         """Why we're not connected, when there's more to say than 'not connected'."""
         e = self.engine
         if self._kb_busy():
-            return "the hands-free keyboard is using the headset · " + \
+            return "the keyboard is using the headset · " + \
                    ("it comes back here when you close the keyboard" if self.kb_took else "close it to connect here")
         return ""                                  # (a failed connect shows on the brain tile: _error_note)
 
@@ -1923,7 +1944,7 @@ class App(ctk.CTk):
         paused = connected and not e.gestures_enabled
         if paused != self.pause_shown:            # (a flag: "is it on screen" is also False on other pages)
             self.pause_shown = paused
-            self.pause_note.pack(side="left", padx=(22, 0), after=self.conn_slot) if paused else self.pause_note.pack_forget()
+            self.pause_note.pack(side="left", padx=(22, 0), after=self.status) if paused else self.pause_note.pack_forget()
         self._check_keyboard()
         if e.keyboard_requested:
             e.keyboard_requested = False
@@ -2010,16 +2031,16 @@ class App(ctk.CTk):
                                                 outline="")
                 tip = "" if e.relax_rise >= 1.2 else "  (small: check the band sits snugly behind your ears)"
                 if e.relax_failed is not None:            # a new try failed: say so, the earlier one is in use
-                    self.relax_text.configure(text=f"The last calibration didn't work (x{e.relax_failed:.1f}), so "
+                    self.relax_text.configure(text=f"The last calibration didn't work ({e.relax_failed:.1f}×), so "
                                                    f"your earlier one is still in use. Check the band sits snugly "
                                                    f"behind your ears and try again.", text_color=AMBER)
                 else:
-                    self.relax_text.configure(text=f"your alpha rises x{e.relax_rise:.1f} with eyes closed{tip}",
+                    self.relax_text.configure(text=f"your alpha rises {e.relax_rise:.1f}× with eyes closed{tip}",
                                               text_color=DIM)
             elif e.relax_failed is not None and e.state != "calibrating":
                 self.relax_big.configure(text="--", text_color=TEXT)
                 self.relax_text.configure(text=f"That calibration didn't work: your alpha didn't rise with eyes "
-                                               f"closed (x{e.relax_failed:.1f}). Check the band sits snugly behind "
+                                               f"closed ({e.relax_failed:.1f}×). Check the band sits snugly behind "
                                                f"your ears and press Calibrate again.", text_color=AMBER)
             else:
                 self.relax_big.configure(text="--", text_color=TEXT)
@@ -2114,7 +2135,13 @@ class App(ctk.CTk):
             frac = min(1.0, e.strength / (THRESHOLD * 3))
             c.create_rectangle(0, 0, w * frac, 26, fill=RED if e.biting else CYAN, outline="")
             c.create_line(w / 3, 0, w / 3, 26, fill=TEXT, width=2)
-            self.bite_text.configure(text=f"x{e.strength:.1f}  (a bite crosses the line)  ·  {e.clicks} double bites")
+            self.bite_text.configure(text=f"bite {e.strength:.1f}× resting · a bite crosses the white line · "
+                                          f"{e.clicks} double bites")
+        elif e.state == "calibrating" and e.cal_what == "jaw":
+            done = min(1.0, (time.time() - e.cal_start) / e.cal_total)
+            c.create_rectangle(0, 0, w * done, 26, fill=AMBER, outline="")
+            self.bite_text.configure(text=f"calibrating · keep your jaw loose · "
+                                          f"{max(0, e.cal_total - (time.time() - e.cal_start)):.0f} s")
         else:
             self.bite_text.configure(text="calibrate to start" if connected else "connect the headset first")
         # head dot
