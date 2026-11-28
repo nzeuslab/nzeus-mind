@@ -369,6 +369,7 @@ What the app says (it used to reach only the log) shows along the bottom of ever
 - "teach a head gesture" and "make a combo" (cyan outline buttons, full column width) sit in the left column under the "gestures on" switch, always on screen, not at the end of the scrolling list.
 - Every action menu is grouped, "off" first, with a line between groups: off | play / pause, next, previous, mute | lights, beep | pause / resume gestures, open the keyboard | record a shortcut…, open an app or website…, type text…
 - A gesture's menu always shows what it really does, even when the action was changed somewhere else.
+- The list is ONE flat graphite box (owner 2026-11-28: "why not one bounding box"), no border, holding both sections ("built in", "yours"). Every row shares the box's columns, so they line up: the gesture's solid figure (64 px; white when it does something, slate when off) | light 28 name over its dim hint | the action menu (270 wide, field-ink, one shade darker than the box) and "never" / "14 s ago" | Remove on your own rows. While a record / open / type editor replaces the menu, "never" steps aside for it.
 
 ### Pages fill the window (owner 2026-11-28)
 No page leaves a big empty black area. The pattern: explanations and controls in a left column (text wrapped at 430 px), and the page's live or visual thing filling the right.

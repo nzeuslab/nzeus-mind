@@ -1091,21 +1091,28 @@ class App(ctk.CTk):
         for w in self.gest_list.winfo_children():
             w.destroy()
         self.gest_rows = {}
+        self.gest_pics = {}                       # name -> (its figure label, shown as on?)
+        # ONE graphite box for the whole list: every row shares its columns, so everything lines up
+        box = self.gest_box = ctk.CTkFrame(self.gest_list, fg_color=TILE, corner_radius=0)
+        box.grid(row=0, column=0, columnspan=5, sticky="ew")
+        box.grid_columnconfigure(3, weight=1)                       # spare room goes to the far right
         r = 0
         rows = self.engine.board.rows()
         for section in ("built in", "yours"):
             items = [x for x in rows if (x[3] == "built in") == (section == "built in")]
+            ctk.CTkLabel(box, text=section, font=font(15, "bold"), text_color=DIM, anchor="w"
+                         ).grid(row=r, column=0, columnspan=3, sticky="w", padx=18, pady=(16, 4))
+            r += 1
             if section == "yours" and not items:
-                ctk.CTkLabel(self.gest_list, text="Your own gestures show up here: teach a head movement, or "
-                                                  "combine two gestures into one (buttons on the left).",
+                ctk.CTkLabel(box, text="Your own gestures show up here: teach a head movement, or combine two "
+                                       "gestures into one (buttons on the left).",
                              font=font(15), text_color=DIM, anchor="w", justify="left", wraplength=520
-                             ).grid(row=r + 1, column=0, columnspan=3, sticky="w", pady=(6, 0))
-            ctk.CTkLabel(self.gest_list, text=section, font=font(15, "bold"), text_color=DIM, anchor="w"
-                         ).grid(row=r, column=0, sticky="w", pady=(10 if r else 0, 2))
-            r += 2
+                             ).grid(row=r, column=0, columnspan=4, sticky="w", padx=18, pady=(0, 16))
+                r += 1
             for name, label_, hint, kind, action in items:
                 self._gesture_row(r, name, label_, hint, kind, action)
                 r += 1
+        ctk.CTkFrame(box, fg_color=TILE, width=1, height=12).grid(row=r, column=0)   # a little room at the bottom
         self._follow_focus(self.gest_list)
 
     def _follow_focus(self, frame):
@@ -1135,19 +1142,38 @@ class App(ctk.CTk):
         elif bottom > view_bottom - 10:
             canvas.yview_moveto(min(1.0, (bottom + 30 - (view_bottom - view_top)) / total))
 
+    def _gesture_picture(self, name, on):
+        """The gesture's solid figure for its band: white when it does something, slate when it's off."""
+        from PIL import Image
+        key = ("band", name, on)
+        if key not in self._pictures:
+            px = int(64 * UI_SCALE)
+            img = gesture_picture(name, px * 2, TEXT if on else DIM).resize((px, px), Image.LANCZOS)
+            self._pictures[key] = ctk.CTkImage(light_image=img, dark_image=img, size=(px, px))
+        return self._pictures[key]
+
     def _gesture_row(self, r, name, label_, hint, kind, action):
-        names = ctk.CTkFrame(self.gest_list, fg_color=BG)
-        names.grid(row=r, column=0, sticky="w", pady=10, padx=(0, 24))
-        top = ctk.CTkFrame(names, fg_color=BG)
+        # a row of the one list box: figure | name + hint | menu + last fired (+ Remove)
+        box = self.gest_box
+        built = name in {n for n, _, _ in BUILT_IN}
+        pic = ctk.CTkLabel(box, text="", width=int(64 * UI_SCALE), height=int(64 * UI_SCALE),
+                           image=self._gesture_picture(name, action != "off") if built else None)
+        pic.grid(row=r, column=0, padx=(14, 14), pady=6)
+        if built:
+            self.gest_pics[name] = (pic, action != "off")
+        names = ctk.CTkFrame(box, fg_color=TILE)
+        names.grid(row=r, column=1, sticky="w", padx=(0, 24))
+        top = ctk.CTkFrame(names, fg_color=TILE)
         top.pack(anchor="w")
         title = ctk.CTkLabel(top, text=label_, font=font(28, "light"), text_color=TEXT)
         title.pack(side="left")
         ctk.CTkLabel(names, text=hint, font=font(13), text_color=DIM).pack(anchor="w")
 
-        cell = ctk.CTkFrame(self.gest_list, fg_color=BG)
-        cell.grid(row=r, column=1, sticky="w", pady=10)
+        cell = ctk.CTkFrame(box, fg_color=TILE)
+        cell.grid(row=r, column=2, sticky="w", padx=(0, 14))
         menu = grouped(option_menu(cell, ACTION_CHOICES, lambda choice, n=name: self._action_chosen(n, choice),
-                                   width=360))
+                                   width=270))                   # (room for Remove on your own rows)
+        menu.configure(fg_color=FIELD)                       # one shade darker than the band
         menu.set(action)
         menu.grid(row=0, column=0, sticky="w")
         last = ctk.CTkLabel(cell, text="-", font=font(15), text_color=DIM, width=70, anchor="w")
@@ -1166,7 +1192,8 @@ class App(ctk.CTk):
             menu.set(describe(self.engine.board.specs[name]))
             return
         menu.grid_remove()
-        box = ctk.CTkFrame(cell, fg_color=BG)
+        last.grid_remove()                        # (the editor needs its room; "never" comes back after)
+        box = ctk.CTkFrame(cell, fg_color=TILE)
         box.grid(row=0, column=0, sticky="w")
 
         def done(spec=None):
@@ -1178,10 +1205,11 @@ class App(ctk.CTk):
                 spec = None
             menu.set(describe(self.engine.board.specs[name]))
             menu.grid()
+            last.grid()
 
         if choice == RECORD:
             lab = ctk.CTkLabel(box, text="press the keys now…", font=font(16), fg_color=CYAN, text_color=BG,
-                               width=300, height=40, corner_radius=0)
+                               width=220, height=40, corner_radius=0)
             lab.pack(side="left")
             button(box, "Cancel", done, width=80).pack(side="left", padx=(8, 0))
             self.unbind("<Key-f>")
@@ -1195,7 +1223,7 @@ class App(ctk.CTk):
         else:
             ctk.CTkLabel(box, text="open:" if choice == OPEN else "type:", font=font(15), text_color=DIM
                          ).pack(side="left", padx=(0, 8))
-            field = entry(box, width=300, placeholder="https://… or notepad" if choice == OPEN else "On my way!")
+            field = entry(box, width=200, placeholder="https://… or notepad" if choice == OPEN else "On my way!")
             field.pack(side="left")
             field.focus_set()
             prefix = "open:" if choice == OPEN else "type:"
@@ -2162,6 +2190,9 @@ class App(ctk.CTk):
             want = describe(e.board.specs.get(name, "none"))    # the menu always shows what it really does
             if menu.winfo_ismapped() and menu.get() != want:
                 menu.set(want)
+            if name in self.gest_pics and self.gest_pics[name][1] != (want != "off"):
+                self.gest_pics[name][0].configure(image=self._gesture_picture(name, want != "off"))
+                self.gest_pics[name] = (self.gest_pics[name][0], want != "off")
             t = e.board.last.get(name)
             fresh = bool(t) and now - t < 3 and e.board.specs.get(name, "none") != "none"
             last.configure(text=ago(t), text_color=CYAN if fresh else DIM)
