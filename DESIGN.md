@@ -361,7 +361,9 @@ What the app says (it used to reach only the log) shows along the bottom of ever
 - **Status line:** its words sit in a box of fixed width (760, scaled), with "gestures paused" right after them, so the heart and Connect / Disconnect never move when the words change.
 - **Brain tile on the wall:** band bars are slate (dim) with a 3 px cyan live edge and the share under each ("beta 42%"); the sensor dots are also said in words ("contact good", amber "2 sensors: press on").
 - **Relax graph:** the line is the relax colour lightened 35 % toward white (reads on field ink); the "above this for 3 s" label sits on its own field-ink patch, drawn over the line.
-- **Bite calibration:** the bite panel shows an amber progress bar and "calibrating · keep your jaw loose · 4 s". Disabled buttons are hairline-grey filled (visible on black and on tiles).
+- **Bite calibration (owner 2026-11-28):** the calibrate button itself shows each step: amber "Relax your face and jaw 4 s" (with an amber progress bar), then amber "Now bite down once" while the live bar shows the bite, then green "Calibrated ✓" for 4 s (or amber "No bite seen: try again" after 10 s). Biting twice to test is not taken as a double-bite gesture. Disabled buttons are hairline-grey filled (visible on black and on tiles).
+- **Gestures page left column:** a fixed width (430, scaled). A live number changing width used to resize the column and shake the whole page.
+- **Hands-free keyboard start:** its window opens at once with "connecting the headband…" and a sliding cyan light; a failed connect says so in amber for 6 s. The app's keyboard page is two short lines; its button reads "Opening…", then "Keyboard open" (disabled) with how to come back.
 - **Words:** "never" for a gesture that hasn't fired; multipliers as "1.3×"; app messages like "nod → beep", never shouted.
 - **Hands-free keyboard in Arabic:** every word on it follows the keyboard's language (hint, labels, help lines, counts, headband lost), right-aligned in the Arabic font; numbers are drawn as their own piece beside the words.
 

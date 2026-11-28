@@ -39,6 +39,7 @@ HEART_EVERY = 1.0          # seconds between heart-rate readings
 OSC_EVERY = 0.1            # seconds between OSC messages
 VIEW_SENSORS = ["TP9", "AF7", "AF8", "TP10"]     # shown in the brain view (Muse); else the first 4
 JAW_CAL_SECONDS = 5
+BITE_CHECK_S = 10          # after the relax part: this long to do one test bite
 RELAX_CAL_SECONDS = 20
 MIN_RELAX_RISE = 1.0     # alpha with eyes closed must be at least this many times alpha with eyes open
 
@@ -58,6 +59,9 @@ class Engine:
         self.strength = 0.0
         self.biting = False
         self.clicks = 0
+        self.bite_check_until = 0.0       # after the relax part: waiting for one test bite until this time
+        self.bite_ok_at = 0.0             # when the test bite came (the window shows "calibrated" in green)
+        self.bite_missed_at = 0.0         # when the test bite didn't come in time
         self.last_action = ""
 
         # Relax meter
@@ -275,6 +279,7 @@ class Engine:
                 self._kept[headset] = (self.jaw, self.relax)
             self.jaw = self.relax = None
             self.relax_score, self.strength, self.battery = None, 0.0, None
+            self.bite_check_until = 0.0
             self.bands = self.waves = self.quality = self.heart = self.heart_wave = None
             self.head = (0.0, 0.0)
             self.state = "disconnected"
@@ -321,8 +326,11 @@ class Engine:
         det.calibrate(rest)
         self.jaw = det
         self._rec.event("jaw_cal_end", f"rest_level_uV={det.rest_level:.2f}")
-        self.say(f"Jaw switch ready (rest level {det.rest_level:.1f} uV). Now try a double bite.")
         self._save_calibration(self.headset_name)
+        # step 2: one test bite, so you SEE it work (the loop below watches for it)
+        self.bite_ok_at = self.bite_missed_at = 0.0
+        self.bite_check_until = time.time() + BITE_CHECK_S
+        self.say("Now bite down once to test it.")
         winsound.Beep(1000, 120)
 
     def _calibrate_relax(self):
@@ -394,18 +402,31 @@ class Engine:
             self._read()
             now = time.time()
 
-            listening = self.gestures_enabled or self.pause_gesture() is not None
+            checking = self.bite_check_until > now                # waiting for the test bite
+            listening = self.gestures_enabled or self.pause_gesture() is not None or checking
             if self.jaw and listening:
                 self.strength, events = self.jaw.update(self._hs.latest_eeg(self._jaw_ch, 1.0), now - t0)
                 self.biting = self.jaw.biting
                 self._rec.strength(self.strength, self.biting)
                 for e in events:
                     self._rec.event("click" if e == "double" else e, f"strength={self.strength:.2f}")
+                if checking and self.biting:                        # the test bite: calibrated
+                    self.bite_check_until, self.bite_ok_at = 0.0, now
+                    self._rec.event("jaw_check_ok", f"strength={self.strength:.2f}")
+                    self.say("Bite calibrated.")
+                    threading.Thread(target=winsound.Beep, args=(1500, 150), daemon=True).start()
+                if "double" in events and now - self.bite_ok_at < 3:
+                    events = [e for e in events if e != "double"]  # (biting twice to test isn't a gesture)
                 if "double" in events:
                     self.clicks += 1
                     if self.osc:
                         self.osc.send("/nzeus/click", self.clicks)
                     self._gesture("double-bite", now)
+
+            if self.bite_check_until and now > self.bite_check_until:   # no test bite came
+                self.bite_check_until, self.bite_missed_at = 0.0, now
+                self._rec.event("jaw_check_missed")
+                self.say("No bite seen. Bite a bit harder, or calibrate again.")
 
             motion = self._hs.motion(self._new) if self.has_motion else None
             if self._gestures:

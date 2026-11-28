@@ -191,6 +191,20 @@ def button(parent, text, command, primary=False, **kw):
     return keyboard_ready(b, lambda: b.invoke())
 
 
+def bite_step(e, now):
+    """Where the bite calibration is: 'relax' (5 s still), 'bite' (one test bite), 'done' (green for 4 s),
+    'missed' (no test bite came; amber for 6 s) or '' (not calibrating)."""
+    if e.state == "calibrating" and e.cal_what == "jaw":
+        return "relax"
+    if e.bite_check_until > now:
+        return "bite"
+    if now - e.bite_ok_at < 4:
+        return "done"
+    if now - e.bite_missed_at < 6:
+        return "missed"
+    return ""
+
+
 def enable(btn, on, primary=False):
     """A disabled button must look disabled: grey, not a bright button you can't press."""
     if on:
@@ -353,6 +367,7 @@ class App(ctk.CTk):
         self._strip_state = None                  # what the step strip / pause button show now (redraw on change)
         self._pause_state = None
         self.kb_proc = None                       # the hands-free keyboard, while it's open
+        self.kb_opening = False                   # Open was clicked; its window isn't started yet
         self.kb_took = False                      # it took the headset from us: connect again when it closes
         ctk.set_appearance_mode("dark")
         self.testing = testing                    # screenshot runs never change your saved settings
@@ -383,6 +398,7 @@ class App(ctk.CTk):
                                    corner_radius=0, height=52)
         self.banner_cancel = button(self.banner, "Cancel  (Esc)", self.engine_cancel, width=140, height=40)
         self.banner_cancel.place(relx=1.0, rely=0.5, x=-16, anchor="e")
+        self.banner_look = None                   # (text, colour, cancel shown?) the banner shows now
         self.pages = ctk.CTkFrame(self, fg_color=BG, corner_radius=0)
         self.pages.grid(row=1, column=0, sticky="nsew")
         self.pages.grid_columnconfigure(0, weight=1)
@@ -1037,8 +1053,9 @@ class App(ctk.CTk):
         body = page.body
         body.grid_columnconfigure(1, weight=1)
         body.grid_rowconfigure(0, weight=1)
-        side = ctk.CTkFrame(body, fg_color=BG, width=320)
+        side = ctk.CTkFrame(body, fg_color=BG, width=430)
         side.grid(row=0, column=0, sticky="nsw", padx=(0, 40))    # full height: it ends level with the list
+        side.pack_propagate(False)        # a FIXED width: a live number changing width shook the page (2026-11-28)
 
         # two readings, two panels (like tiles on the wall; impeccable 2026-11-28): bite, then your head
         bite = ctk.CTkFrame(side, fg_color=TILE, corner_radius=0)
@@ -1663,12 +1680,11 @@ class App(ctk.CTk):
         body.grid_rowconfigure(0, weight=1)
         left = ctk.CTkFrame(body, fg_color=BG)
         left.grid(row=0, column=0, sticky="nsw", padx=(0, 40))
-        ctk.CTkLabel(left, text="Type Arabic or English into any app with your head and jaw. The EN / عربي key "
-                                "switches language. It opens in its own window and takes over the headset. It types "
-                                "into the app in front, so open your chat or document first. To come back here, bite "
-                                "its close key twice (or press Esc): this app reconnects by itself.",
+        ctk.CTkLabel(left, text="Type Arabic or English into any app with your head and jaw.",
                      font=font(18), text_color=TEXT, wraplength=430, justify="left").pack(anchor="w")
-        self.kb_note = ctk.CTkLabel(left, text="", font=font(16), text_color=AMBER, wraplength=430, justify="left")
+        ctk.CTkLabel(left, text="It types into the app in front: click into your chat or document first.",
+                     font=font(16), text_color=DIM, wraplength=430, justify="left").pack(anchor="w", pady=(10, 0))
+        self.kb_note = ctk.CTkLabel(left, text="", font=font(16), text_color=DIM, wraplength=430, justify="left")
         self.kb_note.pack(anchor="w", pady=(16, 0))
         self.keyboard_btn = button(left, "Open the keyboard", self._open_keyboard, primary=True, width=240, height=50)
         self.keyboard_btn.pack(anchor="w", pady=(18, 0))
@@ -1850,11 +1866,10 @@ class App(ctk.CTk):
     def _open_keyboard(self):
         """Open the hands-free keyboard in its own window. A headset talks to one program at a time, so this
         window lets go of it first, by itself: no Disconnect click for someone who can't easily click."""
-        if self._kb_busy():
-            self.kb_note.configure(text="The keyboard is already open.", text_color=DIM)
+        if self._kb_busy() or self.kb_opening:
             return
+        self.kb_opening = True                       # (the button says "Opening…" until its window is up)
         if self.engine.state != "disconnected":
-            self.kb_note.configure(text="Handing the headset to the keyboard…", text_color=GREEN)
             self.kb_took = True
             self.engine.disconnect()
             self._keyboard_when_free(time.time())
@@ -1874,9 +1889,8 @@ class App(ctk.CTk):
         else:
             cmd = [sys.executable, str(Path(__file__).resolve().parent / "type_hands_free.py"), "--headset", self._kind()]
         self.kb_proc = subprocess.Popen(cmd)
-        self.kb_note.configure(text="Opening… it connects to the headset by itself (about 15 s). "
-                                    "When you close it, this window connects again.", text_color=GREEN)
-        self.engine.say("Opening the hands-free keyboard (it connects to the headset by itself).")
+        self.kb_opening = False
+        self.engine.say("Opening the hands-free keyboard.")
 
     def _kb_busy(self):
         return self.kb_proc is not None and self.kb_proc.poll() is None
@@ -1886,7 +1900,6 @@ class App(ctk.CTk):
         if self.kb_proc is None or self._kb_busy():
             return
         self.kb_proc = None
-        self.kb_note.configure(text="")
         if self.kb_took and self.engine.state == "disconnected":
             self.kb_took = False
             self.engine.say("Keyboard closed: connecting to the headset again.")
@@ -2014,12 +2027,27 @@ class App(ctk.CTk):
             else:
                 self.m_heart.show("--", "heart bpm" if not connected else "no heart sensor", color=TILE)
 
-        # banner while calibrating
+        # banner while calibrating, then the bite calibration's test bite: amber "bite", then green "calibrated"
+        step = bite_step(e, time.time())
         if e.state == "calibrating" and e.instruction:
-            self.banner.configure(text=e.instruction)
-            self.banner.grid(row=0, column=0, columnspan=2, sticky="ew")
+            look = (e.instruction, AMBER, True)
+        elif step in ("bite", "done", "missed"):
+            look = ({"bite": "Now bite down once", "done": "Bite calibrated ✓",
+                     "missed": "No bite seen. Bite a bit harder, or calibrate again."}[step],
+                    GREEN if step == "done" else AMBER, False)
         else:
-            self.banner.grid_remove()
+            look = None
+        if look != self.banner_look:                  # (only when it changes: a redraw every tick flickers)
+            self.banner_look = look
+            if look:
+                self.banner.configure(text=look[0], fg_color=look[1])
+                if look[2]:
+                    self.banner_cancel.place(relx=1.0, rely=0.5, x=-16, anchor="e")
+                else:
+                    self.banner_cancel.place_forget()     # (nothing to cancel during the test bite)
+                self.banner.grid(row=0, column=0, columnspan=2, sticky="ew")
+            else:
+                self.banner.grid_remove()
 
         # ----- tiles (setup hints until each is ready) -----
         if self.current == "home":
@@ -2107,9 +2135,20 @@ class App(ctk.CTk):
                 "connect the headset first" if not connected else
                 "this headset has no heart sensor" if not e.has_heart else
                 "looking for a clear pulse: sit still for 10 s")
-        elif self.current == "keyboard" and connected and not self.kb_note.cget("text"):
-            self.kb_note.configure(text="This window lets go of the headset when you open the keyboard.",
-                                   text_color=DIM)
+        elif self.current == "keyboard":
+            # the button says what's really happening; the note only says how to come back
+            if self.kb_opening:
+                enable(self.keyboard_btn, False)
+                self.keyboard_btn.configure(text="Opening…")
+                self.kb_note.configure(text="")
+            elif self._kb_busy():
+                enable(self.keyboard_btn, False)
+                self.keyboard_btn.configure(text="Keyboard open")
+                self.kb_note.configure(text="Bite its close key twice (or press Esc) to come back here.")
+            else:
+                enable(self.keyboard_btn, True, primary=True)
+                self.keyboard_btn.configure(text="Open the keyboard")
+                self.kb_note.configure(text="")
         self.after(100, self._refresh)
 
     def _draw_keys(self):
@@ -2162,23 +2201,35 @@ class App(ctk.CTk):
                                                     button_hover_color=LINE if overflow else BG)
         except (AttributeError, tk.TclError):
             pass
-        enable(self.jaw_cal, e.state == "running", primary=e.jaw is None)
-        self.jaw_cal.configure(text=f"{'Calibrate' if e.jaw is None else 'Recalibrate'} bite  {JAW_CAL_SECONDS} s")
+        # the button shows each step of the bite calibration: yellow relax -> yellow bite -> green done
+        step = bite_step(e, now)
+        if step == "missed":                                  # amber, and you can click it to try again
+            self.jaw_cal.configure(state="normal", fg_color=AMBER, text_color=BG,
+                                   text="No bite seen: calibrate again")
+        elif step:
+            left_s = max(0, e.cal_total - (time.time() - e.cal_start)) if step == "relax" else 0
+            self.jaw_cal.configure(
+                state="disabled", fg_color=GREEN if step == "done" else AMBER, text_color_disabled=BG,
+                text={"relax": f"Relax your face and jaw  {left_s:.0f} s", "bite": "Now bite down once",
+                      "done": "Calibrated ✓"}[step])
+        else:
+            enable(self.jaw_cal, e.state == "running", primary=e.jaw is None)
+            self.jaw_cal.configure(text=f"{'Calibrate' if e.jaw is None else 'Recalibrate'} bite  {JAW_CAL_SECONDS} s")
         # bite meter: the line is the click threshold; the bar is full at 3x it
         c = self.bite_canvas
         c.delete("all")
         w = c.winfo_width()
-        if connected and e.jaw:
+        if step == "relax":
+            done = min(1.0, (time.time() - e.cal_start) / e.cal_total)
+            c.create_rectangle(0, 0, w * done, 26, fill=AMBER, outline="")
+            self.bite_text.configure(text="keep still: this is your resting level")
+        elif connected and e.jaw:
             frac = min(1.0, e.strength / (THRESHOLD * 3))
             c.create_rectangle(0, 0, w * frac, 26, fill=RED if e.biting else CYAN, outline="")
             c.create_line(w / 3, 0, w / 3, 26, fill=TEXT, width=2)
-            self.bite_text.configure(text=f"bite {e.strength:.1f}× resting · a bite crosses the white line · "
-                                          f"{e.clicks} double bites")
-        elif e.state == "calibrating" and e.cal_what == "jaw":
-            done = min(1.0, (time.time() - e.cal_start) / e.cal_total)
-            c.create_rectangle(0, 0, w * done, 26, fill=AMBER, outline="")
-            self.bite_text.configure(text=f"calibrating · keep your jaw loose · "
-                                          f"{max(0, e.cal_total - (time.time() - e.cal_start)):.0f} s")
+            self.bite_text.configure(text="bite until the bar crosses the white line" if step == "bite" else
+                                     f"bite {e.strength:.1f}× resting · a bite crosses the white line · "
+                                     f"{e.clicks} double bites")
         else:
             self.bite_text.configure(text="calibrate to start" if connected else "connect the headset first")
         # head dot

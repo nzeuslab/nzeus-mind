@@ -84,7 +84,10 @@ WORDS = {
            "still": "Now keep your head still for a moment",
            "lost": "headband lost", "lost2": "Is it on and charged? Trying to reconnect by itself.",
            "title": "hands-free keyboard", "calibrating": "calibrating", "battery": "battery",
-           "typing_into": "typing into:", "open_app": "open the app to type in"},
+           "typing_into": "typing into:", "open_app": "open the app to type in",
+           "connecting": "connecting the headband…", "connecting2": "switch it on if it's off",
+           "no_connect": "couldn't connect", "no_connect2": "Is the headband on and charged?",
+           "no_motion": "this headset has no motion sensor"},
     "ar": {"hint": "ميّل راسك للتنقّل · نزّله أو ارفعه لتغيير الصف · عضّة للكتابة",
            "where": "يكتب في التطبيق المفتوح قدامك",
            "suggestions": "اقتراحات", "head": "راسك", "bite": "عضّتك",
@@ -95,7 +98,10 @@ WORDS = {
            "still": "الحين خلّ راسك ثابت لحظة",
            "lost": "انقطعت العصابة", "lost2": "هل هي شغّالة ومشحونة؟ نحاول نرجع نتصل تلقائياً.",
            "title": "لوحة مفاتيح بدون يدين", "calibrating": "معايرة", "battery": "البطارية",
-           "typing_into": "يكتب في:", "open_app": "افتح التطبيق اللي تبي تكتب فيه"},
+           "typing_into": "يكتب في:", "open_app": "افتح التطبيق اللي تبي تكتب فيه",
+           "connecting": "نتصل بالعصابة…", "connecting2": "شغّلها إذا كانت طافية",
+           "no_connect": "ما قدرنا نتصل", "no_connect2": "هل العصابة شغّالة ومشحونة؟",
+           "no_motion": "هذي السماعة ما فيها حساس حركة"},
 }
 
 
@@ -335,29 +341,35 @@ def run(args):
     from nzeus_mind.device import Headset
     from nzeus_mind.recorder import SessionRecorder
 
-    if args.headset != "fake" and not st.wait_for_headband(kind=args.headset):
-        return
-    hs = Headset(args.headset)
-    print("Connecting the headband (Bluetooth)...")
-    for attempt in range(1, 4):
+    def connect_headset(result):
+        """Find + connect the headband. Runs in the background while the window shows 'connecting'
+        (Windows refuses a Bluetooth scan from the window's own thread). Fills result['hs'] or result['why']."""
         try:
-            hs.connect()
-            break
-        except Exception as e:
-            print(f"  try {attempt}/3 failed: {e}")
-            hs.close()
-            if attempt == 3:
-                print("Couldn't connect.")
+            if args.headset != "fake" and not st.wait_for_headband(kind=args.headset):
+                result["why"] = "no_connect"
                 return
-            time.sleep(3)
             hs = Headset(args.headset)
-    if not hs.has_motion:
-        print(f"The hands-free keyboard moves with head tilts, and the {hs.kind} has no motion sensor.")
-        hs.close()
-        return
-    names = hs.pick_channels(["TP9", "AF7", "AF8", "TP10"]) or hs.eeg_names[:4]
-    fs = hs.sample_rate
-    rec = SessionRecorder("keyboard", hs, settings={"channels": names, "calibrate_s": CALIBRATE_S})
+            print("Connecting the headband (Bluetooth)...")
+            for attempt in range(1, 4):
+                try:
+                    hs.connect()
+                    break
+                except Exception as e:
+                    print(f"  try {attempt}/3 failed: {e}")
+                    hs.close()
+                    if attempt == 3:
+                        result["why"] = "no_connect"
+                        return
+                    time.sleep(3)
+                    hs = Headset(args.headset)
+            if not hs.has_motion:
+                hs.close()
+                result["why"] = "no_motion"
+                return
+            result["hs"] = hs
+        except Exception as e:                        # (never leave the window waiting forever)
+            print(f"Couldn't connect: {e}")
+            result["why"] = "no_connect"
 
     W, H = args.size
     pygame.init()
@@ -423,6 +435,50 @@ def run(args):
     def say_center(key, color, cx, y, size="m"):
         f = ({"s": ar_s, "m": ar_m, "l": ar_l} if kb.lang == "ar" else {"s": mono_s, "m": mono_m, "l": mono_l})[size]
         return text(f, word(key), color, cx, y, "midtop")
+
+    def text(f, msg, color, x, y, anchor="topleft"):
+        img = f.render(msg, True, color)
+        r = img.get_rect(**{anchor: (x, y)})
+        screen.blit(img, r)
+        return r
+
+    # ----- connect, with the window already up (it used to appear only after 5-20 s of nothing) -----
+    kb = Keyboard(lang=args.lang)
+    result = {}
+    threading.Thread(target=connect_headset, args=(result,), daemon=True).start()
+    t_wait = time.time()
+    while "hs" not in result and "why" not in result:
+        for e in pygame.event.get():
+            if e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE):
+                return
+        screen.fill(BG)
+        say_center("connecting", TEXT, W // 2, H // 2 - int(60 * s), size="l")
+        say_center("connecting2", DIM, W // 2, H // 2, size="m")
+        # a small sliding light, so you can see it's working (not frozen)
+        bar = pygame.Rect(W // 2 - int(120 * s), H // 2 + int(60 * s), int(240 * s), int(4 * s))
+        pygame.draw.rect(screen, TILE, bar)
+        k = ((time.time() - t_wait) / 1.6) % 1.0
+        pygame.draw.rect(screen, CYAN, (bar.x + int((bar.width - bar.width // 4) * k), bar.y,
+                                        bar.width // 4, bar.height))
+        pygame.display.flip()
+        pygame.time.wait(33)
+    if "hs" not in result:                           # say why on screen, then go back to NZEUS Mind
+        t_fail = time.time()
+        while time.time() - t_fail < 6:
+            for e in pygame.event.get():
+                if e.type == pygame.QUIT or e.type == pygame.KEYDOWN:
+                    return
+            screen.fill(BG)
+            say_center(result["why"], AMBER, W // 2, H // 2 - int(60 * s), size="l")
+            if result["why"] == "no_connect":
+                say_center("no_connect2", TEXT, W // 2, H // 2, size="m")
+            pygame.display.flip()
+            pygame.time.wait(50)
+        return
+    hs = result["hs"]
+    names = hs.pick_channels(["TP9", "AF7", "AF8", "TP10"]) or hs.eeg_names[:4]
+    fs = hs.sample_rate
+    rec = SessionRecorder("keyboard", hs, settings={"channels": names, "calibrate_s": CALIBRATE_S})
     sizes = (70, 66, 44) if args.wide else (46, 40, 30)
     ar_msg, ar_key, ar_small = (arabic(z) for z in sizes)
     en_msg, en_key, en_small = (english(z) for z in sizes)
@@ -471,7 +527,6 @@ def run(args):
 
     live = st.Live(fs)
     head_in = HeadInput(live)
-    kb = Keyboard(lang=args.lang)
     motion_buf = deque(maxlen=60)
     cal = Calibration(wait_for_still=args.headset != "fake")
     t_start = time.time()
@@ -487,12 +542,6 @@ def run(args):
     typed = 0
     shots = 0
     clock = pygame.time.Clock()
-
-    def text(f, msg, color, x, y, anchor="topleft"):
-        img = f.render(msg, True, color)
-        r = img.get_rect(**{anchor: (x, y)})
-        screen.blit(img, r)
-        return r
 
     def do(action, now):
         nonlocal flash, toast, typed, running

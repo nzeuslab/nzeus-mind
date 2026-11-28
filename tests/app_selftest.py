@@ -30,7 +30,8 @@ def grab_window(app, path, corner=(20, 20)):
     r, g, b = img.convert("RGB").getpixel(corner)[:3]
     black = max(r, g, b) < 30
     amber = abs(r - 240) < 30 and abs(g - 160) < 30 and b < 80          # the "calibrating" bar
-    if not (black or amber):
+    green = abs(r - 63) < 30 and abs(g - 185) < 30 and abs(b - 80) < 30  # the "bite calibrated" bar
+    if not (black or amber or green):
         raise RuntimeError(f"screenshot {path} doesn't show the app (another window was in front); not saved")
     if img.convert("L").getextrema()[1] < 40:              # all black: the screen was off or locked
         raise RuntimeError(f"screenshot {path} is all black (screen off?); not saved")
@@ -98,8 +99,12 @@ def drive(app, folder):
         ("esc cancels",   lambda: True,                              lambda: app._back()),
         ("cancelled",     lambda: e.state == "running" and e.jaw is None and app.current == "gestures", lambda: None),
         ("cal jaw",       lambda: True,                              lambda: app.jaw_cal.invoke()),
-        ("calibrating",   lambda: e.state == "calibrating" and "calibrating" in app.bite_text.cget("text"),
+        ("calibrating",   lambda: e.state == "calibrating" and "Relax your face" in app.jaw_cal.cget("text"),
                                                                      lambda: shot("gestures_calibrating")),
+        # after the relax part: amber "bite once" on the banner AND the button (owner 2026-11-28)
+        ("bite asked",    lambda: e.state == "running" and e.jaw and app.banner_look is not None
+                                  and app.banner_look[0] == "Now bite down once"
+                                  and app.jaw_cal.cget("text") == "Now bite down once", lambda: None),
         ("jaw ready",     lambda: e.state == "running" and e.jaw,    lambda: (e.set_gesture_action("nod", "beep"),
                                                                               e._gesture("nod", time.time()))),
         ("gestures shot", lambda: app.gest_rows["nod"][1].get() == "beep", lambda: shot("gestures")),
