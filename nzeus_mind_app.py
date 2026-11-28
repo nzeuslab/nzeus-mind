@@ -21,6 +21,7 @@ import tkinter.font as tkfont
 from pathlib import Path
 
 import customtkinter as ctk
+import numpy as np
 
 from nzeus_mind.actions import describe, keys_from_tk
 from nzeus_mind.brain import BANDS
@@ -61,6 +62,9 @@ VIOLET = "#a78bfa"
 # the 4 brain-wave lanes: cyan, violet, white, slate (green / amber / red mean contact quality on the dots)
 WAVE_COLS = [CYAN, VIOLET, TEXT, DIM]
 QUALITY_COL = {"steady": GREEN, "busy": AMBER, "noisy": RED, "flat": RED}
+WAVE_VIEW_S = 4.0       # seconds of brain wave on screen
+WAVE_LAG = 0.25         # the waves run this far behind, so the headband's bursts never leave a gap at the end
+WAVE_FRAME_MS = 25      # ~30 frames a second (Windows timers tick every 15.6 ms: 25 gives ~32): the waves glide instead of jumping (owner 2026-11-29: "it lagged")
 LABEL_TO_KIND = {label(k): k for k in HEADSETS}     # the drop-down shows names, the code uses short keys
 
 # what a gesture can do (shown in each gesture's drop-down; the last three ask for more)
@@ -430,6 +434,9 @@ class App(ctk.CTk):
         self.bind("<Key-m>", lambda e: self._mark("missed"))
         self.protocol("WM_DELETE_WINDOW", self._close)
         self.after(100, self._refresh)
+        self.wave_end = None                # the time at the right edge of the waves (moves at real speed)
+        self.wave_frame_at = time.time()
+        self.after(WAVE_FRAME_MS, self._animate_brain)
 
     # ================= pages =================
 
@@ -690,9 +697,10 @@ class App(ctk.CTk):
 
     def _update_steps(self, connected):
         e = self.engine
-        if connected and self.current == "brain" and e.quality:
+        quality = e.quality                       # (one copy: the engine thread may clear it any moment)
+        if connected and self.current == "brain" and quality:
             self.seen_signal = True
-        steady = bool(e.quality) and sum(q == "steady" for q in e.quality) >= len(e.quality) / 2
+        steady = bool(quality) and sum(q == "steady" for q in quality) >= len(quality) / 2
         kept_jaw, kept_relax = e.kept(self._kind())
         done = [connected, connected and (self.seen_signal or steady), (e.jaw or kept_jaw) is not None,
                 (e.relax or kept_relax) is not None]
@@ -988,12 +996,37 @@ class App(ctk.CTk):
                      font=font(15), text_color=DIM, wraplength=640, justify="left", anchor="w"
                      ).grid(row=1, column=0, sticky="w", pady=(14, 0))
 
+    def _animate_brain(self):
+        """Redraw the brain waves ~30 times a second. The headband's data comes in bursts and the engine
+        hands over new waves 10 times a second, so the screen keeps its own clock: it runs at real speed
+        and gently follows the newest data. The waves slide smoothly instead of jumping."""
+        now = time.time()
+        waves_at = self.engine.waves_at           # (one copy: the engine thread may clear it any moment)
+        target = waves_at - WAVE_LAG if waves_at else None
+        if target is None:
+            self.wave_end = None
+        elif self.wave_end is None or abs(target - self.wave_end) > 1.0:     # first waves, or a long hiccup
+            self.wave_end = target
+        else:
+            self.wave_end += now - self.wave_frame_at                           # real time passes...
+            self.wave_end += 0.05 * (target - self.wave_end)                    # ...nudged toward the data
+        self.wave_frame_at = now
+        try:
+            if self.current == "home":
+                self._draw_brain(self.brain_canvas, big=False)
+            elif self.current == "brain":
+                self._draw_brain(self.brain_big, big=True)
+        finally:                                  # one bad frame must never stop the waves for good
+            self.after(WAVE_FRAME_MS, self._animate_brain)
+
     def _draw_brain(self, c, big):
         """Waves, band bars and one dot per sensor; or what to do when there's nothing to show yet."""
         c.delete("all")
         w, h = max(c.winfo_width(), 50), max(c.winfo_height(), 50)
         e = self.engine
-        if e.waves is None or e.bands is None:
+        # take one copy of everything first: the engine thread can swap or clear them mid-frame (disconnect)
+        waves, bands, quality, waves_at = e.waves, e.bands, e.quality, e.waves_at
+        if waves is None or bands is None or waves_at is None:
             if not big and e.state == "disconnected":
                 if self._kb_busy():                 # the Connect button steps aside; say where the headset is
                     c.create_text(w / 2, h / 2, text="the keyboard is using the headset", fill=DIM,
@@ -1006,36 +1039,41 @@ class App(ctk.CTk):
         bars_h = h * (0.32 if big else 0.30)
         wave_h = h - bars_h - (34 if big else 24)
         names = e.view_names
-        n = len(e.waves)
+        n = len(waves)
         lane = wave_h / max(n, 1)
         left = 110 if big else 0
-        for i, wave in enumerate(e.waves):
+        points = waves.shape[1]
+        # each point's time: the newest was taken at waves_at, the rest 1/100 s apart going back
+        times = waves_at - (points - 1 - np.arange(points)) / 100.0
+        end = self.wave_end if self.wave_end is not None else times[-1]
+        xs = left + (w - left) * (times - (end - WAVE_VIEW_S)) / WAVE_VIEW_S
+        on_screen = (xs >= left - 2) & (xs <= w + 2)
+        for i, wave in enumerate(waves):
             mid = lane * (i + 0.5)
             scale = lane * 0.42 / max(30.0, float(abs(wave).max()))     # each lane fits its own wave
-            pts = []
-            for j, v in enumerate(wave):
-                pts += [left + (w - left) * j / (len(wave) - 1), mid - v * scale]
-            c.create_line(*pts, fill=WAVE_COLS[i % 4], width=2 if big else 1.6, smooth=False)
+            pts = np.column_stack([xs[on_screen], mid - wave[on_screen] * scale]).ravel().tolist()
+            if len(pts) >= 4:
+                c.create_line(*pts, fill=WAVE_COLS[i % 4], width=2 if big else 1.6, smooth=False)
             if big:
-                q = (e.quality or ["steady"] * n)[i]
+                q = (quality or ["steady"] * n)[i]
                 c.create_oval(0, mid - 6, 12, mid + 6, fill=QUALITY_COL[q], outline="")
                 c.create_text(22, mid - 9, text=names[i] if i < len(names) else f"ch{i + 1}", anchor="w",
                               fill=TEXT, font=font(14))
                 c.create_text(22, mid + 11, text=q, anchor="w", fill=DIM, font=font(12))
-        if not big and e.quality:
-            for i, q in enumerate(e.quality):                    # sensor dots, top right
-                x = w - 12 - (len(e.quality) - 1 - i) * 26
+        if not big and quality:
+            for i, q in enumerate(quality):                      # sensor dots, top right
+                x = w - 12 - (len(quality) - 1 - i) * 26
                 c.create_oval(x - 9, 2, x + 9, 20, fill=QUALITY_COL[q], outline="")
             # the dots in words, so colour isn't the only clue (and it reads on camera)
-            busy = sum(q != "steady" for q in e.quality)
-            c.create_text(w - 12 - (len(e.quality) - 1) * 26 - 22, 11, anchor="e", font=font(13),
+            busy = sum(q != "steady" for q in quality)
+            c.create_text(w - 12 - (len(quality) - 1) * 26 - 22, 11, anchor="e", font=font(13),
                           text="contact good" if not busy else f"{busy} sensor{'s' if busy > 1 else ''}: press on",
                           fill=DIM if not busy else AMBER)
         # band bars
         top = h - bars_h
         bw = (w - left) / len(BANDS)
         for k, (name, lo, hi) in enumerate(BANDS):
-            share = e.bands.get(name, 0)
+            share = bands.get(name, 0)
             x0 = left + k * bw + 6
             x1 = left + (k + 1) * bw - 6
             bar_top = top + (bars_h - 22) * (1 - min(1.0, share * 2))    # 50 % fills the bar
@@ -2053,8 +2091,7 @@ class App(ctk.CTk):
                 self.banner.grid_remove()
 
         # ----- tiles (setup hints until each is ready) -----
-        if self.current == "home":
-            self._draw_brain(self.brain_canvas, big=False)
+        if self.current == "home":                     # (the brain waves draw themselves: _animate_brain)
             self.t_brain.sub.configure(text="")
             idle = e.state == "disconnected" and not self._kb_busy()
             if idle:
@@ -2079,9 +2116,7 @@ class App(ctk.CTk):
         # ----- the page that's open -----
         if self.current == "teach" and self.trace is not None and self.trace.winfo_exists():
             self._draw_trace(now)
-        if self.current == "brain":
-            self._draw_brain(self.brain_big, big=True)
-        elif self.current == "gestures":
+        if self.current == "gestures":
             self._update_gestures(connected, now)
         elif self.current == "relax":
             self._draw_relax_history(now)

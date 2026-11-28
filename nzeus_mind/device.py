@@ -210,6 +210,17 @@ class Headset:
         self.recent_light = None             # newest LIGHT_SECONDS of light data (light rows only)
 
         self.recent = None                   # newest KEEP_SECONDS of EEG-stream data (all rows)
+        # a steady clock for the EEG: the headband sends samples in bursts (4-24 at a time), so "when did it
+        # arrive" jumps about. Counting samples instead gives each one an even time, so the waves can glide.
+        self.eeg_count = 0                   # EEG samples received so far
+        self.eeg_clock0 = None               # time of sample 0, as if every sample came exactly on time
+
+    @property
+    def newest_eeg_time(self):
+        """When the newest EEG sample was taken (on the steady clock), or None before any arrived."""
+        if self.eeg_clock0 is None:
+            return None
+        return self.eeg_clock0 + self.eeg_count / self.sample_rate
 
     @property
     def has_motion(self):
@@ -243,6 +254,11 @@ class Headset:
         if eeg is not None and eeg.size:
             self.recent = eeg if self.recent is None else np.hstack([self.recent, eeg])
             self.recent = self.recent[:, -KEEP_SECONDS * self.sample_rate:]
+            self.eeg_count += eeg.shape[1]
+            earliest = time.time() - self.eeg_count / self.sample_rate     # sample 0's time, judged by this burst
+            # keep the earliest guess (bursts only ever arrive late); after a real gap (lost data) start afresh
+            if self.eeg_clock0 is None or earliest < self.eeg_clock0 or earliest - self.eeg_clock0 > 0.5:
+                self.eeg_clock0 = earliest
         light = new.get(self.light_stream) if self.light_stream else None
         if light is not None and light.size:
             light = light[self.light_rows]

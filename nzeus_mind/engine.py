@@ -34,7 +34,8 @@ from nzeus_mind.relax import RelaxMeter, WINDOW as RELAX_WINDOW
 TICK = 0.1                 # seconds between headset reads
 RELAX_EVERY = 0.5          # seconds between relax readings
 LIGHT_EVERY = 1.0          # seconds between light colour changes
-BRAIN_EVERY = 0.25         # seconds between brain-view updates
+BRAIN_EVERY = 0.25         # seconds between band-bar updates
+WAVE_SECONDS = 4.5         # seconds of wave kept for drawing (the window shows 4; the rest covers its delay)
 HEART_EVERY = 1.0          # seconds between heart-rate readings
 OSC_EVERY = 0.1            # seconds between OSC messages
 VIEW_SENSORS = ["TP9", "AF7", "AF8", "TP10"]     # shown in the brain view (Muse); else the first 4
@@ -81,6 +82,7 @@ class Engine:
         self.view_names = []              # the sensors shown
         self.bands = None                 # {"delta": share, ...} (adds up to 1)
         self.waves = None                 # (sensors x points) cleaned waves in uV, for drawing
+        self.waves_at = None              # when the newest point of the waves was taken (steady clock)
         self.quality = None               # per sensor: steady / busy / noisy / flat
 
         # Heart rate
@@ -280,7 +282,7 @@ class Engine:
             self.jaw = self.relax = None
             self.relax_score, self.strength, self.battery = None, 0.0, None
             self.bite_check_until = 0.0
-            self.bands = self.waves = self.quality = self.heart = self.heart_wave = None
+            self.bands = self.waves = self.waves_at = self.quality = self.heart = self.heart_wave = None
             self.head = (0.0, 0.0)
             self.state = "disconnected"
             self.instruction = ""
@@ -444,12 +446,16 @@ class Engine:
                         if score <= self.board.taught[name].threshold:
                             self._gesture(name, now)
 
+            # the waves every tick (10 a second; the window glides between them), the bars 4 a second
+            eeg = self._hs.latest_eeg(self.view_names, WAVE_SECONDS)
+            if eeg.shape[1] >= 2 * self._hs.sample_rate:
+                self.waves = self._brain.waves(eeg, points=int(WAVE_SECONDS * 100))
+                self.waves_at = self._hs.newest_eeg_time
             if now - last_brain >= BRAIN_EVERY:
                 last_brain = now
-                eeg = self._hs.latest_eeg(self.view_names, 4.0)
+                eeg = eeg[:, -4 * self._hs.sample_rate:]
                 if eeg.shape[1] >= 2 * self._hs.sample_rate:
                     self.bands = self._brain.bands(eeg[:, -2 * self._hs.sample_rate:])
-                    self.waves = self._brain.waves(eeg)
                     self.quality = self._brain.quality(eeg)
                 if self._heart:                                    # the pulse wave, same rhythm as the waves
                     self.heart_wave = self._heart.wave(self._hs.recent_light)
