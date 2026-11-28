@@ -9,6 +9,7 @@ NZEUS Mind - HANDS-FREE KEYBOARD. Type Arabic or English with your head and jaw,
     SEND                    -> bite once, then bite again within 3 s to send
     EN / عربي (bottom row)  -> switch between Arabic and English
     CLOSE (bottom row)      -> bite once, then again within 3 s: closes the keyboard (NZEUS Mind reconnects)
+    CENTER (next to close)  -> one bite: the way your head is right now becomes "straight" (if the dot drifts)
 
 Uses the live rules from signal_test.py (tuned on your signal test, 2026-11-26).
 
@@ -39,7 +40,7 @@ import numpy as np
 
 import signal_test as st
 from nzeus_mind.device import battery_warning
-from nzeus_mind.keyboard import CLOSE, DELETE, LANG, SEND, SPACE, Keyboard, has_arabic, word_lang
+from nzeus_mind.keyboard import CENTER, CLOSE, DELETE, LANG, SEND, SPACE, Keyboard, has_arabic, word_lang
 from nzeus_mind.paths import load_settings, save_settings
 
 from nzeus_mind.paths import RECORDINGS  # noqa: E402  (project folder, or Documents\NZEUS Mind in the .exe)
@@ -54,12 +55,17 @@ MAX_REPEATS = 7            # a held move stops after 7 extra steps (a full row i
 RECENTER_S = 3.0           # head still this long, away from "straight"...
 RECENTER_G = 0.15          # ...by more than this (g) -> that position becomes the new "straight"
 STILL_DPS = 25             # head turning slower than this (degrees/s) = still (tuned on his session)
+SIDE_RECENTER_S = 8.0      # sideways too, but only after 8 s still (a deliberate tilt is never held still that
+                           # long; 2026-11-28 his "straight" read 0.38 g to the side for a minute = 16 stray rights)
+CAL_STILL_S = 2.0          # calibration learns "straight" from the last 2 s, and only once they're still...
+CAL_STILL_G = 0.04         # ...(the head moved less than this, g)
+CAL_MAX_EXTRA_S = 10.0     # ...waiting at most this much longer for that still moment
 RECONNECT_AFTER_S = 4.0    # no data this long = reconnect by itself (2026-11-26: Bluetooth dropped mid-take)
 LOST_AFTER_S = 2.0         # no data for this long = show "HEADBAND LOST" (2026-11-26: it switched off mid-test)
 ARABIC_FONT = r"C:\Windows\Fonts\DUBAI-MEDIUM.TTF"
 # the names written on the special keys, in each layout
-LABELS = {"ar": {SEND: "إرسال", SPACE: "مسافة", DELETE: "حذف", LANG: "EN", CLOSE: "إغلاق"},
-          "en": {SEND: "Send", SPACE: "space", DELETE: "delete", LANG: "عربي", CLOSE: "close"}}
+LABELS = {"ar": {SEND: "إرسال", SPACE: "مسافة", DELETE: "حذف", LANG: "EN", CLOSE: "إغلاق", CENTER: "توسيط"},
+          "en": {SEND: "Send", SPACE: "space", DELETE: "delete", LANG: "عربي", CLOSE: "close", CENTER: "center"}}
 SURE = {"ar": "أكيد؟", "en": "Sure?"}                     # SEND after the first bite
 # the same colours as the NZEUS Mind window (DESIGN.md), so the keyboard looks like part of the app
 BG, FIELD, TILE, TILE_HI, LINE = (0, 0, 0), (13, 17, 23), (22, 27, 34), (32, 40, 51), (48, 54, 61)
@@ -74,7 +80,8 @@ WORDS = {
            "typed": "keys typed", "rate": "a minute",
            "help1": "tilt = move · nod / look up = row",
            "help2": "bite = type · left = delete · right = space",
-           "sit": "Sit like you'll type and look at the middle", "sec": "s",
+           "sit": "Sit like you'll type and look at the keys", "sec": "s",
+           "still": "Now keep your head still for a moment",
            "lost": "headband lost", "lost2": "Is it on and charged? Trying to reconnect by itself.",
            "title": "hands-free keyboard", "calibrating": "calibrating", "battery": "battery",
            "typing_into": "typing into:", "open_app": "open the app to type in"},
@@ -84,7 +91,8 @@ WORDS = {
            "typed": "حرف مكتوب", "rate": "بالدقيقة",
            "help1": "إمالة = تنقّل · نزول / رفع = صف",
            "help2": "عضّة = كتابة · يسار بس = حذف · يمين بس = مسافة",
-           "sit": "اجلس مثل ما راح تكتب وطالع النص", "sec": "ث",
+           "sit": "اجلس مثل ما راح تكتب وطالع الحروف", "sec": "ث",
+           "still": "الحين خلّ راسك ثابت لحظة",
            "lost": "انقطعت العصابة", "lost2": "هل هي شغّالة ومشحونة؟ نحاول نرجع نتصل تلقائياً.",
            "title": "لوحة مفاتيح بدون يدين", "calibrating": "معايرة", "battery": "البطارية",
            "typing_into": "يكتب في:", "open_app": "افتح التطبيق اللي تبي تكتب فيه"},
@@ -154,6 +162,43 @@ def scan_in_thread(max_s, kind):
     return result.get("ok", False)
 
 
+class Calibration:
+    """The keyboard's start-up calibration: your quiet jaw level from all CALIBRATE_S seconds, and your
+    "straight" head from the last CAL_STILL_S seconds, once they are still (not an average of wherever your
+    head was while you settled in)."""
+
+    def __init__(self, wait_for_still=True):
+        self.readings = []
+        self.motion = []                   # (time, one motion sample)
+        self.waiting_for_still = False
+        self.wait_for_still = wait_for_still   # (off for the practice headset: its made-up motion never rests)
+
+    def add(self, now, reading, motion_sample, elapsed):
+        """Feed one frame. Returns True when the calibration is done."""
+        self.readings.append(reading)
+        if motion_sample is not None:
+            self.motion.append((now, np.asarray(motion_sample)))
+        if elapsed < CALIBRATE_S or len(self.readings) <= 20:
+            return False
+        recent = self._recent(now)
+        if recent is None:                                   # (no motion sensor: nothing to wait for)
+            return True
+        still = not self.wait_for_still or (len(recent) >= 10 and
+                                            float(recent[:, :3].std(axis=0).max()) < CAL_STILL_G)
+        self.waiting_for_still = not still
+        return still or elapsed > CALIBRATE_S + CAL_MAX_EXTRA_S
+
+    def _recent(self, now):
+        rows = [m for t, m in self.motion if now - t <= CAL_STILL_S]
+        return np.array(rows) if rows else None
+
+    def rest_motion(self):
+        """The motion samples "straight" is learned from (the last CAL_STILL_S seconds)."""
+        if not self.motion:
+            return None
+        return self._recent(self.motion[-1][0])
+
+
 class HeadInput:
     """Turns the live detections into keyboard moves: tilt = move (with hold-to-repeat), nod = row, bite = press."""
 
@@ -178,6 +223,17 @@ class HeadInput:
         if self.still_since is None or nums.get("gyro", 0) > STILL_DPS:
             self.still_since = now
             return False
+        if (motion is not None and now - self.still_since > SIDE_RECENTER_S
+                and abs(nums["head"][0]) * 0.8 > RECENTER_G):
+            # sideways, slowly: still this long and off to the side = that's how you sit now
+            live = self.live
+            ax = live.axes[0]
+            live.g0 = live.g0.copy()
+            live.g0[ax] = motion[ax].mean()
+            live.on["tilt"] = False
+            self.hold = None
+            self.still_since = now
+            return True
         if (motion is not None and self.hold is None and now - self.still_since > RECENTER_S
                 and abs(nums["head"][1]) * 0.8 > RECENTER_G):
             # only the forward/back lean is re-centered (that's what drifts when you sit back);
@@ -191,6 +247,19 @@ class HeadInput:
             self.still_since = now
             return True
         return False
+
+    def center_now(self, motion, now):
+        """The CENTER key: the head position right now becomes "straight", both directions at once.
+        motion = the latest motion samples (rows = accel x,y,z...). Returns False if there's nothing to use."""
+        if motion is None or len(motion) == 0:
+            return False
+        live = self.live
+        live.g0 = np.asarray(motion, dtype=float)[:, :3].mean(axis=0)
+        live.on["tilt"] = live.on["nod"] = live.on["nod_up"] = False
+        self.hold = None
+        self.queue.clear()                 # (a tilt that fired while you aimed for the key doesn't count)
+        self.still_since = now
+        return True
 
     def actions(self, head, now, nod_dy=None):
         """head = (x, y) from the screen numbers. Returns 'left', 'right', 'up', 'down' or 'press'
@@ -404,7 +473,7 @@ def run(args):
     head_in = HeadInput(live)
     kb = Keyboard(lang=args.lang)
     motion_buf = deque(maxlen=60)
-    cal_read, cal_mot = [], []
+    cal = Calibration(wait_for_still=args.headset != "fake")
     t_start = time.time()
     last_data = t_start                  # last time EEG arrived
     last_reconnect = 0.0                 # last automatic reconnect attempt
@@ -463,6 +532,11 @@ def run(args):
                 toast = ("BITE AGAIN TO SEND", now)
             elif result == "arm-close":
                 toast = ("BITE AGAIN TO CLOSE", now)
+            elif result == "center":
+                # the last second of head motion (about 50 samples) = your new "straight"
+                if head_in.center_now(np.array(list(motion_buf)[-50:]) if len(motion_buf) else None, now):
+                    rec.event("recenter", "center key")
+                    toast = ("CENTERED", now)
             elif result == "close":                                 # hands-free way out: back to NZEUS Mind
                 rec.event("closed", "close key")
                 running = False
@@ -565,11 +639,9 @@ def run(args):
             reading = live.levels(hs.latest_eeg(names, st.WINDOW_S))
             motion = np.array(list(motion_buf)[-26:]).T if len(motion_buf) >= 4 else None
             if not calibrated:
-                cal_read.append(reading)
-                if len(motion_buf):
-                    cal_mot.append(motion_buf[-1])
-                if now - t_start > CALIBRATE_S and len(cal_read) > 20:
-                    live.set_rest(cal_read, cal_mot)
+                done = cal.add(now, reading, motion_buf[-1] if len(motion_buf) else None, now - t_start)
+                if done:
+                    live.set_rest(cal.readings, cal.rest_motion())
                     calibrated = True
                     head_in.queue.clear()
                     rec.event("calibrated", "")
@@ -728,7 +800,9 @@ def run(args):
         help_size = "m" if kb.lang == "en" else "s"          # (the Arabic font runs wider)
         say_left("help1", TEXT, meter.x + int(10 * s), bar.bottom + int(36 * s), size=help_size, right=right)
         say_left("help2", TEXT, meter.x + int(10 * s), bar.bottom + int(64 * s), size=help_size, right=right)
-        if not calibrated:
+        if not calibrated and cal.waiting_for_still:      # the 8 s are up, but the head is still moving
+            say_left("still", AMBER, meter.x + int(10 * s), bar.bottom + int(96 * s), size="m", right=right)
+        elif not calibrated:
             left_s = f"{max(0, CALIBRATE_S - (now - t_start)):.0f} {word('sec')}"
             if kb.lang == "en":
                 text(mono_m, f"{word('sit')}: {left_s}", AMBER, meter.x + int(10 * s), bar.bottom + int(96 * s))

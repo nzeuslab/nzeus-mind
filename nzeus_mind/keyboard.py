@@ -19,6 +19,7 @@ WORDS_FILES = {"ar": HERE / "arabic_words.txt", "en": HERE / "english_words.txt"
 LEARNED_FILE = RECORDINGS / "keyboard" / "learned_words.txt"
 
 SPACE, DELETE, SEND, LANG, CLOSE = "SPACE", "DELETE", "SEND", "LANG", "CLOSE"
+CENTER = "CENTER"                    # one bite: where your head is now becomes "straight"
 
 LAYOUTS = {
     # Arabic reads right-to-left, so the MOST common letters sit on the RIGHT.
@@ -28,7 +29,7 @@ LAYOUTS = {
         ["ى", "ة", "ش", "ج", "ح", "ق", "ف"],
         ["ذ", "ض", "ث", "ز", "خ", "ط", "ص"],
         ["ؤ", "ئ", "ء", "إ", "أ", "ظ", "غ"],
-        [CLOSE, LANG, SEND, "؟", "،", SPACE, DELETE],
+        [CLOSE, CENTER, LANG, SEND, "؟", "،", SPACE, DELETE],
     ],
     # English reads left-to-right, so the MOST common letters (e t a o i n s...) sit on the LEFT.
     "en": [
@@ -37,7 +38,7 @@ LAYOUTS = {
         ["w", "f", "g", "y", "p", "b", "v"],
         ["k", "j", "x", "q", "z", "'", "-"],
         [".", ",", "?", "!", "@", ":", ")"],
-        [LANG, DELETE, SPACE, SEND, CLOSE],
+        [LANG, DELETE, SPACE, SEND, CENTER, CLOSE],
     ],
 }
 LETTER_ROWS = LAYOUTS["ar"]          # (older name, kept for scripts that import it)
@@ -164,9 +165,12 @@ class Keyboard:
 
     def press(self, now=0.0):
         """Type the highlighted key. Returns what happened: 'type', 'word', 'space', 'delete', 'lang',
-        'arm-send' (first bite on SEND), 'send' (second bite), 'arm-close' / 'close' (the same for CLOSE)
-        or 'none'."""
+        'arm-send' (first bite on SEND), 'send' (second bite), 'arm-close' / 'close' (the same for CLOSE),
+        'center' (CENTER: the screen re-centers your head) or 'none'."""
         k = self.key()
+        if k == CENTER:                                      # one bite is enough: it can't lose anything
+            self.close_armed_until = self.send_armed_until = 0.0
+            return "center"
         if k == CLOSE:
             if now < self.close_armed_until:
                 self.close_armed_until = 0.0

@@ -104,6 +104,35 @@ def main():
         kb.col = kb.rows()[-1].index(CLOSE)
         check(f"{lang} close: another key in between cancels the first bite", kb.press(32.0), "arm-close")
 
+    # CENTER: one bite re-centers the head (2026-11-28: his "straight" sat off to the side = stray rights)
+    from nzeus_mind.keyboard import CENTER
+    for lang in ("en", "ar"):
+        kb = Keyboard(words=[], lang=lang)
+        kb.row = len(kb.rows()) - 1
+        row = kb.rows()[-1]
+        check(f"{lang} center sits right beside close", abs(row.index(CENTER) - row.index(CLOSE)), 1)
+        kb.col = row.index(CLOSE)
+        kb.press(40.0)                                           # close armed...
+        kb.col = row.index(CENTER)
+        check(f"{lang} center: one bite is enough", kb.press(41.0), "center")
+        kb.col = row.index(CLOSE)
+        check(f"{lang} center: it un-arms close", kb.press(42.0), "arm-close")
+
+    # ...and what the key does: the head's position right now becomes "straight", both directions
+    import numpy as np
+    import signal_test as st
+    import type_hands_free as thf
+    live = st.Live(256)
+    live.g0 = np.array([0.0, 0.0, 1.0])
+    head_in = thf.HeadInput(live)
+    head_in.hold = ("right", 0.0)
+    head_in.queue.append("tilt-right")
+    now_tilted = np.tile([0.38, -0.2, 0.9, 0, 0, 0], (50, 1))   # 50 samples, head off to the side and forward
+    check("center key: does it", head_in.center_now(now_tilted, 5.0), True)
+    check("center key: this position is the new straight", [round(v, 2) for v in live.g0], [0.38, -0.2, 0.9])
+    check("center key: a held tilt stops", (head_in.hold, len(head_in.queue)), (None, 0))
+    check("center key: nothing to go on = no change", head_in.center_now(None, 6.0), False)
+
     print("ALL PASS" if ok else "SOMETHING FAILED")
     sys.exit(0 if ok else 1)
 
