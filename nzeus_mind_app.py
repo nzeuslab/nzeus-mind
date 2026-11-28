@@ -1038,8 +1038,9 @@ class App(ctk.CTk):
         body.grid_columnconfigure(1, weight=1)
         body.grid_rowconfigure(0, weight=1)
         side = ctk.CTkFrame(body, fg_color=BG, width=320)
-        side.grid(row=0, column=0, sticky="nw", padx=(0, 40))
+        side.grid(row=0, column=0, sticky="nsw", padx=(0, 40))    # full height: it ends level with the list
 
+        # two readings, two panels (like tiles on the wall; impeccable 2026-11-28): bite, then your head
         bite = ctk.CTkFrame(side, fg_color=TILE, corner_radius=0)
         bite.pack(fill="x")
         ctk.CTkLabel(bite, text="bite strength", font=font(15), text_color=DIM).pack(anchor="w", padx=16, pady=(14, 6))
@@ -1056,26 +1057,31 @@ class App(ctk.CTk):
         button(marks, "Missed (M)", lambda: self._mark("missed")).grid(row=0, column=1, sticky="ew", padx=(4, 0))
 
         head = ctk.CTkFrame(side, fg_color=TILE, corner_radius=0)
-        head.pack(fill="x", pady=(12, 0))
         ctk.CTkLabel(head, text="your head now", font=font(15), text_color=DIM).pack(anchor="w", padx=16, pady=(14, 6))
         self.head_canvas = tk.Canvas(head, width=288, height=150, bg=FIELD, highlightthickness=0)
-        self.head_canvas.pack(padx=16, pady=(0, 16))
+        self.head_canvas.pack(fill="both", expand=True, padx=16, pady=(0, 16))   # grows with the window
 
-        self.gest_switch = ctk.CTkSwitch(side, text="gestures on", font=font(16), progress_color=CYAN,
-                                         command=self._toggle_gestures, switch_width=52, switch_height=26)
-        self.gest_switch.select()
-        self.gest_switch.pack(anchor="w", pady=(16, 0))
-        switch_ready(self.gest_switch)
-        # make your own: always on screen here (they used to sit below the fold at the end of the list)
-        for text, cmd in (("teach a head gesture", self._start_teach), ("make a combo", self._start_combo)):
+        # at the bottom, on black: the page's actions. The switch turns off EVERY gesture (the list too), so it
+        # sits with the actions, not inside a reading's panel. Packed from the bottom up.
+        made = []
+        for text, cmd in (("make a combo", self._start_combo), ("teach a head gesture", self._start_teach)):
             b = ctk.CTkButton(side, text=text, command=cmd, corner_radius=0, height=46, font=font(16),
                               fg_color=BG, hover_color=TILE, border_width=2, border_color=CYAN, text_color=CYAN)
-            b.pack(fill="x", pady=(10 if text.startswith("make") else 18, 0))
+            b.pack(side="bottom", fill="x", pady=(10, 0) if text.startswith("make") else (16, 0))
+            made.append(b)
             tk.Frame.configure(b, takefocus=1)
             tk.Frame.bind(b, "<Return>", lambda e, b=b: b.invoke())
             tk.Frame.bind(b, "<space>", lambda e, b=b: b.invoke())
             tk.Frame.bind(b, "<FocusIn>", lambda e, b=b: b.configure(fg_color=TILE), "+")
             tk.Frame.bind(b, "<FocusOut>", lambda e, b=b: b.configure(fg_color=BG), "+")
+        self.gest_switch = ctk.CTkSwitch(side, text="gestures on", font=font(16), progress_color=CYAN,
+                                         command=self._toggle_gestures, switch_width=52, switch_height=26)
+        self.gest_switch.select()
+        self.gest_switch.pack(side="bottom", anchor="w", pady=(24, 0))
+        switch_ready(self.gest_switch)
+        head.pack(fill="both", expand=True, pady=(10, 0))         # 10 px: the wall's tile gap
+        for w in (self.gest_switch, made[1], made[0]):           # Tab order top to bottom: switch, teach, combo
+            w.lift()
 
         # the list: built in, then yours; built again whenever it changes
         self.gest_list = ctk.CTkScrollableFrame(body, fg_color=BG, corner_radius=0,
@@ -1083,6 +1089,9 @@ class App(ctk.CTk):
         self.gest_scroll_shown = False          # the scrollbar only shows when the list is longer than the page
         self.gest_list.grid(row=0, column=1, sticky="nsew")
         self.gest_list.grid_columnconfigure(4, weight=1)        # spare room goes to the far right
+        # the list box is never shorter than what you can see, so it ends level with the left column
+        self.gest_list._parent_canvas.bind(
+            "<Configure>", lambda e: self.gest_list.grid_rowconfigure(0, minsize=max(0, e.height - 2)), add="+")
         self.gest_list.grid_columnconfigure(0, minsize=300)     # names column never shifts the menus
         self.gest_rows = {}
         self._build_gesture_rows()
@@ -1094,7 +1103,7 @@ class App(ctk.CTk):
         self.gest_pics = {}                       # name -> (its figure label, shown as on?)
         # ONE graphite box for the whole list: every row shares its columns, so everything lines up
         box = self.gest_box = ctk.CTkFrame(self.gest_list, fg_color=TILE, corner_radius=0)
-        box.grid(row=0, column=0, columnspan=5, sticky="ew")
+        box.grid(row=0, column=0, columnspan=5, sticky="nsew")      # at least as tall as the view (see below)
         box.grid_columnconfigure(3, weight=1)                       # spare room goes to the far right
         r = 0
         rows = self.engine.board.rows()

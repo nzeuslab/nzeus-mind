@@ -54,6 +54,11 @@ def drive(app, folder):
     y0 = []
     sent0, opened = [], []
 
+    def teach_btn_path():
+        side = app.gest_switch.master
+        return next(str(w) for w in side.winfo_children() if isinstance(w, appmod.ctk.CTkButton)
+                    and w.cget("text") == "teach a head gesture")
+
     def menu_kinds(menu):
         dm = menu._dropdown_menu
         return [dm.type(i) for i in range(dm.index("end") + 1)]
@@ -98,6 +103,9 @@ def drive(app, folder):
         ("jaw ready",     lambda: e.state == "running" and e.jaw,    lambda: (e.set_gesture_action("nod", "beep"),
                                                                               e._gesture("nod", time.time()))),
         ("gestures shot", lambda: app.gest_rows["nod"][1].get() == "beep", lambda: shot("gestures")),
+        # Tab goes down the left column in reading order: gestures on, then teach, then make a combo
+        ("tab order",     lambda: str(app.gest_switch.tk_focusNext()).endswith(teach_btn_path())
+                                  , lambda: None),
         ("edit action",   lambda: True,                              edit_action),
         ("edit shot",     lambda: True,                              lambda: shot("gestures_type_text")),
         ("cancel edit",   lambda: True,                              cancel_edit),
@@ -176,12 +184,12 @@ def drive(app, folder):
                                   and app.hr_box.cget("border_color") == appmod.CYAN, lambda: shot("home_heart_focus")),
         ("heart enter",   lambda: True,                              lambda: app.hr_box.event_generate("<Return>")),
         ("heart opened",  lambda: app.current == "heart",            lambda: app.show("home")),
-        # hands-free pause: eyes closed is set to pause / resume (throwaway gestures file), done twice
-        ("pause gesture", lambda: True,                              lambda: (e.set_gesture_action("eyes-closed", "pause"),
-                                                                              e._gesture("eyes-closed", time.time()))),
+        # hands-free pause: look up is set to pause (not eyes closed: the simulator can trigger that by itself) / resume (throwaway gestures file), done twice
+        ("pause gesture", lambda: True,                              lambda: (e.set_gesture_action("look-up", "pause"),
+                                                                              e._gesture("look-up", time.time()))),
         ("paused by it",  lambda: not e.gestures_enabled,            lambda: shot("home_paused_by_gesture")),
-        ("resume by it",  lambda: True,                              lambda: e._gesture("eyes-closed", time.time())),
-        ("resumed",       lambda: e.gestures_enabled,                lambda: e.set_gesture_action("eyes-closed", "none")),
+        ("resume by it",  lambda: True,                              lambda: e._gesture("look-up", time.time())),
+        ("resumed",       lambda: e.gestures_enabled,                lambda: e.set_gesture_action("look-up", "none")),
         ("pause",         lambda: True,                              app._toggle_pause),
         ("pause shot",    lambda: not e.gestures_enabled,            lambda: shot("home_paused")),
         ("resume",        lambda: True,                              app._toggle_pause),
