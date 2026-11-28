@@ -486,7 +486,9 @@ class App(ctk.CTk):
         ctk.CTkLabel(name, text="nzeus", font=font(76, "light"), text_color=TEXT).pack(side="left")
         ctk.CTkLabel(name, text=" mind", font=font(76, "light"), text_color=CYAN).pack(side="left")
         status = ctk.CTkFrame(top, fg_color=BG)
-        status.grid(row=1, column=0, columnspan=3, sticky="w", padx=(4, 0))   # (spans: its fixed width never pushes the tools)
+        # full width: the words on the left, heart + Disconnect on the right, lined up over Settings (owner
+        # 2026-11-29: floating in the middle they "felt weird")
+        status.grid(row=1, column=0, columnspan=3, sticky="ew", padx=(4, 0))
         self._status_line(status)
         # under them: the setup steps (left, until all done) and pause / mini bar (right)
         self.step_strip = ctk.CTkFrame(top, fg_color=BG)
@@ -586,10 +588,10 @@ class App(ctk.CTk):
             w.bind("<Button-1>", lambda e: self.show("heart"))
         keyboard_ready(self.hr_box, lambda: self.show("heart"))
         self.hr_shown = False
-        # Connect / Disconnect at the end of the line, in a slot that keeps the line the same height with or
-        # without it (the header used to jump when you connected)
+        # Connect / Disconnect at the right end of the line, in a slot that keeps the line the same height with
+        # or without it (the header used to jump when you connected)
         self.conn_slot = ctk.CTkFrame(parent, fg_color=bg, width=1, height=46, corner_radius=0)
-        self.conn_slot.pack(side="left", padx=(28, 0))
+        self.conn_slot.pack(side="right")
         self.connect_btn = button(self.conn_slot, "Connect", self._toggle_connect, width=130, height=40)
 
     def _show_heart(self, connected, now):
@@ -598,7 +600,8 @@ class App(ctk.CTk):
         want = connected and e.has_heart
         if want != self.hr_shown:
             self.hr_shown = want
-            self.hr_box.pack(side="left", padx=(22, 0), before=self.conn_slot) if want else self.hr_box.pack_forget()
+            # (packed after the slot, so it sits just left of Disconnect)
+            self.hr_box.pack(side="right", padx=(0, 22), after=self.conn_slot) if want else self.hr_box.pack_forget()
         if not want:
             return
         c = self.hr_heart
