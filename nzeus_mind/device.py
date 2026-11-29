@@ -284,7 +284,12 @@ class Headset:
         """Battery % from one poll() (keeps the last one seen). None if this headset doesn't report it."""
         data = new.get(self.battery_stream) if self.battery_stream else None
         if data is not None and data.size:
-            self.battery_level = float(np.median(data[self.battery_row, -5:]))
+            # the Muse sends 0 % for its first moments, before it has read its battery: skip those
+            # (a truly flat headset turns itself off, so a real 0 never reaches us)
+            real = data[self.battery_row, -5:]
+            real = real[real > 0]
+            if real.size:
+                self.battery_level = float(np.median(real))
         if self.kind == "fake" and os.environ.get("NZEUS_FAKE_BATTERY"):
             self.battery_level = float(os.environ["NZEUS_FAKE_BATTERY"])    # tests: pretend a level
         return self.battery_level
