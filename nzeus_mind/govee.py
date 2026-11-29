@@ -78,6 +78,16 @@ def _known_lights(include_extras):
 
 
 class GoveeLights:
+    brand = "Govee"
+
+    @classmethod
+    def find(cls):
+        """The Govee lights, or None if there are none (the other brands work the same way)."""
+        try:
+            return cls()
+        except (RuntimeError, OSError, ValueError):
+            return None
+
     def __init__(self, include_extras=True):
         self.ips = _known_lights(include_extras)
         if self.ips is None:
@@ -130,19 +140,19 @@ class GoveeLights:
                     found[by_ip[ip]] = msg["data"].get("onOff") == 1
         return found
 
-    def power(self, on):
-        """Turn every light on (True) or off (False)."""
+    def power(self, on, names=None):
+        """Turn the lights on (True) or off (False): every one, or just the names given."""
         with self._socket() as sock:
-            for ip in self.ips.values():
-                self._send(sock, ip, "turn", {"value": 1 if on else 0})
+            for name in (self.ips if names is None else names):
+                self._send(sock, self.ips[name], "turn", {"value": 1 if on else 0})
         self.on = on
 
-    def color(self, r, g, b):
-        """Set every light to one colour (0-255 each). Lights that are off stay off."""
+    def color(self, r, g, b, names=None):
+        """Set the lights to one colour (0-255 each). Lights that are off stay off."""
         rgb = {"r": int(r), "g": int(g), "b": int(b)}
         with self._socket() as sock:
-            for ip in self.ips.values():
-                self._send(sock, ip, "colorwc", {"color": rgb, "colorTemInKelvin": 0})
+            for name in (self.ips if names is None else names):
+                self._send(sock, self.ips[name], "colorwc", {"color": rgb, "colorTemInKelvin": 0})
 
     def toggle(self):
         """Any light on -> all off. All off -> all on. Returns the new state."""

@@ -76,7 +76,9 @@ class Engine:
         self.relax_rise = None
         self.relax_failed = None          # the rise of the last relax calibration that didn't work (< 1.0)
         self.drive_lights = False
-        self._lights = None
+        self.lights = None                # SmartLights once looked for (any brand, see lights.py)
+        self.lights_busy = False          # looking for lights right now
+        self._light_lock = threading.Lock()   # one colour change at a time (a slow light mustn't pile them up)
 
         # Brain view
         self.view_names = []              # the sensors shown
@@ -164,16 +166,42 @@ class Engine:
         """What a double bite does (older name, kept for scripts)."""
         self.set_gesture_action("double-bite", spec)
 
-    def set_drive_lights(self, on):
-        if on and self._lights is None:
+    def find_lights(self, then_drive=False):
+        """Look for lights of every brand in the background (a few seconds). then_drive: start following
+        the relax level once found."""
+        if self.lights_busy:
+            return
+        self.lights_busy = True
+
+        def look():
+            from nzeus_mind.lights import SmartLights
+            from nzeus_mind.paths import load_settings
             try:
-                from nzeus_mind.govee import GoveeLights
-                self._lights = GoveeLights()
-            except Exception as e:
-                self.say(f"Lights not available: {e}")
-                return False
+                self.lights = SmartLights(load_settings().get("lights", {}))
+                n = len(self.lights.found)
+                self.say(f"Found {n} light{'s' if n != 1 else ''}." if n else "No lights found.")
+                for brand, why in self.lights.problems.items():
+                    self.say(f"{brand}: {why}")
+                if then_drive:
+                    self.drive_lights = self.lights.count > 0
+            finally:
+                self.lights_busy = False
+        threading.Thread(target=look, daemon=True).start()
+
+    def set_drive_lights(self, on):
+        """Lights follow the relax level. Looks for them first if that hasn't happened yet."""
+        if on and (self.lights is None or not self.lights.count):
+            self.find_lights(then_drive=True)
+            return True
         self.drive_lights = on
         return True
+
+    def _color_lights(self, rgb):
+        if self._light_lock.acquire(blocking=False):      # the last change still going: skip this one
+            try:
+                self.lights.color(*rgb)
+            finally:
+                self._light_lock.release()
 
     def set_gesture_action(self, gesture, spec):
         """What a gesture does: an action like 'keys:right', 'open:...', 'type:...', or 'none'.
@@ -480,8 +508,8 @@ class Engine:
                     if (self.gestures_enabled or self.pause_gesture() is not None) and                             self._eyes.update(score, now):
                         self._gesture("eyes-closed", now)
                     rgb = relax_color(score)
-                    if self.drive_lights and self._lights and now - last_light >= LIGHT_EVERY and rgb != last_rgb:
-                        threading.Thread(target=self._lights.color, args=rgb, daemon=True).start()
+                    if self.drive_lights and self.lights and now - last_light >= LIGHT_EVERY and rgb != last_rgb:
+                        threading.Thread(target=self._color_lights, args=(rgb,), daemon=True).start()
                         last_light, last_rgb = now, rgb
 
     def _gesture(self, name, now):

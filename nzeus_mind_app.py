@@ -35,6 +35,7 @@ from nzeus_mind.pictograms import gesture_picture
 from nzeus_mind.engine import JAW_CAL_SECONDS, RELAX_CAL_SECONDS, Engine
 from nzeus_mind.gesture_board import BUILT_IN
 from nzeus_mind.gestures import EYES_ON
+from nzeus_mind.home_assistant import DEFAULT_URL as HA_URL
 from nzeus_mind.jaw import THRESHOLD
 from nzeus_mind.osc import DEFAULT_HOST, DEFAULT_PORT
 from nzeus_mind.paths import FROZEN, load_settings, save_settings
@@ -237,6 +238,17 @@ def entry(parent, width=260, placeholder=""):
                         placeholder_text_color=DIM)
 
 
+def wrap_to(tile, pad=36):
+    """The text lines in a tile wrap to the tile's own width, whatever the window size."""
+    def fit(e):
+        # e.width is in screen pixels; a CTk label scales its wrap width itself (e.g. 150 % displays)
+        width = e.width / ctk.ScalingTracker.get_widget_scaling(tile) - pad
+        for w in tile.winfo_children():
+            if isinstance(w, ctk.CTkLabel) and w.cget("wraplength"):
+                w.configure(wraplength=max(160, int(width)))
+    tile.bind("<Configure>", fit, add="+")
+
+
 def back_arrow(parent, command, text="tiles"):
     """A drawn arrow + where it goes ('tiles', or 'gestures' from teach / combo); Esc does the same.
     A big target (170 x 48) that Tab can reach, for people who can't aim a mouse precisely."""
@@ -424,6 +436,7 @@ class App(ctk.CTk):
         self._heart_page()
         self._keyboard_page()
         self._send_page()
+        self._lights_page()
         self._log_page()
         self._help_page()
         self._settings_page(headset)
@@ -467,8 +480,11 @@ class App(ctk.CTk):
         self.current = key
         self.page[key].tkraise()
         self.focus_set()
+        if key == "lights" and self.engine.lights is None:
+            self.engine.find_lights()               # the first time: look for lights straight away
 
-    BACK = {"teach": "gestures", "combo": "gestures", "send": "settings", "log": "settings", "help": "settings"}
+    BACK = {"teach": "gestures", "combo": "gestures", "send": "settings", "lights": "settings", "log": "settings",
+            "help": "settings"}
 
     def _back(self):
         """Esc: cancels a calibration first; otherwise teach and combo go back to gestures, the pages inside
@@ -667,14 +683,9 @@ class App(ctk.CTk):
         if load_settings().get("connect_on_start"):
             self.auto_connect.select()
 
-        # lights
-        t = self.s_lights = put(settings_tile(body, "lights", "Govee lights: red = alert, blue = relaxed"), 1, 0, 2)
-        self.lights_box = ctk.CTkSwitch(t.inner, text="Follow my relax level", font=font(16), progress_color=CYAN,
-                                        command=self._toggle_lights, switch_width=52, switch_height=26)
-        self.lights_box.pack(anchor="w")
-        switch_ready(self.lights_box)
-
         # the pages behind settings, as tiles you open
+        self.t_lights = put(Tile(body, "lights", lambda: self.show("lights")), 1, 0, 2)
+        self.t_lights.show("off", "any brand: Govee, WiZ, LIFX, Hue, Home Assistant")
         self.t_send = put(Tile(body, "send to apps", lambda: self.show("send")), 1, 2, 2)
         self.t_send.show("off", "OSC to TouchDesigner, Unity, Max…")
         put(Tile(body, "log", lambda: self.show("log")), 1, 4, 1).show("", "what happened")
@@ -1653,7 +1664,7 @@ class App(ctk.CTk):
                                 "eyes. After that, the number shows how relaxed you are (alpha brain waves).",
                      font=font(16), text_color=DIM, wraplength=430, justify="left").pack(anchor="w", pady=(14, 0))
         ctk.CTkLabel(left, text="Close your eyes and relax for 3 s and the \"eyes closed\" gesture fires (pick what "
-                                "it does on the gestures page). Lights can follow this level: settings.",
+                                "it does on the gestures page). Lights can follow this level: settings > lights.",
                      font=font(16), text_color=DIM, wraplength=430, justify="left").pack(anchor="w", pady=(18, 0))
         # the last 2 minutes, filling the right
         self.relax_graph = tk.Canvas(body, bg=FIELD, highlightthickness=0)
@@ -1801,6 +1812,212 @@ class App(ctk.CTk):
         if s.get("on"):
             self.osc_switch.select()
             self.after(200, self._toggle_osc)
+
+    # ---------- smart lights ----------
+    def _lights_page(self):
+        """Left: what it does, the switch, how many lights in one big number, Look again. Right: every light
+        found (untick one to leave it alone), then the two that need a setup step: Hue and Home Assistant."""
+        page = self._new_page("lights", "smart", "lights", back="settings")
+        body = page.body
+        body.grid_columnconfigure(1, weight=1)
+        body.grid_rowconfigure(0, weight=1)
+        left = ctk.CTkFrame(body, fg_color=BG)
+        left.grid(row=0, column=0, sticky="nsw", padx=(0, 40))
+        ctk.CTkLabel(left, text="Your lights fade from red when you're alert to blue when you're relaxed. A "
+                                "gesture can also switch them on and off: pick \"lights on / off\" on the "
+                                "gestures page.", font=font(16), text_color=DIM, wraplength=430, justify="left"
+                     ).pack(anchor="w")
+        self.lights_box = ctk.CTkSwitch(left, text="Follow my relax level", font=font(16), progress_color=CYAN,
+                                        command=self._toggle_lights, switch_width=52, switch_height=26)
+        self.lights_box.pack(anchor="w", pady=(22, 0))
+        switch_ready(self.lights_box)
+        self.lights_big = ctk.CTkLabel(left, text="--", font=font(130, "light"), text_color=DIM)
+        self.lights_big.pack(anchor="w", pady=(18, 0))
+        self.lights_live = ctk.CTkLabel(left, text="", font=font(16), text_color=DIM)
+        self.lights_live.pack(anchor="w")
+        self.lights_again = button(left, "Look again", self.engine.find_lights, width=150)
+        self.lights_again.pack(anchor="w", pady=(18, 0))
+        ctk.CTkLabel(left, text="Found by themselves on your Wi-Fi: Govee (turn on LAN Control for each light in "
+                                "the Govee Home app), WiZ and LIFX.", font=font(15), text_color=DIM,
+                     wraplength=430, justify="left").pack(anchor="w", pady=(10, 0))
+
+        right = ctk.CTkFrame(body, fg_color=BG)
+        right.grid(row=0, column=1, sticky="nsew")
+        right.grid_columnconfigure((0, 1), weight=1, uniform="lightsetup")
+        right.grid_rowconfigure(0, weight=1)
+        # every light found, grouped by brand, each with a tick
+        self.lights_list = ctk.CTkScrollableFrame(right, fg_color=TILE, corner_radius=0,
+                                                  scrollbar_button_color=TILE_HI, scrollbar_button_hover_color=LINE)
+        self.lights_list.grid(row=0, column=0, columnspan=2, sticky="nsew", pady=(0, 10))
+        self.lights_shown = "unset"            # which SmartLights the list was built for
+
+        s = load_settings().get("lights", {})
+        # Philips Hue: one button press on the bridge, then Pair
+        hue = ctk.CTkFrame(right, fg_color=TILE, corner_radius=0)
+        hue.grid(row=1, column=0, sticky="nsew", padx=(0, 10))
+        ctk.CTkLabel(hue, text="Philips Hue", font=font(28, "light"), text_color=TEXT).pack(anchor="w", padx=18,
+                                                                                         pady=(14, 0))
+        ctk.CTkLabel(hue, text="Press the round button on your Hue Bridge, then Pair within 30 s.", font=font(15),
+                     text_color=DIM, wraplength=380, justify="left").pack(anchor="w", padx=18)
+        row = ctk.CTkFrame(hue, fg_color=TILE)
+        row.pack(anchor="w", padx=18, pady=(10, 0))
+        self.hue_ip = entry(row, width=200, placeholder="bridge address (optional)")
+        self.hue_ip.grid(row=0, column=0)
+        if (s.get("hue") or {}).get("ip"):
+            self.hue_ip.insert(0, s["hue"]["ip"])
+        self.hue_btn = button(row, "Pair", self._hue_pair, width=90)
+        self.hue_btn.grid(row=0, column=1, padx=(8, 0))
+        self.hue_note = ctk.CTkLabel(hue, text="paired" if (s.get("hue") or {}).get("key") else "not paired",
+                                     font=font(15), text_color=DIM, wraplength=380, justify="left")
+        self.hue_note.pack(anchor="w", padx=18, pady=(8, 14))
+
+        # Home Assistant: address + token; it also brings in Matter lights
+        ha = ctk.CTkFrame(right, fg_color=TILE, corner_radius=0)
+        ha.grid(row=1, column=1, sticky="nsew")
+        ctk.CTkLabel(ha, text="Home Assistant", font=font(28, "light"), text_color=TEXT).pack(anchor="w", padx=18,
+                                                                                           pady=(14, 0))
+        ctk.CTkLabel(ha, text="Brings in every light it has, Matter lights too. Make a token in Home Assistant: "
+                              "your profile > Security > Long-lived access tokens.", font=font(15), text_color=DIM,
+                     wraplength=380, justify="left").pack(anchor="w", padx=18)
+        ha_s = s.get("home_assistant") or {}
+        for tile in (hue, ha):                 # their text wraps to the tile's width (narrow on a laptop)
+            wrap_to(tile)
+        self.ha_url = entry(ha, width=330)
+        self.ha_url.insert(0, ha_s.get("url") or HA_URL)
+        self.ha_url.pack(anchor="w", padx=18, pady=(10, 0))
+        row = ctk.CTkFrame(ha, fg_color=TILE)
+        row.pack(anchor="w", padx=18, pady=(8, 0))
+        self.ha_token = entry(row, width=232, placeholder="token")
+        self.ha_token.configure(show="•")
+        if ha_s.get("token"):
+            self.ha_token.insert(0, ha_s["token"])
+        self.ha_token.grid(row=0, column=0)
+        self.ha_btn = button(row, "Connect", self._ha_connect, width=90)
+        self.ha_btn.grid(row=0, column=1, padx=(8, 0))
+        self.ha_note = ctk.CTkLabel(ha, text="connected" if ha_s.get("token") else "not connected", font=font(15),
+                                    text_color=DIM, wraplength=380, justify="left")
+        self.ha_note.pack(anchor="w", padx=18, pady=(8, 14))
+        self.light_notes = {}                  # filled by the background helpers, shown by _refresh
+
+    def _lights_settings(self, change):
+        """Change the lights part of the settings (not while testing: tests never touch your settings)."""
+        if self.testing:
+            return
+        settings = load_settings()
+        lights = settings.setdefault("lights", {})
+        change(lights)
+        save_settings(settings)
+
+    def _build_lights_list(self, lights):
+        COLS = 3                               # lights side by side, so a long list doesn't need scrolling
+        for c in range(COLS):
+            self.lights_list.grid_columnconfigure(c, weight=1, uniform="light")
+        for w in self.lights_list.winfo_children():
+            w.destroy()
+        if lights is None or not lights.found:
+            text = ("Looking for lights…" if lights is None else
+                    "No lights found yet. Check they're on the same Wi-Fi as this PC, or set up Hue or Home "
+                    "Assistant below.")
+            ctk.CTkLabel(self.lights_list, text=text, font=font(16), text_color=DIM, wraplength=700,
+                         justify="left").grid(row=0, column=0, columnspan=COLS, sticky="w", padx=18, pady=18)
+            return
+        brand, row, col = None, -1, COLS
+        for b, name in lights.found:
+            if b != brand:                     # a small heading for each brand, across the whole width
+                brand, row, col = b, row + 2, 0
+                ctk.CTkLabel(self.lights_list, text=b, font=font(14, "bold"), text_color=DIM
+                             ).grid(row=row - 1, column=0, columnspan=COLS, sticky="w", padx=18, pady=(14, 2))
+            elif col == COLS:                  # this row is full: the next light starts a new one
+                row, col = row + 1, 0
+            box = ctk.CTkCheckBox(self.lights_list, text=name, font=font(16), text_color=TEXT, corner_radius=0,
+                                  fg_color=CYAN, hover_color=CYAN_HI, border_color=LINE, checkmark_color=BG,
+                                  command=lambda b=b, n=name: self._light_used(b, n))
+            if lights.used(b, name):
+                box.select()
+            box.grid(row=row, column=col, sticky="w", padx=18, pady=4)
+            box.nzeus_key = (b, name)
+            col += 1
+
+    def _light_used(self, brand, name):
+        """A light ticked or unticked: the engine's lights and the settings both remember it."""
+        from nzeus_mind.lights import key
+        lights = self.engine.lights
+        k = key(brand, name)
+        box = next(w for w in self.lights_list.winfo_children() if getattr(w, "nzeus_key", None) == (brand, name))
+        if box.get():
+            lights.skip.discard(k)
+        else:
+            lights.skip.add(k)
+        skip = sorted(lights.skip)
+        self._lights_settings(lambda s: s.__setitem__("skip", skip))
+
+    def _hue_pair(self):
+        ip = self.hue_ip.get().strip()
+        self.light_notes["hue"] = ("pairing…", DIM)
+
+        def run():
+            from nzeus_mind import hue
+            bridges = [ip] if ip else hue.find_bridges()
+            if not bridges:
+                self.light_notes["hue"] = ("Couldn't find a Hue Bridge. Type its address (the Hue app shows it "
+                                           "under Settings > My Hue system) and Pair again.", AMBER)
+                return
+            try:
+                k = hue.pair(bridges[0])
+            except hue.PressButton:
+                self.light_notes["hue"] = ("Press the round button on the bridge first, then Pair again.", AMBER)
+                return
+            except Exception as e:
+                self.light_notes["hue"] = (f"Couldn't pair: {e}", AMBER)
+                return
+            self._lights_settings(lambda s: s.__setitem__("hue", {"ip": bridges[0], "key": k}))
+            self.light_notes["hue"] = (f"paired with the bridge at {bridges[0]}", GREEN)
+            self.engine.find_lights()
+        threading.Thread(target=run, daemon=True).start()
+
+    def _ha_connect(self):
+        url, token = self.ha_url.get().strip() or HA_URL, self.ha_token.get().strip()
+        if not token:
+            self.light_notes["ha"] = ("Paste a token first (see above).", AMBER)
+            return
+        self.light_notes["ha"] = ("connecting…", DIM)
+
+        def run():
+            from nzeus_mind.home_assistant import HomeAssistantLights
+            try:
+                n = len(HomeAssistantLights.connect(url, token).ids)
+            except Exception as e:
+                why = str(e)
+                self.light_notes["ha"] = (why[:1].upper() + why[1:] + ".", AMBER)   # keeps "Home Assistant"
+                return
+            self._lights_settings(lambda s: s.__setitem__("home_assistant", {"url": url, "token": token}))
+            self.light_notes["ha"] = (f"connected · {n} light{'s' if n != 1 else ''}", GREEN)
+            self.engine.find_lights()
+        threading.Thread(target=run, daemon=True).start()
+
+    def _show_lights(self):
+        """The lights page, live: the list when what was found changes, the big count, the switch."""
+        e = self.engine
+        if e.lights_busy and self.lights_shown != "busy":
+            self.lights_shown = "busy"         # looking: the list says so
+            self._build_lights_list(None)
+        elif e.lights is not self.lights_shown and not e.lights_busy:
+            self.lights_shown = e.lights
+            self._build_lights_list(e.lights)
+        n = e.lights.count if e.lights else None
+        self.lights_big.configure(text="--" if n is None or e.lights_busy else str(n),
+                                  text_color=TEXT if n else DIM)
+        self.lights_live.configure(
+            text="looking for lights…" if e.lights_busy else
+            "lights in use" + (f" · {len(e.lights.found)} found" if e.lights and n != len(e.lights.found) else "")
+            if e.lights else "")
+        enable(self.lights_again, not e.lights_busy)
+        if not e.lights_busy:                  # while looking, the switch keeps what you asked for
+            self.lights_box.select() if e.drive_lights else self.lights_box.deselect()
+        for k, lab in (("hue", self.hue_note), ("ha", self.ha_note)):
+            if k in self.light_notes:
+                text, col = self.light_notes.pop(k)
+                lab.configure(text=text, text_color=col)
 
     # ---------- log ----------
     def _log_page(self):
@@ -2161,8 +2378,15 @@ class App(ctk.CTk):
                 text={"running": "connected", "calibrating": "connected", "connecting": "connecting…"}.get(
                     e.state, "not connected") + (f" · {e.battery:.0f}%" if e.battery is not None else ""),
                 text_color=TEXT if connected else DIM)
-            for tile, sw in ((self.s_start, self.auto_connect), (self.s_lights, self.lights_box)):
-                tile.value.configure(text="on" if sw.get() else "off", text_color=TEXT if sw.get() else DIM)
+            self.s_start.value.configure(text="on" if self.auto_connect.get() else "off",
+                                         text_color=TEXT if self.auto_connect.get() else DIM)
+            n = e.lights.count if e.lights else 0
+            self.t_lights.show(("on" if e.drive_lights else "off") + (f" · {n} light{'s' if n != 1 else ''}"
+                                                                      if n else ""),
+                               "any brand: Govee, WiZ, LIFX, Hue, Home Assistant")
+            self.t_lights.value.configure(text_color=TEXT if e.drive_lights else DIM)
+        elif self.current == "lights":
+            self._show_lights()
             self.t_send.show(f"on · {e.osc.target[1]}" if e.osc else "off", "OSC to TouchDesigner, Unity, Max…")
             self.t_send.value.configure(text_color=TEXT if e.osc else DIM)
         elif self.current == "heart":

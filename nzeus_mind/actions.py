@@ -1,8 +1,8 @@
 """
 Actions: what a trigger (like a double bite) should DO.
 
-    act = make_action("auto")              # Govee lights if any are found, otherwise play/pause
-    act = make_action("lights")            # toggle all Govee lights
+    act = make_action("auto")              # smart lights if any are found, otherwise play/pause
+    act = make_action("lights")            # toggle all smart lights (any brand, see lights.py)
     act = make_action("play-pause")        # media key: pause / play music or video
     act = make_action("keys:ctrl+alt+f9")  # any keyboard shortcut (OBS, Discord, games...)
     act.run()                              # returns a short text saying what happened
@@ -56,15 +56,18 @@ class Action:
 def make_action(spec):
     """Build an Action from a short text like 'lights' or 'keys:ctrl+alt+f9'."""
     if spec == "auto":
-        # the default: lights if this network has Govee lights, otherwise the media key (works for everyone)
+        # the default: lights if this network has smart lights, otherwise the media key (works for everyone)
         try:
             return make_action("lights")
         except Exception:
             return make_action("play-pause")
 
     if spec == "lights":
-        from nzeus_mind.govee import GoveeLights
-        lights = GoveeLights()
+        from nzeus_mind.lights import SmartLights
+        from nzeus_mind.paths import load_settings
+        lights = SmartLights(load_settings().get("lights", {}))      # every brand the app knows
+        if not lights.count:
+            raise RuntimeError("no lights found")
         return Action("Toggle lights", lambda: f"lights {'ON' if lights.toggle() else 'OFF'}")
 
     if spec in MEDIA:

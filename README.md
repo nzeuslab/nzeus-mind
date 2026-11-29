@@ -74,7 +74,7 @@ Head gestures work as soon as you connect (they need a headset with a motion sen
 | Choice | Does |
 |---|---|
 | play / pause, next track, previous track, mute | media keys: music, YouTube, Netflix, Spotify |
-| lights on / off | Govee lights ([setup](#govee-lights-optional)) |
+| lights on / off | your smart lights, any brand ([setup](#smart-lights-optional)) |
 | **record a shortcut…** | press the keys you want (e.g. Ctrl+Shift+M to mute in Teams, → for the next slide, Win+Shift+S for a screenshot); it goes to whichever window is in front |
 | **open an app or website…** | e.g. `https://youtube.com` or `notepad` |
 | **type text…** | types it into whichever app is in front, e.g. "On my way!" |
@@ -94,7 +94,7 @@ Your gestures are saved on your PC (`%APPDATA%\NZEUS Mind\gestures.json` in the 
 - Click **relax** on the brain tile (or step 4 of the setup strip) to calibrate.
 - After that the brain tile shows how relaxed you are (eyes closed, calm breathing = high) with a colour square going from magenta (alert) to blue (relaxed). A small rise with eyes closed usually means the sensors behind the ears aren't touching well.
 - **Eyes closed is a gesture**: close your eyes and relax for about 3 s and the **eyes closed** gesture fires once (open your eyes to use it again). Pick what it does on the gestures page, like any gesture. It's the one switch that's a real brain signal (alpha waves), not a muscle.
-- **Govee lights follow my relax level** (Settings): the lights fade red-to-blue.
+- **Lights follow my relax level** (Settings > lights): the lights fade red-to-blue.
 
 ### 5. Heart rate
 
@@ -171,15 +171,29 @@ Stand-alone versions: `jaw_switch.py`, `relax_light.py`, `stress_test.py` (try t
 
 **Signal test** (`signal_test.py`): a guided, screen-recordable test of every signal for hands-free typing: bite (left/right side), double blink, glance left/right, eyebrows, head tilt and nod, eyes-closed alpha. Scores afterwards which ones are reliable. `--analyse <session folder>` re-scores an old one.
 
-## Govee lights (optional)
+## Smart lights (optional)
 
-A double bite (or your relax level) can drive Govee lights over your home network, with no cloud and no API key. Turn on **LAN Control** for each light in the Govee Home app. The app then finds them by itself; if it can't (some routers block the discovery message), list them in `govee_lights.local.json` next to the app:
+A gesture (or your relax level) can drive your lights over your home network. **Settings > lights** lists every light it found; untick one to leave it alone.
+
+| Lights | Setup |
+|---|---|
+| Govee | Turn on **LAN Control** for each light in the Govee Home app. They're then found by themselves. |
+| WiZ (Philips WiZ and brands built on it) | None: found by themselves. |
+| LIFX | None: found by themselves. |
+| Philips Hue | Press the round button on the Hue Bridge, then **Pair** within 30 s. |
+| Home Assistant (and Matter lights) | Its address and a token (Home Assistant: your profile > Security > Long-lived access tokens), then **Connect**. Every light Home Assistant has comes in, Matter lights too. |
+
+Why Matter goes through Home Assistant: the official Matter software runs only on Linux and macOS, so a Windows app can't control Matter lights by itself. Home Assistant is a full Matter controller.
+
+The Hue key and the Home Assistant token are kept only in your settings file on this PC.
+
+If Govee lights aren't found (some routers block the discovery message), list them in `govee_lights.local.json` next to the app:
 
 ```json
 {"Desk lamp": "192.168.1.50", "Shelf strip": "192.168.1.51"}
 ```
 
-Check what it can reach: `.\.venv\Scripts\python.exe -m nzeus_mind.govee`. With no lights found, the jaw switch defaults to play/pause.
+Check what it can reach: `.\.venv\Scripts\python.exe -m nzeus_mind.lights`. With no lights found, the jaw switch defaults to play/pause.
 
 ## Tests (no headset needed)
 
@@ -194,6 +208,7 @@ Check what it can reach: `.\.venv\Scripts\python.exe -m nzeus_mind.govee`. With 
 | `tests/replay_keyboard.py <session>` | Replays a recorded signal test through the keyboard controls: moves, rows and key presses per step |
 | `tests/test_signal_analysis.py` | Signal-test scoring on made-up signals: finds real left/right differences, calls identical ones a coin flip |
 | `tests/test_new_features.py` | Brain bands, heart rate, head gestures, OSC, custom actions, combos; plus (if you have recordings) gestures and taught gestures replayed from a real signal test, and heart rate on real sessions |
+| `tests/test_lights.py` | Smart lights with pretend WiZ, LIFX, Hue and Home Assistant lights on this PC: finding, pairing, on/off, colour, unticked lights |
 | `tests/test_keyboard_lang.py` | Arabic + English keyboard: every key reachable, language switch, capitals, suggestions |
 | `nzeus_mind_app.py --headset fake --screenshot <folder>` | Drives the app by itself and saves screenshots |
 

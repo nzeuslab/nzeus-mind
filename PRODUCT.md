@@ -28,7 +28,7 @@ Free and open-source (MIT); one app, one install, any BrainFlow-supported headse
 - Connect: headset picker (15 types), address box (Bluetooth MAC / COM port / serial) with Find (Bluetooth search); auto-find on Connect.
 - Brain view: 4 sensor waves, delta/theta/alpha/beta/gamma shares, per-sensor signal label (steady / busy / noisy / flat).
 - Jaw switch: 5 s calibration, bite meter, click count, "Click does" action (play-pause, lights, next track, mute, beep, keys:...), wrong/missed marks (F / M).
-- Relax meter: 45 s calibration (eyes open then closed), 0-100 %, Govee lights can follow it.
+- Relax meter: 45 s calibration (eyes open then closed), 0-100 %, smart lights (any brand) can follow it.
 - Heart rate: bpm, or nothing while the pulse is unclear; only headsets with light/PPG sensors.
 - Head gestures: tilt left, tilt right, nod, look up; each mapped to an action; needs a motion sensor.
 - Hands-free keyboard: separate window, Arabic + English, types into any app.
