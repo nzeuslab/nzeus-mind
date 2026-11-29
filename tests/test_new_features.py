@@ -93,6 +93,16 @@ def made_up():
         got = run(still + [pose] * 8 + still)
         check(f"made-up {name}", got == [name], str(got))
     check("holding still fires nothing", run(still * 6) == [])
+    # putting the band on (his 2026-11-29 session): held in the hand (gravity along axis 0), then worn
+    g, got = HeadGestures(), []
+    poses = [(1.0, 0.0, 0.0)] * 5 + [(0.7, 0.0, 0.7)] * 3 + [(-0.45, 0.0, 0.9)] * 30
+    for i, (fwd, side, up) in enumerate(poses):
+        got += g.update(np.tile(np.array([[fwd], [side], [up], [0], [0], [0]]), (1, 5)), i * 0.1)
+    check("putting the band on fires nothing", got == [], str(got))
+    got = []
+    for i, pose in enumerate([(-0.45, 0.0, 0.9)] * 5 + [(-0.85, 0.0, 0.4)] * 5 + [(-0.45, 0.0, 0.9)] * 10):
+        got += g.update(np.tile(np.array([[pose[0]], [pose[1]], [pose[2]], [0], [0], [0]]), (1, 5)), 10 + i * 0.1)
+    check("...then a real look-up still works", got == ["look-up"], str(got))
 
 
 def real_gestures(folder):

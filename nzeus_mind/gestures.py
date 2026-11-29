@@ -16,6 +16,12 @@ NOD_ON_G, NOD_OFF_G = 0.30, 0.12        # nod down
 UP_ON_G = 0.25                          # head tipped back
 COOLDOWN = 1.0                          # seconds before the same gesture can fire again
 FOLLOW = 0.02                           # how fast "straight" follows a resting head (per update, ~10/s)
+# "Straight" is only learned once the headband is worn and has been still for SETTLE_S: right after
+# connecting it may still be in your hand or on the desk, and putting it on must not count as a gesture.
+SETTLE_S = 1.0                          # still for this long = this is straight
+STILL_G = 0.06                          # "still" = gravity moves less than this
+WORN_Z = 0.5                            # worn = gravity mostly through the top of the head (his sessions:
+                                        # 0.8-1.0 on the head, -1 lying on the desk)
 
 NAMES = {"tilt-left": "Tilt left", "tilt-right": "Tilt right", "nod": "Nod", "look-up": "Look up"}
 
@@ -54,7 +60,8 @@ class EyesClosed:
 class HeadGestures:
     def __init__(self, side_axis=1, nod_axis=0):
         self.side_axis, self.nod_axis = side_axis, nod_axis
-        self.g0 = None                   # the head's "straight" gravity direction
+        self.g0 = None                   # the head's "straight" gravity direction (None = not learned yet)
+        self.still_ref, self.still_since = None, None   # for learning straight: where and since when still
         self.on = {"tilt": False, "nod": False, "up": False}
         self.last = {}                   # gesture -> time it last fired
         self.head = (0.0, 0.0)           # (sideways, forward) in g, for drawing a dot
@@ -65,7 +72,14 @@ class HeadGestures:
             return []
         acc = motion[:3].mean(axis=1)
         if self.g0 is None:
-            self.g0 = acc.copy()
+            self.head = (0.0, 0.0)
+            # wait until the band is worn and has been still for SETTLE_S, then call that "straight"
+            up = 3 - self.side_axis - self.nod_axis             # the axis through the top of the head
+            if acc[up] < WORN_Z or self.still_ref is None or np.abs(acc - self.still_ref).max() > STILL_G:
+                self.still_ref, self.still_since = acc.copy(), now
+            elif now - self.still_since >= SETTLE_S:
+                self.g0, self.still_ref = acc.copy(), None
+            return []
         d = acc - self.g0
         tx, ty = float(d[self.side_axis]), float(d[self.nod_axis])
         self.head = (tx, ty)
