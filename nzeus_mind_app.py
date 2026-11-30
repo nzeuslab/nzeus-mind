@@ -1059,9 +1059,8 @@ class App(ctk.CTk):
         body.grid_rowconfigure(0, weight=1)
         self.brain_big = tk.Canvas(body, bg=FIELD, highlightthickness=0)
         self.brain_big.grid(row=0, column=0, sticky="nsew")
-        ctk.CTkLabel(body, text="Bands are how fast the waves are. alpha (8-13 per second) rises when you relax with "
-                                "eyes closed; gamma on a forehead headset is mostly muscle. A sensor dot turns amber or "
-                                "red when its signal is noisy: press it on so it touches your skin.",
+        ctk.CTkLabel(body, text="Alpha rises when you relax with eyes closed. "
+                                "Amber or red dot: press that sensor onto your skin.",
                      font=font(15), text_color=DIM, wraplength=640, justify="left", anchor="w"
                      ).grid(row=1, column=0, sticky="w", pady=(14, 0))
 
@@ -1195,12 +1194,15 @@ class App(ctk.CTk):
 
         # at the bottom, on black: the page's actions. The switch turns off EVERY gesture (the list too), so it
         # sits with the actions, not inside a reading's panel. Packed from the bottom up.
-        made = []
-        for text, cmd in (("make a combo", self._start_combo), ("teach a head gesture", self._start_teach)):
-            b = ctk.CTkButton(side, text=text, command=cmd, corner_radius=0, height=46, font=font(16),
+        # the two buttons side by side: stacked, they left "your head now" no room on the laptop (2026-11-30)
+        acts = mirror(ctk.CTkFrame(side, fg_color=BG), 2)
+        acts.pack(side="bottom", fill="x", pady=(16, 0))
+        acts.grid_columnconfigure((0, 1), weight=1, uniform="acts")
+        for col, (text, cmd) in enumerate((("teach a head gesture", self._start_teach),
+                                           ("make a combo", self._start_combo))):
+            b = ctk.CTkButton(acts, text=text, command=cmd, corner_radius=0, height=46, font=font(16),
                               fg_color=BG, hover_color=TILE, border_width=2, border_color=CYAN, text_color=CYAN)
-            b.pack(side="bottom", fill="x", pady=(10, 0) if text.startswith("make") else (16, 0))
-            made.append(b)
+            b.grid(row=0, column=col, sticky="ew", padx=(0, 5) if col == 0 else (5, 0))
             tk.Frame.configure(b, takefocus=1)
             tk.Frame.bind(b, "<Return>", lambda e, b=b: b.invoke())
             tk.Frame.bind(b, "<space>", lambda e, b=b: b.invoke())
@@ -1209,10 +1211,10 @@ class App(ctk.CTk):
         self.gest_switch = ctk.CTkSwitch(side, text="gestures on", font=font(16), progress_color=CYAN,
                                          command=self._toggle_gestures, switch_width=52, switch_height=26)
         self.gest_switch.select()
-        self.gest_switch.pack(side="bottom", anchor="w", pady=(24, 0))
+        self.gest_switch.pack(side="bottom", anchor="w", pady=(16, 0))
         switch_ready(self.gest_switch)
         head.pack(fill="both", expand=True, pady=(10, 0))         # 10 px: the wall's tile gap
-        for w in (self.gest_switch, made[1], made[0]):           # Tab order top to bottom: switch, teach, combo
+        for w in (self.gest_switch, acts):                       # Tab order top to bottom: switch, teach, combo
             w.lift()
 
         # the list: built in, then yours; built again whenever it changes
@@ -1245,8 +1247,7 @@ class App(ctk.CTk):
                          ).grid(row=r, column=0, columnspan=3, sticky="w", padx=18, pady=(16, 4))
             r += 1
             if section == "yours" and not items:
-                ctk.CTkLabel(box, text="Your own gestures show up here: teach a head movement, or combine two "
-                                       "gestures into one (buttons on the left).",
+                ctk.CTkLabel(box, text="Your own gestures show up here: teach one or make a combo.",
                              font=font(15), text_color=DIM, anchor="w", justify="left", wraplength=520
                              ).grid(row=r, column=0, columnspan=4, sticky="w", padx=18, pady=(0, 16))
                 r += 1
@@ -1426,9 +1427,8 @@ class App(ctk.CTk):
             button(area, "Back to gestures", lambda: self.show("gestures")).pack(anchor="w", pady=(20, 0))
             return
         ctk.CTkLabel(area, text="What will you call it?", font=font(34, "light"), text_color=TEXT).pack(anchor="w")
-        ctk.CTkLabel(area, text="Pick a movement you can do the same way every time, in one smooth go: a head shake, "
-                                "a double nod, turning your head to one side and back. Avoid movements you make "
-                                "without thinking.", font=font(16), text_color=DIM, wraplength=640, justify="left"
+        ctk.CTkLabel(area, text="Pick a movement you can repeat the same way, like a head shake or a double nod.",
+                     font=font(16), text_color=DIM, wraplength=640, justify="left"
                      ).pack(anchor="w", pady=(6, 18))
         ctk.CTkLabel(area, text="name", font=font(15), text_color=DIM).pack(anchor="w")
         row = ctk.CTkFrame(area, fg_color=BG)
@@ -1536,8 +1536,8 @@ class App(ctk.CTk):
         ctk.CTkLabel(area, text=t("Do your \"{name}\" after each beep.", name=g.name), font=font(34, "light"),
                      text_color=TEXT
                      ).pack(anchor="w")
-        ctk.CTkLabel(area, text="Between tries, sit still and look at the screen. It also counts any time it fires "
-                                "when you didn't.", font=font(16), text_color=DIM).pack(anchor="w", pady=(6, 0))
+        ctk.CTkLabel(area, text="Sit still between tries. It also counts times it fires by itself.",
+                     font=font(16), text_color=DIM).pack(anchor="w", pady=(6, 0))
         boxes = self._teach_boxes(area, 10)
         self._teach_trace(area)
         nums = mirror(ctk.CTkFrame(area, fg_color=BG), 2)
@@ -1594,11 +1594,11 @@ class App(ctk.CTk):
             if c >= 8 and s <= 1:
                 verdict.configure(text="Looks reliable.", text_color=GREEN)
             elif c >= 6 and s <= 2:
-                verdict.configure(text="Usable, but it misses some or fired by itself. Teaching it again may help.",
+                verdict.configure(text="Usable, but not perfect. Teaching it again may help.",
                                   text_color=AMBER)
             else:
-                verdict.configure(text="Not reliable enough to use: it missed too many or fired by itself. "
-                                       "Try a bigger, more distinct movement.", text_color=RED)
+                verdict.configure(text="Not reliable: it missed too many or fired by itself. Try a bigger movement.",
+                                  text_color=RED)
             row = ctk.CTkFrame(area, fg_color=BG)
             row.pack(anchor="w", pady=(16, 0))
             if c >= 6 and s <= 2:
@@ -1614,8 +1614,7 @@ class App(ctk.CTk):
         area = self._teach_stage(3)
         ctk.CTkLabel(area, text=t("What should \"{name}\" do?", name=g.name), font=font(34, "light"), text_color=TEXT
                      ).pack(anchor="w")
-        ctk.CTkLabel(area, text="You can change this any time on the gestures page, including recording a shortcut, "
-                                "opening an app or typing text.", font=font(16), text_color=DIM
+        ctk.CTkLabel(area, text="You can change it any time on the gestures page.", font=font(16), text_color=DIM
                      ).pack(anchor="w", pady=(6, 18))
         row = ctk.CTkFrame(area, fg_color=BG)
         row.pack(anchor="w")
@@ -1635,8 +1634,8 @@ class App(ctk.CTk):
     def _combo_page(self):
         page = self._new_page("combo", "make a", "combo", back="gestures")
         body = mirror(page.body, 5)
-        ctk.CTkLabel(body, text="Two gestures in a row make one more switch. Two deliberate moves rarely happen by "
-                                "accident, so combos are very reliable.", font=font(16), text_color=DIM,
+        ctk.CTkLabel(body, text="Two gestures in a row make one extra switch, and rarely happen by accident.",
+                     font=font(16), text_color=DIM,
                      wraplength=640, justify="left").grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 22))
         labels = ["first", "then", "within", "it does"]
         for i, t in enumerate(labels):
@@ -1651,8 +1650,8 @@ class App(ctk.CTk):
             w.grid(row=2, column=i, sticky="w", padx=(0, 12), pady=(4, 0))
         self.combo_msg = ctk.CTkLabel(body, text="", font=font(15), text_color=AMBER)
         self.combo_msg.grid(row=3, column=0, columnspan=4, sticky="w", pady=(14, 0))
-        ctk.CTkLabel(body, text="Tip: if you only want the combo, set its two parts to \"off\" on the gestures "
-                                "page, so they don't also act alone.", font=font(15), text_color=DIM
+        ctk.CTkLabel(body, text="Tip: set its two parts to \"off\" if they shouldn't also act alone.",
+                     font=font(15), text_color=DIM
                      ).grid(row=4, column=0, columnspan=4, sticky="w", pady=(6, 0))
         button(body, "Save combo", self._save_combo, primary=True, width=150).grid(row=5, column=0, sticky="w",
                                                                                      pady=(22, 0))
@@ -1683,8 +1682,7 @@ class App(ctk.CTk):
         if first == second:
             self.combo_msg.configure(text="Pick two different gestures.", text_color=AMBER)
         elif what == "off":
-            self.combo_msg.configure(text="It does nothing yet: pick what it does under \"it does\" (or keep it off "
-                                          "if you only use it in other apps through Send to apps).",
+            self.combo_msg.configure(text="It does nothing yet: pick what it does.",
                                      text_color=AMBER)
         else:
             self.combo_msg.configure(text="")
@@ -1726,13 +1724,10 @@ class App(ctk.CTk):
         self.relax_cal = button(left, t("Calibrate relax  {s} s", s=total), self.engine.calibrate_relax,
                                 primary=True, width=240, height=46)
         self.relax_cal.pack(anchor="w", pady=(22, 0))
-        ctk.CTkLabel(left, text=t("Calibrating: about {a} s with eyes open looking at one spot, then {a} s with eyes "
-                                  "closed and relaxed, with a few seconds to settle in between ({total} s in all). "
-                                  "Two beeps tell you to open your eyes. After that, the number shows how relaxed "
-                                  "you are (alpha brain waves).", a=RELAX_CAL_SECONDS, total=total),
+        ctk.CTkLabel(left, text=t("Calibration: {a} s eyes open, then {a} s eyes closed. Open them at the two beeps.",
+                     a=RELAX_CAL_SECONDS, total=total),
                      font=font(16), text_color=DIM, wraplength=430, justify="left").pack(anchor="w", pady=(14, 0))
-        ctk.CTkLabel(left, text="Close your eyes and relax for 3 s and the \"eyes closed\" gesture fires (pick what "
-                                "it does on the gestures page). Lights can follow this level: settings > lights.",
+        ctk.CTkLabel(left, text="Eyes closed for 3 s is a gesture too. Lights can follow this level.",
                      font=font(16), text_color=DIM, wraplength=430, justify="left").pack(anchor="w", pady=(18, 0))
         # the last 2 minutes, filling the right
         self.relax_graph = tk.Canvas(body, bg=FIELD, highlightthickness=0)
@@ -1784,10 +1779,8 @@ class App(ctk.CTk):
         self.heart_big.pack(anchor="w")
         self.heart_text = ctk.CTkLabel(left, text="", font=font(18), text_color=DIM, wraplength=430, justify="left")
         self.heart_text.pack(anchor="w")
-        ctk.CTkLabel(left, text="Read from the light sensor on your forehead: blood flow changes how much light "
-                                "bounces back with every heartbeat. Sit still: moving or talking hides the pulse, and "
-                                "then it shows -- rather than guess. Needs a headset with a heart sensor "
-                                "(Muse S Athena, Muse 2, Muse S). Not a medical device.",
+        ctk.CTkLabel(left, text="From the light sensor on your forehead. Sit still: moving or talking hides the "
+                                "pulse. Not a medical device.",
                      font=font(16), text_color=DIM, wraplength=430, justify="left").pack(anchor="w", pady=(18, 0))
         self.pulse_canvas = tk.Canvas(body, bg=TILE, highlightthickness=0)
         self.pulse_canvas.grid(row=0, column=1, sticky="nsew")
@@ -1829,9 +1822,8 @@ class App(ctk.CTk):
         body.grid_rowconfigure(0, weight=1)
         left = ctk.CTkFrame(body, fg_color=BG)
         left.grid(row=0, column=0, sticky="nsw", padx=(0, 40))
-        ctk.CTkLabel(left, text="Live signals go to other programs over OSC (TouchDesigner, Unity, Unreal, Max, "
-                                "Pure Data, Processing, Resolume…). Point the other program's OSC input at this "
-                                "address and port.", font=font(16), text_color=DIM, wraplength=430, justify="left"
+        ctk.CTkLabel(left, text="Streams live signals over OSC to TouchDesigner, Unity, Max and more.",
+                     font=font(16), text_color=DIM, wraplength=430, justify="left"
                      ).pack(anchor="w")
         s = load_settings().get("osc", {})
         row = mirror(ctk.CTkFrame(left, fg_color=BG), 3)
@@ -1849,13 +1841,13 @@ class App(ctk.CTk):
         self.osc_port.insert(0, str(s.get("port", DEFAULT_PORT)))
         self.osc_port.grid(row=1, column=2, padx=(8, 0))
         # the live proof, big: how many messages a second are going out right now
-        self.osc_big = ctk.CTkLabel(left, text="off", font=font(130, "light"), text_color=DIM)
+        # (in Arabic this giant word is "متوقف", whose tall letters pushed the note under it off the laptop)
+        self.osc_big = ctk.CTkLabel(left, text="off", font=font(96 if is_rtl() else 130, "light"), text_color=DIM)
         self.osc_big.pack(anchor="w", pady=(18, 0))
         self.osc_live = ctk.CTkLabel(left, text="", font=font(16), text_color=DIM)
         self.osc_live.pack(anchor="w")
         button(left, "Send a test", self._osc_test, width=150).pack(anchor="w", pady=(18, 0))
-        ctk.CTkLabel(left, text="Sends  /nzeus/test 1  so you can check the other program hears it. While "
-                                "connected, each signal goes 10 times a second (about 50 messages a second).",
+        ctk.CTkLabel(left, text="Sends /nzeus/test 1 so you can check the other program hears it.",
                      font=font(15), text_color=DIM, wraplength=430, justify="left").pack(anchor="w", pady=(10, 0))
 
         msgs = [("/nzeus/bite", "float", "bite strength (a bite is about 4 and up)"),
@@ -1891,9 +1883,8 @@ class App(ctk.CTk):
         body.grid_rowconfigure(0, weight=1)
         left = ctk.CTkFrame(body, fg_color=BG)
         left.grid(row=0, column=0, sticky="nsw", padx=(0, 40))
-        ctk.CTkLabel(left, text="Your lights fade from red when you're alert to blue when you're relaxed. A "
-                                "gesture can also switch them on and off: pick \"lights on / off\" on the "
-                                "gestures page.", font=font(16), text_color=DIM, wraplength=430, justify="left"
+        ctk.CTkLabel(left, text="Lights go red when you're alert and blue when you're relaxed.",
+                     font=font(16), text_color=DIM, wraplength=430, justify="left"
                      ).pack(anchor="w")
         self.lights_box = ctk.CTkSwitch(left, text="Follow my relax level", font=font(16), progress_color=CYAN,
                                         command=self._toggle_lights, switch_width=52, switch_height=26)
@@ -1905,8 +1896,8 @@ class App(ctk.CTk):
         self.lights_live.pack(anchor="w")
         self.lights_again = button(left, "Look again", self.engine.find_lights, width=150)
         self.lights_again.pack(anchor="w", pady=(18, 0))
-        ctk.CTkLabel(left, text="Found by themselves on your Wi-Fi: Govee (turn on LAN Control for each light in "
-                                "the Govee Home app), WiZ and LIFX.", font=font(15), text_color=DIM,
+        ctk.CTkLabel(left, text="WiZ, LIFX and Govee lights are found by themselves. "
+                                "Govee needs LAN Control on in the Govee Home app.", font=font(15), text_color=DIM,
                      wraplength=430, justify="left").pack(anchor="w", pady=(10, 0))
 
         right = mirror(ctk.CTkFrame(body, fg_color=BG), 2)
@@ -1928,10 +1919,13 @@ class App(ctk.CTk):
                                                                                          pady=(14, 0))
         ctk.CTkLabel(hue, text="Press the round button on your Hue Bridge, then Pair within 30 s.", font=font(15),
                      text_color=DIM, wraplength=380, justify="left").pack(anchor="w", padx=18)
+        # the box stretches with the tile and the button keeps its size (fixed widths pushed Pair and Connect
+        # off the tile on the laptop, 2026-11-30)
         row = mirror(ctk.CTkFrame(hue, fg_color=TILE), 2)
-        row.pack(anchor="w", padx=18, pady=(10, 0))
-        self.hue_ip = entry(row, width=200, placeholder=t("bridge address (optional)"))
-        self.hue_ip.grid(row=0, column=0)
+        row.pack(fill="x", padx=18, pady=(10, 0))
+        row.grid_columnconfigure(0, weight=1)
+        self.hue_ip = entry(row, width=100, placeholder=t("bridge address (optional)"))
+        self.hue_ip.grid(row=0, column=0, sticky="ew")
         if (s.get("hue") or {}).get("ip"):
             self.hue_ip.insert(0, s["hue"]["ip"])
         self.hue_btn = button(row, "Pair", self._hue_pair, width=90)
@@ -1945,22 +1939,22 @@ class App(ctk.CTk):
         ha.grid(row=1, column=1, sticky="nsew")
         ctk.CTkLabel(ha, text="Home Assistant", font=font(28, "light"), text_color=TEXT).pack(anchor="w", padx=18,
                                                                                            pady=(14, 0))
-        ctk.CTkLabel(ha, text="Brings in every light it has, Matter lights too. Make a token in Home Assistant: "
-                              "your profile > Security > Long-lived access tokens.", font=font(15), text_color=DIM,
-                     wraplength=380, justify="left").pack(anchor="w", padx=18)
+        ctk.CTkLabel(ha, text="Adds all its lights, Matter too. Token: Profile > Security > Long-lived access tokens.",
+                     font=font(15), text_color=DIM, wraplength=380, justify="left").pack(anchor="w", padx=18)
         ha_s = s.get("home_assistant") or {}
         for tile in (hue, ha):                 # their text wraps to the tile's width (narrow on a laptop)
             wrap_to(tile)
-        self.ha_url = entry(ha, width=330)
+        self.ha_url = entry(ha, width=100)
         self.ha_url.insert(0, ha_s.get("url") or HA_URL)
-        self.ha_url.pack(anchor="w", padx=18, pady=(10, 0))
+        self.ha_url.pack(fill="x", padx=18, pady=(10, 0))
         row = mirror(ctk.CTkFrame(ha, fg_color=TILE), 2)
-        row.pack(anchor="w", padx=18, pady=(8, 0))
-        self.ha_token = entry(row, width=232, placeholder=t("token"))
+        row.pack(fill="x", padx=18, pady=(8, 0))
+        row.grid_columnconfigure(0, weight=1)
+        self.ha_token = entry(row, width=100, placeholder=t("token"))
         self.ha_token.configure(show="•")
         if ha_s.get("token"):
             self.ha_token.insert(0, ha_s["token"])
-        self.ha_token.grid(row=0, column=0)
+        self.ha_token.grid(row=0, column=0, sticky="ew")
         self.ha_btn = button(row, "Connect", self._ha_connect, width=90)
         self.ha_btn.grid(row=0, column=1, padx=(8, 0))
         self.ha_note = ctk.CTkLabel(ha, text="connected" if ha_s.get("token") else "not connected", font=font(15),
@@ -1985,8 +1979,7 @@ class App(ctk.CTk):
             w.destroy()
         if lights is None or not lights.found:
             text = ("Looking for lights…" if lights is None else
-                    "No lights found yet. Check they're on the same Wi-Fi as this PC, or set up Hue or Home "
-                    "Assistant below.")
+                    "No lights found. Check they're on this PC's Wi-Fi, or set up Hue or Home Assistant.")
             ctk.CTkLabel(self.lights_list, text=text, font=font(16), text_color=DIM, wraplength=700,
                          justify="left").grid(row=0, column=0, columnspan=COLS, sticky="w", padx=18, pady=18)
             return
@@ -2028,8 +2021,8 @@ class App(ctk.CTk):
             from nzeus_mind import hue
             bridges = [ip] if ip else hue.find_bridges()
             if not bridges:
-                self.light_notes["hue"] = ("Couldn't find a Hue Bridge. Type its address (the Hue app shows it "
-                                           "under Settings > My Hue system) and Pair again.", AMBER)
+                self.light_notes["hue"] = ("No Hue Bridge found. Type its address (Hue app: Settings > My Hue "
+                                           "system) and press Pair.", AMBER)
                 return
             try:
                 k = hue.pair(bridges[0])
@@ -2104,21 +2097,14 @@ class App(ctk.CTk):
         page = self._new_page("help", "how to", "use", back="settings")
         body = mirror(page.body, 3)
         steps = [
-            ("1", "connect", "Put the headset on (snug, sensors on skin), turn it on, close its phone app. Pick it "
-                             "in settings (once) and press Connect. Bluetooth headsets are found by themselves."),
+            ("1", "connect", "Wear it snug, turn it on, close its phone app, then press Connect."),
             ("2", "check the signal", "Open brain. Green dots = good contact. Close your eyes: alpha should rise."),
-            ("3", "calibrate", "Bite: 5 s, face relaxed (gestures page). Relax: 45 s, eyes open then closed (click "
-                               "relax on the brain tile). Both are saved for next time."),
-            ("4", "make it do things", "On the gestures page pick what each gesture does: a media key, a shortcut "
-                                       "you record, an app or website, text to type, or opening the hands-free "
-                                       "keyboard. Teach your own head gestures and combine two into a combo. "
-                                       "Closing your eyes for 3 s is a gesture too."),
-            ("5", "build with it", "Settings > Send to apps streams every signal to TouchDesigner, Unity, Max and "
-                                   "more."),
-            ("", "good to know", "Pause gestures (top right) stops every gesture; hands-free, set a gesture or combo "
-                                 "to \"pause / resume gestures\". Mini bar keeps the live tiles on top of other "
-                                 "windows. Keys: Esc = back · F = that click was wrong · M = a double bite was "
-                                 "missed. Not a medical device."),
+            ("3", "calibrate", "Bite: 5 s on the gestures page. Relax: 45 s from the brain tile. Both are saved."),
+            ("4", "make it do things",
+             "On the gestures page, pick what each gesture does, teach your own, or combine two."),
+            ("5", "build with it", "Settings > send to apps streams every signal to your own projects."),
+            ("", "good to know",
+             "Pause gestures stops them all. Keys: Esc back · F wrong click · M missed bite. Not a medical device."),
         ]
         for c in range(3):
             body.grid_columnconfigure(c, weight=1, uniform="help")
@@ -2435,19 +2421,18 @@ class App(ctk.CTk):
                 self.relax_big.configure(text=f"{e.relax_score * 100:.0f}%", text_color=TEXT)
                 self.relax_bar.create_rectangle(0, 0, self.relax_bar.winfo_width() * e.relax_score, 30, fill=col,
                                                 outline="")
-                tip = "" if e.relax_rise >= 1.2 else "  (small: check the band sits snugly behind your ears)"
+                tip = "" if e.relax_rise >= 1.2 else " (small: snug the band behind your ears)"
                 if e.relax_failed is not None:            # a new try failed: say so, the earlier one is in use
-                    self.relax_text.configure(text=t("The last calibration didn't work ({x}×), so your earlier one is "
-                                                     "still in use. Check the band sits snugly behind your ears and "
-                                                     "try again.", x=f"{e.relax_failed:.1f}"), text_color=AMBER)
+                    self.relax_text.configure(text=t("The new calibration didn't work ({x}×); the earlier one is "
+                                                     "still in use.", x=f"{e.relax_failed:.1f}"), text_color=AMBER)
                 else:
-                    self.relax_text.configure(text=t("your alpha rises {x}× with eyes closed" + tip,
+                    self.relax_text.configure(text=t("alpha rises {x}× with eyes closed" + tip,
                                                      x=f"{e.relax_rise:.1f}"), text_color=DIM)
             elif e.relax_failed is not None and e.state != "calibrating":
                 self.relax_big.configure(text="--", text_color=TEXT)
-                self.relax_text.configure(text=t("That calibration didn't work: your alpha didn't rise with eyes "
-                                                 "closed ({x}×). Check the band sits snugly behind your ears and "
-                                                 "press Calibrate again.", x=f"{e.relax_failed:.1f}"), text_color=AMBER)
+                self.relax_text.configure(text=t("Calibration didn't work: alpha didn't rise ({x}×). Snug the band "
+                                                 "behind your ears and calibrate again.", x=f"{e.relax_failed:.1f}"),
+                                          text_color=AMBER)
             else:
                 self.relax_big.configure(text="--", text_color=TEXT)
                 self.relax_text.configure(text_color=DIM)

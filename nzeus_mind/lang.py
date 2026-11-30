@@ -235,11 +235,8 @@ AR = {
     "language": "اللغة",
 
     # ---------- brain page ----------
-    "Bands are how fast the waves are. alpha (8-13 per second) rises when you relax with eyes closed; gamma "
-    "on a forehead headset is mostly muscle. A sensor dot turns amber or red when its signal is noisy: press "
-    "it on so it touches your skin.":
-        "النطاقات هي سرعة الموجات: ألفا ترتفع عندما تسترخي مغمض العينين، وغاما في جهاز الجبهة معظمها من "
-        "العضلات. النقطة البرتقالية أو الحمراء تعني إشارة مشوّشة: اضغط الحسّاس على جلدك.",
+    "Alpha rises when you relax with eyes closed. Amber or red dot: press that sensor onto your skin.":
+        "ألفا ترتفع عندما تسترخي مغمض العينين. نقطة برتقالية أو حمراء: اضغط ذلك الحسّاس على جلدك.",
 
     # ---------- gestures page ----------
     "bite strength": "قوة العضّة",
@@ -253,9 +250,8 @@ AR = {
     "gestures on": "الإيماءات مفعّلة",
     "built in": "المدمجة",
     "yours": "إيماءاتك",
-    "Your own gestures show up here: teach a head movement, or combine two gestures into one (buttons on the "
-    "left).":
-        "تظهر إيماءاتك الخاصة هنا: علّم التطبيق حركة رأس، أو اجمع إيماءتين في واحدة (الأزرار على اليمين).",
+    "Your own gestures show up here: teach one or make a combo.":
+        "تظهر إيماءاتك هنا: علّم إيماءة أو أنشئ إيماءة مركّبة.",
     "Remove": "حذف",
     "Sure?": "متأكد؟",
     "press the keys now…": "اضغط المفاتيح الآن…",
@@ -287,10 +283,8 @@ AR = {
         "جهاز {name} لا يحتوي على حسّاس حركة، لذا لا يمكنه تعلّم إيماءات الرأس.",
     "Back to gestures": "العودة إلى الإيماءات",
     "What will you call it?": "ماذا ستسمّيها؟",
-    "Pick a movement you can do the same way every time, in one smooth go: a head shake, a double nod, turning "
-    "your head to one side and back. Avoid movements you make without thinking.":
-        "اختر حركة تكرّرها بالطريقة نفسها كل مرة، دفعة واحدة: هزّ الرأس، أو خفضه مرتين، أو التفاتة إلى جانب "
-        "ثم العودة. تجنّب الحركات التي تقوم بها دون تفكير.",
+    "Pick a movement you can repeat the same way, like a head shake or a double nod.":
+        "اختر حركة تكرّرها بالطريقة نفسها، مثل هزّ الرأس أو خفضه مرتين.",
     "name": "الاسم",
     "head shake": "هز الرأس",
     "Start": "ابدأ",
@@ -304,83 +298,66 @@ AR = {
     "no": "لا",
     "Teach it again": "علّمها من جديد",
     "Do your \"{name}\" after each beep.": "نفّذ «{name}» بعد كل صافرة.",
-    "Between tries, sit still and look at the screen. It also counts any time it fires when you didn't.":
-        "بين المحاولات، ابقَ ثابتًا وانظر إلى الشاشة. ويُحتسب أيضًا كل تشغيل يحدث دون أن تقوم بها.",
+    "Sit still between tries. It also counts times it fires by itself.":
+        "ابقَ ثابتًا بين المحاولات. ويُحسب أيضًا كل تشغيل يحدث وحده.",
     "caught": "التُقطت",
     "fired by itself": "عملت وحدها",
     "Looks reliable.": "تبدو موثوقة.",
-    "Usable, but it misses some or fired by itself. Teaching it again may help.":
-        "صالحة للاستخدام، لكنها تفوّت بعض المحاولات أو تعمل وحدها. قد يفيد تعليمها من جديد.",
-    "Not reliable enough to use: it missed too many or fired by itself. Try a bigger, more distinct movement.":
-        "ليست موثوقة بما يكفي: فاتها الكثير أو عملت وحدها. جرّب حركة أكبر وأوضح.",
+    "Usable, but not perfect. Teaching it again may help.":
+        "صالحة، لكنها ليست مثالية. قد يفيد تعليمها من جديد.",
+    "Not reliable: it missed too many or fired by itself. Try a bigger movement.":
+        "ليست موثوقة: فاتها الكثير أو عملت وحدها. جرّب حركة أكبر.",
     "Next: pick what it does": "التالي: اختر وظيفتها",
     "What should \"{name}\" do?": "ماذا تفعل «{name}»؟",
-    "You can change this any time on the gestures page, including recording a shortcut, opening an app or "
-    "typing text.":
-        "يمكنك تغيير ذلك في أي وقت من صفحة الإيماءات، بما في ذلك تسجيل اختصار أو فتح تطبيق أو كتابة نص.",
+    "You can change it any time on the gestures page.":
+        "يمكنك تغييرها متى شئت من صفحة الإيماءات.",
     "Save gesture": "حفظ الإيماءة",
     "Learned \"{name}\": it will {what}.": "تعلّم التطبيق «{name}»: وظيفتها {what}.",
 
     # ---------- combo ----------
-    "Two gestures in a row make one more switch. Two deliberate moves rarely happen by accident, so combos are "
-    "very reliable.":
-        "إيماءتان متتاليتان تصنعان مفتاحًا إضافيًا. نادرًا ما تحدث حركتان مقصودتان بالصدفة، لذا فالإيماءات "
-        "المركّبة موثوقة جدًا.",
+    "Two gestures in a row make one extra switch, and rarely happen by accident.":
+        "إيماءتان متتاليتان تصنعان مفتاحًا إضافيًا، ونادرًا ما تحدثان بالصدفة.",
     "first": "أولًا",
     "then": "ثم",
     "within": "خلال",
     "it does": "وظيفتها",
     "1.5 s": "1.5 ث", "2 s": "2 ث", "3 s": "3 ث",
-    "Tip: if you only want the combo, set its two parts to \"off\" on the gestures page, so they don't also act "
-    "alone.":
-        "نصيحة: إن أردت الإيماءة المركّبة وحدها، فاجعل جزأيها «متوقف» في صفحة الإيماءات حتى لا يعمل كل منهما "
-        "منفردًا.",
+    "Tip: set its two parts to \"off\" if they shouldn't also act alone.":
+        "نصيحة: اجعل جزأيها «متوقف» إن لم تُرد أن يعمل كل منهما وحده.",
     "Save combo": "حفظ الإيماءة المركّبة",
     "Pick two different gestures.": "اختر إيماءتين مختلفتين.",
-    "It does nothing yet: pick what it does under \"it does\" (or keep it off if you only use it in other apps "
-    "through Send to apps).":
-        "لا تفعل شيئًا بعد: اختر وظيفتها تحت «وظيفتها» (أو اتركها متوقفة إن كنت تستخدمها في برامج أخرى عبر "
-        "الإرسال إلى البرامج).",
+    "It does nothing yet: pick what it does.":
+        "لا تفعل شيئًا بعد: اختر وظيفتها.",
     "then, within {s}": "ثم خلال {s}",
     "New combo: {name}.": "إيماءة مركّبة جديدة: {name}.",
 
     # ---------- relax ----------
     "Calibrate relax  {s} s": "معايرة الاسترخاء  {s} ث",
     "Recalibrate relax  {s} s": "إعادة معايرة الاسترخاء  {s} ث",
-    "Calibrating: about {a} s with eyes open looking at one spot, then {a} s with eyes closed and relaxed, with a "
-    "few seconds to settle in between ({total} s in all). Two beeps tell you to open your eyes. After that, the "
-    "number shows how relaxed you are (alpha brain waves).":
-        "المعايرة: {a} ثانية بعينين مفتوحتين على نقطة واحدة، ثم {a} ثانية بعينين مغمضتين ({total} ثانية في "
-        "المجموع). افتح عينيك عند الصافرتين. بعدها يُظهر الرقم مدى استرخائك (موجات ألفا).",
-    "Close your eyes and relax for 3 s and the \"eyes closed\" gesture fires (pick what it does on the gestures "
-    "page). Lights can follow this level: settings > lights.":
-        "إغماض العينين 3 ثوانٍ إيماءةٌ تختار وظيفتها في صفحة الإيماءات، والأضواء يمكنها تتبّع هذا المستوى.",
+    "Calibration: {a} s eyes open, then {a} s eyes closed. Open them at the two beeps.":
+        "المعايرة: {a} ثانية بعينين مفتوحتين، ثم {a} ثانية مغمضتين. افتحهما عند الصافرتين.",
+    "Eyes closed for 3 s is a gesture too. Lights can follow this level.":
+        "إغماض العينين 3 ثوانٍ إيماءة أيضًا، والأضواء يمكنها تتبّع هذا المستوى.",
     "the last 2 minutes": "آخر دقيقتين",
     "above this for 3 s = eyes closed": "فوق هذا الخط 3 ثوانٍ = إغماض العينين",
     "2 min ago": "قبل دقيقتين",
     "your relax level draws here as it comes in": "يُرسم مستوى استرخائك هنا أولًا بأول",
     "calibrate relax, then your level draws here": "عاير الاسترخاء، ثم يُرسم مستواك هنا",
-    "your alpha rises {x}× with eyes closed": "ترتفع موجات ألفا لديك {x}× عند إغماض العينين",
-    "your alpha rises {x}× with eyes closed  (small: check the band sits snugly behind your ears)":
-        "ترتفع موجات ألفا لديك {x}× عند إغماض العينين  (ارتفاع صغير: تأكد أن الجهاز محكم خلف أذنيك)",
-    "The last calibration didn't work ({x}×), so your earlier one is still in use. Check the band sits snugly "
-    "behind your ears and try again.":
-        "لم تنجح المعايرة الأخيرة ({x}×)، لذا ما زالت المعايرة السابقة مستخدمة. تأكد أن الجهاز محكم خلف "
-        "أذنيك وحاول مجددًا.",
-    "That calibration didn't work: your alpha didn't rise with eyes closed ({x}×). Check the band sits snugly "
-    "behind your ears and press Calibrate again.":
-        "لم تنجح المعايرة: لم ترتفع موجات ألفا عند إغماض العينين ({x}×). تأكد أن الجهاز محكم خلف أذنيك "
-        "واضغط معايرة مجددًا.",
+    "alpha rises {x}× with eyes closed": "ترتفع ألفا {x}× عند إغماض العينين",
+    "alpha rises {x}× with eyes closed (small: snug the band behind your ears)":
+        "ترتفع ألفا {x}× عند إغماض العينين (ارتفاع صغير: أحكم الجهاز خلف أذنيك)",
+    "The new calibration didn't work ({x}×); the earlier one is still in use.":
+        "لم تنجح المعايرة الجديدة ({x}×)، وما زالت السابقة مستخدمة.",
+    "Calibration didn't work: alpha didn't rise ({x}×). Snug the band behind your ears and calibrate "
+    "again.":
+        "لم تنجح المعايرة: لم ترتفع ألفا ({x}×). أحكم الجهاز خلف أذنيك وأعد المعايرة.",
     "calibrating… follow the bar at the top · {n} s left in all": "جارٍ المعايرة… اتبع الشريط في الأعلى · بقي {n} ث",
     "press Calibrate to start": "اضغط معايرة للبدء",
 
     # ---------- heart ----------
-    "Read from the light sensor on your forehead: blood flow changes how much light bounces back with every "
-    "heartbeat. Sit still: moving or talking hides the pulse, and then it shows -- rather than guess. Needs a "
-    "headset with a heart sensor (Muse S Athena, Muse 2, Muse S). Not a medical device.":
-        "يُقرأ من حسّاس الضوء على جبهتك: يغيّر تدفق الدم كمية الضوء المرتدّة مع كل نبضة. ابقَ ثابتًا، فالحركة "
-        "أو الكلام تخفي النبض، وعندها يظهر -- بدل التخمين. يحتاج جهازًا فيه حسّاس نبض، مثل Muse S Athena "
-        "أو Muse 2 أو Muse S. ليس جهازًا طبيًا.",
+    "From the light sensor on your forehead. Sit still: moving or talking hides the pulse. Not a medical "
+    "device.":
+        "من حسّاس الضوء على جبهتك. ابقَ ثابتًا: الحركة والكلام تخفيان النبض. ليس جهازًا طبيًا.",
     "beats per minute": "نبضة في الدقيقة",
     "this headset has no heart sensor": "هذا الجهاز لا يحتوي على حسّاس نبض",
     "looking for a clear pulse: sit still for 10 s": "جارٍ البحث عن نبض واضح: ابقَ ثابتًا 10 ثوانٍ",
@@ -409,18 +386,16 @@ AR = {
     "back to this app": "العودة إلى هذا التطبيق",
 
     # ---------- send to apps ----------
-    "Live signals go to other programs over OSC (TouchDesigner, Unity, Unreal, Max, Pure Data, Processing, "
-    "Resolume…). Point the other program's OSC input at this address and port.":
-        "تُرسل الإشارات الحية إلى برامج أخرى عبر بروتوكول OSC، مثل برامج التصميم التفاعلي ومحركات الألعاب. "
-        "وجّه مدخل OSC في البرنامج الآخر إلى هذا العنوان والمنفذ.",
+    "Streams live signals over OSC to TouchDesigner, Unity, Max and more.":
+        "يبثّ الإشارات الحية عبر OSC إلى TouchDesigner و Unity و Max وغيرها.",
     "sending": "الإرسال",
     "send to (address)": "الإرسال إلى (العنوان)",
     "port": "المنفذ",
     "Send a test": "إرسال تجريبي",
-    "Sends  /nzeus/test 1  so you can check the other program hears it. While connected, each signal goes 10 "
-    "times a second (about 50 messages a second).":
-        "يرسل رسالة اختبار لتتأكد أن البرنامج الآخر يستقبلها. أثناء الاتصال تُرسل كل إشارة 10 مرات في الثانية "
-        "(نحو 50 رسالة في الثانية).",
+    "Sends /nzeus/test 1 so you can check the other program hears it.":
+        # (no "/nzeus/test" in the Arabic: inside an Arabic line its first "/" jumps to the wrong end, and
+        #  an invisible left-to-right mark didn't stop it; the table beside it shows the path)
+        "يرسل رسالة اختبار لتتأكد أن البرنامج الآخر يستقبلها.",
     "bite strength (a bite is about 4 and up)": "قوة العضّة (العضّة من 4 تقريبًا فما فوق)",
     "count, sent at each double bite": "عدّاد يُرسل مع كل عضّتين",
     "the gesture's name, sent when one happens (yours and combos too)":
@@ -436,35 +411,29 @@ AR = {
     "turn sending on to stream": "فعّل الإرسال لبدء البث",
 
     # ---------- smart lights ----------
-    "Your lights fade from red when you're alert to blue when you're relaxed. A gesture can also switch them "
-    "on and off: pick \"lights on / off\" on the gestures page.":
-        "تتدرّج أضواؤك من الأحمر عندما تكون متيقظًا إلى الأزرق عندما تسترخي. ويمكن لإيماءة أيضًا أن تشغّلها "
-        "وتطفئها: اختر «تشغيل / إطفاء الأضواء» في صفحة الإيماءات.",
+    "Lights go red when you're alert and blue when you're relaxed.":
+        "تصبح الأضواء حمراء عندما تكون متيقظًا وزرقاء عندما تسترخي.",
     "Follow my relax level": "تتبع مستوى استرخائي",
     "Look again": "بحث من جديد",
-    "Found by themselves on your Wi-Fi: Govee (turn on LAN Control for each light in the Govee Home app), WiZ "
-    "and LIFX.":
-        "يُعثر تلقائيًا على أضواء WiZ و LIFX و Govee في شبكتك. لأضواء Govee فعّل LAN Control لكل ضوء في "
-        "تطبيق Govee Home.",
+    "WiZ, LIFX and Govee lights are found by themselves. Govee needs LAN Control on in the Govee Home "
+    "app.":
+        "أضواء WiZ و LIFX و Govee يُعثر عليها تلقائيًا. أضواء Govee تحتاج تفعيل LAN Control في تطبيق Govee "
+        "Home.",
     "Press the round button on your Hue Bridge, then Pair within 30 s.":
         "اضغط الزر الدائري على جهاز Hue Bridge، ثم اضغط إقران خلال 30 ثانية",
     "bridge address (optional)": "عنوان الجهاز (اختياري)",
     "Pair": "إقران",
     "paired": "تم الإقران",
     "not paired": "غير مقترن",
-    "Brings in every light it has, Matter lights too. Make a token in Home Assistant: your profile > Security "
-    "> Long-lived access tokens.":
-        "يضيف كل الأضواء المرتبطة به، ومنها أضواء Matter. أنشئ رمز دخول في Home Assistant من: الملف الشخصي "
-        "ثم الأمان ثم رموز الدخول طويلة الأمد",
+    "Adds all its lights, Matter too. Token: Profile > Security > Long-lived access tokens.":
+        "يضيف كل أضوائه، ومنها Matter. رمز الدخول: الملف الشخصي > الأمان > رموز الدخول طويلة الأمد.",
     "token": "رمز الدخول",
     "Looking for lights…": "جارٍ البحث عن الأضواء…",
-    "No lights found yet. Check they're on the same Wi-Fi as this PC, or set up Hue or Home Assistant below.":
-        "لم يُعثر على أضواء بعد. تأكد أنها على الشبكة اللاسلكية نفسها مع هذا الحاسوب، أو اضبط Hue أو "
-        "Home Assistant في الأسفل",
+    "No lights found. Check they're on this PC's Wi-Fi, or set up Hue or Home Assistant.":
+        "لم يُعثر على أضواء. تأكد أنها على شبكة هذا الحاسوب، أو اضبط Hue أو Home Assistant.",
     "pairing…": "جارٍ الإقران…",
-    "Couldn't find a Hue Bridge. Type its address (the Hue app shows it under Settings > My Hue system) and "
-    "Pair again.":
-        "تعذّر العثور على جهاز Hue Bridge. اكتب عنوانه (يظهر في تطبيق Hue في الإعدادات) ثم اضغط إقران مجددًا.",
+    "No Hue Bridge found. Type its address (Hue app: Settings > My Hue system) and press Pair.":
+        "لم يُعثر على Hue Bridge. اكتب عنوانه (تطبيق Hue: الإعدادات > My Hue system) ثم اضغط إقران.",
     "Press the round button on the bridge first, then Pair again.": "اضغط الزر الدائري على الجهاز أولًا، ثم إقران مجددًا.",
     "Couldn't pair: {why}": "تعذّر الإقران: {why}",
     "paired with the bridge at {ip}": "تم الإقران مع الجهاز على {ip}",
@@ -483,32 +452,22 @@ AR = {
         "لم يُعثر على أضواء Govee (فعّل LAN Control في تطبيق Govee Home)",
 
     # ---------- help ----------
-    "Put the headset on (snug, sensors on skin), turn it on, close its phone app. Pick it in settings (once) and "
-    "press Connect. Bluetooth headsets are found by themselves.":
-        "ارتدِ الجهاز محكمًا والحسّاسات على الجلد، وشغّله وأغلق تطبيقه على الهاتف. اختره من الإعدادات "
-        "مرة واحدة ثم اضغط توصيل.",
+    "Wear it snug, turn it on, close its phone app, then press Connect.":
+        "ارتدِ الجهاز محكمًا وشغّله، وأغلق تطبيقه على الهاتف، ثم اضغط توصيل.",
     "Open brain. Green dots = good contact. Close your eyes: alpha should rise.":
         "افتح صفحة الدماغ. النقاط الخضراء تعني تلامسًا جيدًا. أغمض عينيك: يجب أن ترتفع موجات ألفا.",
     "calibrate": "المعايرة",
-    "Bite: 5 s, face relaxed (gestures page). Relax: 45 s, eyes open then closed (click relax on the brain tile). "
-    "Both are saved for next time.":
-        "العضّة: 5 ثوانٍ والوجه مسترخٍ، من صفحة الإيماءات. الاسترخاء: 45 ثانية بعينين مفتوحتين ثم مغمضتين، "
-        "من مربع الدماغ. وتُحفظ المعايرتان.",
+    "Bite: 5 s on the gestures page. Relax: 45 s from the brain tile. Both are saved.":
+        "العضّة: 5 ثوانٍ من صفحة الإيماءات. الاسترخاء: 45 ثانية من مربع الدماغ. وتُحفظ كلتاهما.",
     "make it do things": "اجعله ينفّذ أوامرك",
-    "On the gestures page pick what each gesture does: a media key, a shortcut you record, an app or website, "
-    "text to type, or opening the hands-free keyboard. Teach your own head gestures and combine two into a combo. "
-    "Closing your eyes for 3 s is a gesture too.":
-        "في صفحة الإيماءات اختر وظيفة كل إيماءة: مفتاح وسائط، أو اختصار، أو تطبيق، أو نص يُكتب، أو لوحة "
-        "المفاتيح. ويمكنك تعليم إيماءات رأس جديدة ودمج إيماءتين.",
+    "On the gestures page, pick what each gesture does, teach your own, or combine two.":
+        "في صفحة الإيماءات اختر وظيفة كل إيماءة، أو علّم إيماءتك، أو اجمع اثنتين.",
     "build with it": "ابنِ مشاريعك به",
-    "Settings > Send to apps streams every signal to TouchDesigner, Unity, Max and more.":
-        "من الإعدادات > الإرسال إلى البرامج تُبث كل الإشارات إلى برامج التصميم التفاعلي ومحركات الألعاب.",
+    "Settings > send to apps streams every signal to your own projects.":
+        "الإعدادات > الإرسال إلى البرامج يبثّ كل الإشارات إلى مشاريعك.",
     "good to know": "معلومات مفيدة",
-    "Pause gestures (top right) stops every gesture; hands-free, set a gesture or combo to \"pause / resume "
-    "gestures\". Mini bar keeps the live tiles on top of other windows. Keys: Esc = back · F = that click was "
-    "wrong · M = a double bite was missed. Not a medical device.":
-        "زر إيقاف الإيماءات يوقفها كلها، وبلا يدين اجعل إيماءةً وظيفتها «إيقاف / استئناف الإيماءات». "
-        "المفاتيح: Esc للرجوع، و F لنقرة خاطئة، و M لعضّتين فائتتين. ليس جهازًا طبيًا.",
+    "Pause gestures stops them all. Keys: Esc back · F wrong click · M missed bite. Not a medical device.":
+        "إيقاف الإيماءات يوقفها كلها. المفاتيح: Esc رجوع · F نقرة خاطئة · M عضّة فائتة. ليس جهازًا طبيًا.",
 
     # ---------- what the app says (the line at the bottom and the log) ----------
     "Gestures on.": "الإيماءات مفعّلة.",
@@ -528,7 +487,7 @@ AR = {
     "Keyboard closed: connecting to the headset again.": "أُغلقت لوحة المفاتيح: جارٍ الاتصال بالجهاز من جديد.",
     "The port must be a number, like 9000.": "يجب أن يكون المنفذ رقمًا، مثل 9000.",
     "Turn sending on first, then press Send a test.": "فعّل الإرسال أولًا، ثم اضغط إرسال تجريبي.",
-    "Sent /nzeus/test 1 to {target}.": "أُرسلت رسالة الاختبار /nzeus/test إلى {target}.",
+    "Sent /nzeus/test 1 to {target}.": "أُرسلت رسالة الاختبار إلى {target}.",
     "Couldn't save the calibration: {why}": "تعذّر حفظ المعايرة: {why}",
     "Found 1 light.": "عُثر على ضوء واحد.",
     "Found {n} lights.": "عُثر على {n} من الأضواء.",
@@ -546,8 +505,8 @@ AR = {
     "Sensors: {names}  (no motion sensor)": "الحسّاسات: {names}  (دون حسّاس حركة)",
     "Connected. Recording to {folder}": "تم الاتصال. يجري التسجيل في {folder}",
     "Kept your calibration from earlier (recalibrate any time).": "احتُفظ بمعايرتك السابقة (يمكنك إعادة المعايرة متى شئت).",
-    "Next: calibrate the bite (gestures page) and relax (click relax on the brain tile).":
-        "التالي: عاير العضّة (صفحة الإيماءات) والاسترخاء (انقر الاسترخاء في مربع الدماغ).",
+    "Next: calibrate bite and relax.":
+        "التالي: عاير العضّة والاسترخاء.",
     "Connection problem: {why}": "مشكلة في الاتصال: {why}",
     "Session saved.": "حُفظت الجلسة.",
     "Disconnected.": "قُطع الاتصال.",
@@ -562,19 +521,15 @@ AR = {
     "Bite calibrated.": "تمت معايرة العضّة.",
     "Bite calibrated ✓": "تمت معايرة العضّة ✓",
     "No bite seen. Bite a bit harder, or calibrate again.": "لم تُرصد عضّة. عضّ بقوة أكبر قليلًا، أو أعد المعايرة.",
-    "Relax calibration didn't work: your alpha didn't rise with eyes closed ({x}×). Check the band sits snugly "
-    "behind your ears, keep your eyes closed until the two beeps, and try again.":
-        "لم تنجح معايرة الاسترخاء: لم ترتفع موجات ألفا عند إغماض العينين ({x}×). تأكد أن الجهاز محكم خلف "
-        "أذنيك، وأبقِ عينيك مغمضتين حتى الصافرتين، ثم حاول مجددًا.",
+    "Relax calibration didn't work: alpha didn't rise ({x}×). Snug the band behind your ears and try "
+    "again.":
+        "لم تنجح معايرة الاسترخاء: لم ترتفع ألفا ({x}×). أحكم الجهاز خلف أذنيك وحاول مجددًا.",
     "Your earlier calibration is still in use.": "ما زالت معايرتك السابقة مستخدمة.",
-    "Simulated headset: its made-up signal can't close its eyes, so this calibration is kept anyway for trying "
-    "the app.":
-        "جهاز محاكاة: إشارته المصطنعة لا تستطيع إغماض العينين، لذا احتُفظ بهذه المعايرة لتجربة التطبيق.",
-    "Relax meter ready: your alpha rises {x}× with eyes closed.": "مقياس الاسترخاء جاهز: ترتفع موجات ألفا لديك {x}× عند إغماض العينين.",
-    "Relax meter ready: your alpha rises {x}× with eyes closed (small - check the band sits snugly behind your "
-    "ears).":
-        "مقياس الاسترخاء جاهز: ترتفع موجات ألفا لديك {x}× عند إغماض العينين (ارتفاع صغير: تأكد أن الجهاز محكم "
-        "خلف أذنيك).",
+    "Simulated headset: calibration kept anyway so you can try the app.":
+        "جهاز محاكاة: احتُفظ بالمعايرة لتجربة التطبيق.",
+    "Relax meter ready: alpha rises {x}× with eyes closed.": "مقياس الاسترخاء جاهز: ترتفع ألفا {x}× عند إغماض العينين.",
+    "Relax meter ready: alpha rises {x}× with eyes closed (small: snug the band behind your ears).":
+        "مقياس الاسترخاء جاهز: ترتفع ألفا {x}× عند إغماض العينين (ارتفاع صغير: أحكم الجهاز خلف أذنيك).",
     "Bite calibration cancelled.": "أُلغيت معايرة العضّة.",
     "Bite calibration cancelled; the earlier one is still in use.": "أُلغيت معايرة العضّة، وما زالت السابقة مستخدمة.",
     "Relax calibration cancelled.": "أُلغيت معايرة الاسترخاء.",
@@ -585,12 +540,11 @@ AR = {
     "{g} → {result}": "{g} ← {result}",
     "Only {n} movements were seen; do the gesture clearly after each beep.":
         "لم تُرصد إلا {n} حركات، فنفّذ الإيماءة بوضوح بعد كل صافرة.",
-    "Your tries were too different from each other. Do it the same way each time, in one smooth movement.":
-        "محاولاتك مختلفة كثيرًا عن بعضها. نفّذها بالطريقة نفسها في كل مرة، بحركة واحدة سلسة.",
-    "Your tries were too different from each other. Do it the same way each time, in one smooth movement (a "
-    "held tilt is two movements: use the built-in tilt).":
-        "محاولاتك مختلفة كثيرًا عن بعضها. نفّذها بالطريقة نفسها في كل مرة، بحركة واحدة سلسة (الإمالة "
-        "المستمرة حركتان: استخدم الإمالة المدمجة).",
+    "Your tries were too different. Do it the same way each time.":
+        "محاولاتك مختلفة كثيرًا. نفّذها بالطريقة نفسها كل مرة.",
+    "Your tries were too different. Do it the same way each time (for a held tilt, use the built-in "
+    "tilt).":
+        "محاولاتك مختلفة كثيرًا. نفّذها بالطريقة نفسها كل مرة (للإمالة المستمرة استخدم الإمالة المدمجة).",
     "serial number (optional)": "الرقم التسلسلي (اختياري)",
     "the bridge didn't answer as expected": "لم يردّ الجهاز كما هو متوقع",
     "{name} needs its dongle's COM port (like COM3): see Device Manager > Ports":

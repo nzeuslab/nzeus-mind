@@ -297,7 +297,7 @@ class Engine:
             if self.jaw or self.relax:
                 self.say(t("Kept your calibration from earlier (recalibrate any time)."))
             else:
-                self.say(t("Next: calibrate the bite (gestures page) and relax (click relax on the brain tile)."))
+                self.say(t("Next: calibrate bite and relax."))
             self._loop()
         except Exception as e:
             self.say(t("Connection problem: {why}", why=str(e)))
@@ -399,19 +399,17 @@ class Engine:
         if rise < MIN_RELAX_RISE and self.headset_name != "fake":
             # alpha didn't rise with eyes closed: the level would mean nothing. Keep the earlier calibration.
             self.relax_failed = rise
-            self.say(t("Relax calibration didn't work: your alpha didn't rise with eyes closed ({x}×). "
-                       "Check the band sits snugly behind your ears, keep your eyes closed until the two beeps, "
-                       "and try again.", x=f"{rise:.1f}") +
+            self.say(t("Relax calibration didn't work: alpha didn't rise ({x}×). Snug the band behind your "
+                       "ears and try again.", x=f"{rise:.1f}") +
                      (" " + t("Your earlier calibration is still in use.") if self.relax else ""))
             return
         self.relax_failed = None
         self.relax_rise = rise
         self.relax = meter
         if rise < MIN_RELAX_RISE:
-            self.say(t("Simulated headset: its made-up signal can't close its eyes, so this calibration is kept "
-                       "anyway for trying the app."))
-        tip = "" if self.relax_rise >= 1.2 else " (small - check the band sits snugly behind your ears)"
-        self.say(t("Relax meter ready: your alpha rises {x}× with eyes closed" + tip + ".",
+            self.say(t("Simulated headset: calibration kept anyway so you can try the app."))
+        tip = "" if self.relax_rise >= 1.2 else " (small: snug the band behind your ears)"
+        self.say(t("Relax meter ready: alpha rises {x}× with eyes closed" + tip + ".",
                    x=f"{self.relax_rise:.1f}"))
         self._save_calibration(self.headset_name)
 

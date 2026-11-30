@@ -99,16 +99,15 @@ class TaughtGesture:
         # an odd try (a different movement caught by mistake) is dropped
         keep = nearest <= max(2 * np.median(nearest), MIN_THRESHOLD)
         if keep.sum() < 3:
-            raise ValueError(t("Your tries were too different from each other. Do it the same way each time, "
-                               "in one smooth movement."))
+            raise ValueError(t("Your tries were too different. Do it the same way each time."))
         temps = [t for t, k in zip(temps, keep) if k]
         segments = [s for s, k in zip(segments, keep) if k]
         threshold = max(MIN_THRESHOLD, 1.5 * float(nearest[keep].max()))
         if threshold > MAX_THRESHOLD:
             # a loose rule would match almost any movement (found on his recording: a learned "tilt"
             # fired 150 times in 23 minutes), so refuse it instead of saving something that misfires
-            raise ValueError(t("Your tries were too different from each other. Do it the same way each time, "
-                               "in one smooth movement (a held tilt is two movements: use the built-in tilt)."))
+            raise ValueError(t("Your tries were too different. Do it the same way each time (for a held "
+                               "tilt, use the built-in tilt)."))
         return cls(name, temps, threshold, [len(s) / rate for s in segments], hint)
 
     def score(self, seg, rate):

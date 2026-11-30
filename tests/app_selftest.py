@@ -58,8 +58,10 @@ def drive(app, folder):
 
     def teach_btn_path():
         side = app.gest_switch.master
-        return next(str(w) for w in side.winfo_children() if isinstance(w, appmod.ctk.CTkButton)
-                    and w.cget("text") == "teach a head gesture")
+        # (the teach and combo buttons sit side by side in a row frame under the switch)
+        buttons = [w for row in side.winfo_children() for w in [row] + row.winfo_children()
+                   if isinstance(w, appmod.ctk.CTkButton)]
+        return next(str(w) for w in buttons if w.cget("text") == "teach a head gesture")
 
     def menu_kinds(menu):
         dm = menu._dropdown_menu
@@ -142,9 +144,9 @@ def drive(app, folder):
         ("relax ready",   lambda: e.state == "running" and e.relax_score is not None and len(app.relax_hist) >= 8, lambda: shot("relax")),
         # a failed new try (as a real headset would report it): the page says so in amber
         ("relax failed",  lambda: True,                              lambda: setattr(e, "relax_failed", 0.8)),
-        ("failed said",   lambda: t("The last calibration didn't work ({x}×), so your earlier one is still in use. "
-                                    "Check the band sits snugly behind your ears and try again.", x="").split("(")[0]
-                                  in app.relax_text.cget("text"), lambda: shot("relax_failed_retry")),
+        ("failed said",   lambda: t("The new calibration didn't work ({x}×); the earlier one is still in use.",
+                                    x="").split("(")[0] in app.relax_text.cget("text"),
+                                                                     lambda: shot("relax_failed_retry")),
         ("failed clear",  lambda: True,                              lambda: setattr(e, "relax_failed", None)),
         ("heart",         lambda: True,                              lambda: app.show("heart")),
         ("heart shot",    lambda: True,                              lambda: shot("heart")),
@@ -152,7 +154,8 @@ def drive(app, folder):
         ("send on",       lambda: True,                              lambda: (app.osc_switch.select(), app._toggle_osc())),
         ("send test",     lambda: e.osc is not None,                 lambda: (sent0.append(e.osc.sent), app._osc_test())),
         ("test went",     lambda: e.osc.sent > sent0[0] and app.osc_big.cget("text") != "off", lambda: None),
-        ("note shows",    lambda: "/nzeus/test" in app.note.cget("text"), lambda: None),
+        # (the note names where the test went; the Arabic note leaves the path out, both name the address)
+        ("note shows",    lambda: f"{e.osc.target[0]}:{e.osc.target[1]}" in app.note.cget("text"), lambda: None),
         ("send shot",     lambda: True,                              lambda: shot("send")),
         # a gesture set to "open the keyboard" reaches the window (the real keyboard isn't started in a test)
         ("kb gesture",    lambda: True,                              lambda: (setattr(app, "_open_keyboard",
