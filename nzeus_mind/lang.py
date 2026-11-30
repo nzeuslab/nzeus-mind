@@ -162,7 +162,7 @@ AR = {
     "resume": "استئناف",
     "pause all": "إيقاف الكل",
     "keyboard": "لوحة المفاتيح",
-    "never": "لم تحدث",
+    "never": "لم تحدث بعد",
     "just now": "الآن",
     "{n} s ago": "قبل {n} ث",
     "{n} min ago": "قبل {n} د",
@@ -238,9 +238,8 @@ AR = {
     "Bands are how fast the waves are. alpha (8-13 per second) rises when you relax with eyes closed; gamma "
     "on a forehead headset is mostly muscle. A sensor dot turns amber or red when its signal is noisy: press "
     "it on so it touches your skin.":
-        "النطاقات تعني سرعة الموجات. موجات ألفا (من 8 إلى 13 في الثانية) ترتفع عندما تسترخي مغمض العينين، "
-        "وموجات غاما في جهاز الجبهة معظمها من العضلات. تتحول نقطة الحسّاس إلى البرتقالي أو الأحمر عندما "
-        "تكون إشارته مشوّشة: اضغطه حتى يلامس جلدك.",
+        "النطاقات هي سرعة الموجات: ألفا ترتفع عندما تسترخي مغمض العينين، وغاما في جهاز الجبهة معظمها من "
+        "العضلات. النقطة البرتقالية أو الحمراء تعني إشارة مشوّشة: اضغط الحسّاس على جلدك.",
 
     # ---------- gestures page ----------
     "bite strength": "قوة العضّة",
@@ -274,7 +273,7 @@ AR = {
     "bite until the bar crosses the white line": "عضّ حتى يتجاوز الشريط الخط الأبيض",
     "bite {x}× resting · a bite crosses the white line · {n} double bites":
         "العضّة {x}× من الراحة · العضّة تتجاوز الخط الأبيض · العضّات المزدوجة: {n}",
-    "calibrate to start": "عاير للبدء",
+    "calibrate to start": "عاير العضّة للبدء",
     "connect the headset first": "وصّل الجهاز أولًا",
     "no motion sensor": "لا يوجد حسّاس حركة",
 
@@ -290,8 +289,8 @@ AR = {
     "What will you call it?": "ماذا ستسمّيها؟",
     "Pick a movement you can do the same way every time, in one smooth go: a head shake, a double nod, turning "
     "your head to one side and back. Avoid movements you make without thinking.":
-        "اختر حركة تستطيع تكرارها بالطريقة نفسها في كل مرة، دفعة واحدة وبسلاسة: هزّ الرأس، أو خفضه مرتين، "
-        "أو التفاتة إلى جانب ثم العودة. تجنّب الحركات التي تقوم بها دون تفكير.",
+        "اختر حركة تكرّرها بالطريقة نفسها كل مرة، دفعة واحدة: هزّ الرأس، أو خفضه مرتين، أو التفاتة إلى جانب "
+        "ثم العودة. تجنّب الحركات التي تقوم بها دون تفكير.",
     "name": "الاسم",
     "head shake": "هز الرأس",
     "Start": "ابدأ",
@@ -351,13 +350,11 @@ AR = {
     "Calibrating: about {a} s with eyes open looking at one spot, then {a} s with eyes closed and relaxed, with a "
     "few seconds to settle in between ({total} s in all). Two beeps tell you to open your eyes. After that, the "
     "number shows how relaxed you are (alpha brain waves).":
-        "المعايرة: نحو {a} ثانية بعينين مفتوحتين تنظران إلى نقطة واحدة، ثم {a} ثانية بعينين مغمضتين "
-        "واسترخاء، مع ثوانٍ قليلة بينهما ({total} ثانية في المجموع). صافرتان تعنيان أن تفتح عينيك. بعد ذلك "
-        "يُظهر الرقم مدى استرخائك (موجات ألفا الدماغية).",
+        "المعايرة: {a} ثانية بعينين مفتوحتين على نقطة واحدة، ثم {a} ثانية بعينين مغمضتين ({total} ثانية في "
+        "المجموع). افتح عينيك عند الصافرتين. بعدها يُظهر الرقم مدى استرخائك (موجات ألفا).",
     "Close your eyes and relax for 3 s and the \"eyes closed\" gesture fires (pick what it does on the gestures "
     "page). Lights can follow this level: settings > lights.":
-        "أغمض عينيك واسترخِ 3 ثوانٍ فتعمل إيماءة «إغماض العينين» (اختر وظيفتها في صفحة الإيماءات). ويمكن "
-        "للأضواء أن تتبع هذا المستوى: الإعدادات > الإضاءة.",
+        "إغماض العينين 3 ثوانٍ إيماءةٌ تختار وظيفتها في صفحة الإيماءات، والأضواء يمكنها تتبّع هذا المستوى.",
     "the last 2 minutes": "آخر دقيقتين",
     "above this for 3 s = eyes closed": "فوق هذا الخط 3 ثوانٍ = إغماض العينين",
     "2 min ago": "قبل دقيقتين",
@@ -447,8 +444,8 @@ AR = {
     "Look again": "بحث من جديد",
     "Found by themselves on your Wi-Fi: Govee (turn on LAN Control for each light in the Govee Home app), WiZ "
     "and LIFX.":
-        "يُعثر عليها تلقائيًا في شبكتك اللاسلكية: أضواء Govee (فعّل خيار LAN Control لكل ضوء في تطبيق "
-        "Govee Home) وأضواء WiZ و LIFX",
+        "يُعثر تلقائيًا على أضواء WiZ و LIFX و Govee في شبكتك. لأضواء Govee فعّل LAN Control لكل ضوء في "
+        "تطبيق Govee Home.",
     "Press the round button on your Hue Bridge, then Pair within 30 s.":
         "اضغط الزر الدائري على جهاز Hue Bridge، ثم اضغط إقران خلال 30 ثانية",
     "bridge address (optional)": "عنوان الجهاز (اختياري)",
@@ -488,22 +485,21 @@ AR = {
     # ---------- help ----------
     "Put the headset on (snug, sensors on skin), turn it on, close its phone app. Pick it in settings (once) and "
     "press Connect. Bluetooth headsets are found by themselves.":
-        "ارتدِ الجهاز (محكمًا والحسّاسات على الجلد)، وشغّله، وأغلق تطبيقه على الهاتف. اختره من الإعدادات "
-        "(مرة واحدة) واضغط توصيل. أجهزة البلوتوث يُعثر عليها تلقائيًا.",
+        "ارتدِ الجهاز محكمًا والحسّاسات على الجلد، وشغّله وأغلق تطبيقه على الهاتف. اختره من الإعدادات "
+        "مرة واحدة ثم اضغط توصيل.",
     "Open brain. Green dots = good contact. Close your eyes: alpha should rise.":
         "افتح صفحة الدماغ. النقاط الخضراء تعني تلامسًا جيدًا. أغمض عينيك: يجب أن ترتفع موجات ألفا.",
     "calibrate": "المعايرة",
     "Bite: 5 s, face relaxed (gestures page). Relax: 45 s, eyes open then closed (click relax on the brain tile). "
     "Both are saved for next time.":
-        "العضّة: 5 ثوانٍ والوجه مسترخٍ (صفحة الإيماءات). الاسترخاء: 45 ثانية بعينين مفتوحتين ثم مغمضتين "
-        "(انقر الاسترخاء في مربع الدماغ). تُحفظ كلتاهما للمرة القادمة.",
+        "العضّة: 5 ثوانٍ والوجه مسترخٍ، من صفحة الإيماءات. الاسترخاء: 45 ثانية بعينين مفتوحتين ثم مغمضتين، "
+        "من مربع الدماغ. وتُحفظ المعايرتان.",
     "make it do things": "اجعله ينفّذ أوامرك",
     "On the gestures page pick what each gesture does: a media key, a shortcut you record, an app or website, "
     "text to type, or opening the hands-free keyboard. Teach your own head gestures and combine two into a combo. "
     "Closing your eyes for 3 s is a gesture too.":
-        "في صفحة الإيماءات اختر وظيفة كل إيماءة: مفتاح وسائط، أو اختصار تسجّله، أو تطبيق أو موقع، أو نص "
-        "يُكتب، أو فتح لوحة المفاتيح بلا يدين. علّم التطبيق إيماءات رأسك واجمع اثنتين في إيماءة مركّبة. "
-        "وإغماض العينين 3 ثوانٍ إيماءة أيضًا.",
+        "في صفحة الإيماءات اختر وظيفة كل إيماءة: مفتاح وسائط، أو اختصار، أو تطبيق، أو نص يُكتب، أو لوحة "
+        "المفاتيح. ويمكنك تعليم إيماءات رأس جديدة ودمج إيماءتين.",
     "build with it": "ابنِ مشاريعك به",
     "Settings > Send to apps streams every signal to TouchDesigner, Unity, Max and more.":
         "من الإعدادات > الإرسال إلى البرامج تُبث كل الإشارات إلى برامج التصميم التفاعلي ومحركات الألعاب.",
@@ -511,9 +507,8 @@ AR = {
     "Pause gestures (top right) stops every gesture; hands-free, set a gesture or combo to \"pause / resume "
     "gestures\". Mini bar keeps the live tiles on top of other windows. Keys: Esc = back · F = that click was "
     "wrong · M = a double bite was missed. Not a medical device.":
-        "زر إيقاف الإيماءات (في الأعلى) يوقف كل الإيماءات، وبلا يدين اجعل إيماءةً وظيفتها «إيقاف / استئناف "
-        "الإيماءات». الشريط المصغّر يُبقي المربعات الحية فوق النوافذ الأخرى. المفاتيح: Esc للرجوع، و F "
-        "لنقرة خاطئة، و M لعضّتين لم تُلتقطا. ليس جهازًا طبيًا.",
+        "زر إيقاف الإيماءات يوقفها كلها، وبلا يدين اجعل إيماءةً وظيفتها «إيقاف / استئناف الإيماءات». "
+        "المفاتيح: Esc للرجوع، و F لنقرة خاطئة، و M لعضّتين فائتتين. ليس جهازًا طبيًا.",
 
     # ---------- what the app says (the line at the bottom and the log) ----------
     "Gestures on.": "الإيماءات مفعّلة.",
@@ -536,7 +531,7 @@ AR = {
     "Sent /nzeus/test 1 to {target}.": "أُرسلت رسالة الاختبار /nzeus/test إلى {target}.",
     "Couldn't save the calibration: {why}": "تعذّر حفظ المعايرة: {why}",
     "Found 1 light.": "عُثر على ضوء واحد.",
-    "Found {n} lights.": "عُثر على أضواء عددها {n}.",
+    "Found {n} lights.": "عُثر على {n} من الأضواء.",
     "No lights found.": "لم يُعثر على أضواء.",
     "{brand}: {why}": "{brand}: {why}",
     "{g} will now: {what}": "{g} وظيفتها الآن: {what}",

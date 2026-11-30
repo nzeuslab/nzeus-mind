@@ -34,14 +34,24 @@ def bidi_line(line):
     return RLM + line + RLM
 
 
-def _wrap(text, measure, width):
-    """Break text into lines no wider than width (pixels), at spaces, like Tk's own wrapping."""
+# Tk on Windows draws a long line in pieces of about 100 characters, and in Arabic the pieces land in the
+# wrong order (tested 2026-11-30: a 95-character line was fine, 130 came out scrambled). So no line is
+# ever longer than this; a longer one wraps at a space.
+MAX_LINE = 90
+
+
+def _wrap(text, measure=None, width=0):
+    """Break text into lines no wider than width (pixels) and no longer than MAX_LINE characters, at spaces."""
     lines = []
     for para in text.split("\n"):
+        if len(para) <= MAX_LINE and (measure is None or width <= 0 or measure(para) <= width):
+            lines.append(para)                       # fits: kept exactly, spaces at its ends too (" mind")
+            continue
         line = ""
         for word in para.split(" "):
             test = word if not line else line + " " + word
-            if line and measure(test) > width:
+            too_wide = measure is not None and width > 0 and measure(test) > width
+            if line and (too_wide or len(test) > MAX_LINE):
                 lines.append(line)
                 line = word
             else:
@@ -51,11 +61,10 @@ def _wrap(text, measure, width):
 
 
 def visual(text, measure=None, width=0):
-    """A whole text (translated already) as Tk should draw it: wrapped first, then each line in order."""
+    """A whole text (translated already) as Tk should draw it: wrapped first, then each line marked."""
     if not text:
         return text
-    lines = _wrap(text, measure, width) if measure and width and width > 0 else text.split("\n")
-    return "\n".join(bidi_line(line) for line in lines)
+    return "\n".join(bidi_line(line) for line in _wrap(text, measure, width))   # (English lines get no marks)
 
 
 # ---------------- swapping left and right ----------------
@@ -83,6 +92,13 @@ def mirror(widget, columns):
     return widget
 
 
+def _inside_menu(master):
+    """customtkinter's drop-down menu lays out its own insides (words, then the arrow at the right edge it
+    draws itself). Swapping those sides put the words over the arrow (critique 2026-11-30), so they're left
+    alone; the app right-aligns the words instead (option_menu, anchor "e")."""
+    return isinstance(master, (ctk.CTkOptionMenu, ctk.CTkComboBox))
+
+
 def _columns(master):
     n = getattr(master, "_nz_cols", None)
     if n:
@@ -97,7 +113,7 @@ _colconf = tk.Misc.grid_columnconfigure
 
 
 def grid(self, cnf={}, **kw):
-    if is_rtl():
+    if is_rtl() and not _inside_menu(self.master):
         kw = {**cnf, **kw}
         cnf = {}
         if "sticky" in kw:
@@ -111,7 +127,7 @@ def grid(self, cnf={}, **kw):
 
 
 def pack(self, cnf={}, **kw):
-    if is_rtl():
+    if is_rtl() and not _inside_menu(self.master):
         kw = {**cnf, **kw}
         cnf = {}
         if "side" in kw:
@@ -124,7 +140,7 @@ def pack(self, cnf={}, **kw):
 
 
 def place(self, cnf={}, **kw):
-    if is_rtl() and "relx" in kw:                    # (customtkinter's own full-size places have no relx)
+    if is_rtl() and "relx" in kw and not _inside_menu(self.master):   # (customtkinter's own places: no relx)
         kw = {**cnf, **kw}
         cnf = {}
         kw["relx"] = 1 - float(kw["relx"])
@@ -188,7 +204,7 @@ def _flip_text_options(kw):
 def label_init(self, master=None, cnf={}, **kw):
     if not is_rtl():
         return _label_init(self, master, cnf, **kw)
-    kw = _flip_text_options({**cnf, **kw})
+    kw = {**cnf, **kw} if _inside_menu(master) else _flip_text_options({**cnf, **kw})
     self._nz_text = tr(str(kw.pop("text", "")))
     self._nz_wrap = int(float(kw.pop("wraplength", 0) or 0))
     kw.setdefault("justify", "right")
@@ -199,7 +215,9 @@ def label_init(self, master=None, cnf={}, **kw):
 def label_configure(self, cnf=None, **kw):
     if not is_rtl() or isinstance(cnf, str) or (cnf is None and not kw) or not hasattr(self, "_nz_text"):
         return _label_conf(self, cnf, **kw)
-    kw = _flip_text_options({**(cnf or {}), **kw})
+    kw = {**(cnf or {}), **kw}
+    if not _inside_menu(self.master):
+        kw = _flip_text_options(kw)
     redraw = "font" in kw
     if "text" in kw:
         self._nz_text = tr(str(kw.pop("text")))

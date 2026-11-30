@@ -24,6 +24,15 @@ settings_before = SETTINGS_FILE.read_bytes() if SETTINGS_FILE.exists() else None
 results = []
 
 
+def all_labels(widget):
+    """Every plain Tk label in the window (what customtkinter draws its words with)."""
+    import tkinter as tk
+    for w in widget.winfo_children():
+        if isinstance(w, tk.Label):
+            yield w
+        yield from all_labels(w)
+
+
 def check(name, ok, detail=""):
     results.append(ok)
     print("PASS" if ok else "FAIL", name, detail)
@@ -60,6 +69,17 @@ def ready(app):
         check(f"window {n}: same engine, still connected", same and app.engine.state == "running")
         if n == 2:
             check("window 2 is Arabic", lang.is_rtl() and app.lang_btn.cget("text") == "English")
+            # Tk scrambles Arabic lines over ~100 characters (critique 2026-11-30): every drawn line stays short
+            longest = max(len(line) for w in all_labels(app) for line in w.cget("text").split("\n"))
+            check("no Arabic line over 90 characters on screen", longest <= 92, f"longest {longest}")
+            # words that start with a space keep it (the logo's " mind", a title's second word)
+            check("the logo keeps its space", any(w.cget("text") == " mind" for w in all_labels(app)))
+            # the drop-down's own words are not swapped over its arrow: they stay in the menu's first column
+            menu = app.headset
+            info = menu._text_label.grid_info()
+            pad = [int(x) for x in str(info["padx"]).strip("()").replace(",", " ").split()]
+            # the big gap (the arrow's room) must stay on the right, where customtkinter draws the arrow
+            check("drop-down words beside its arrow, not over it", len(pad) == 2 and pad[1] > pad[0], str(pad))
             if shots:
                 grab_window(app, shots / "after_switch_arabic.png")
             app.lang_btn.invoke()                       # and back to English

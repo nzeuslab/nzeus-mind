@@ -109,11 +109,11 @@ def font(size, kind="text", latin=False):
             _FONTS["en"] = {"light": pick("Segoe UI Variable Display Light", "Segoe UI Light", "Segoe UI"),
                             "text": pick("Segoe UI Variable Text", "Segoe UI", "Arial"),
                             "bold": pick("Segoe UI Variable Text Semibold", "Segoe UI Semibold", "Segoe UI")}
-    if size <= 17:
-        size += 2                         # small text 2 pt bigger (owner: "some text is small")
-    if lang == "ar":
-        size *= 0.92                      # Dubai stands taller than Segoe at the same size: keep the pages' fit
-    return (_FONTS[lang][kind], max(9, round(size * UI_SCALE)))
+    if lang == "ar" and size >= 28:
+        size *= 0.92                      # big Dubai titles stand taller than Segoe; body text stays full size
+    if size <= 17:                        # (Arabic letter bodies are small: shrinking body text made it too
+        size += 2                         #  small on the laptop, critique 2026-11-30) small text 2 pt bigger
+    return (_FONTS[lang][kind], max(10 if lang == "ar" else 9, round(size * UI_SCALE)))
 
 
 def hex_color(rgb):
@@ -234,7 +234,8 @@ def option_menu(parent, values, command=None, width=260):
     m = ctk.CTkOptionMenu(parent, values=values, command=command, width=width, height=40, corner_radius=0,
                           font=font(15), dropdown_font=font(15), fg_color=TILE, button_color=TILE_HI,
                           button_hover_color=LINE, dropdown_fg_color=TILE, dropdown_hover_color=TILE_HI,
-                          text_color=TEXT)
+                          text_color=TEXT,
+                          anchor="e" if is_rtl() else "w")    # Arabic words sit right, beside the arrow
     # an option menu has no border of its own: the ring is drawn by changing its colour
     tk.Frame.configure(m, takefocus=1)
     tk.Frame.bind(m, "<Return>", lambda e: m._open_dropdown_menu())
@@ -294,10 +295,13 @@ def settings_tile(parent, name, hint=""):
     """A tile with its control inside (no page behind it): .inner holds the control, top-left."""
     f = ctk.CTkFrame(parent, fg_color=TILE, corner_radius=0)
     f.grid_columnconfigure(0, weight=1)
-    f.grid_rowconfigure(0, weight=1)
+    # the control's row never shrinks below the control (Arabic's taller words squashed the headset menu
+    # into a sliver on the laptop, critique 2026-11-30); minsize is in screen pixels
+    f.grid_rowconfigure(0, weight=1, minsize=int((40 + 32) * ctk.ScalingTracker.get_widget_scaling(f)))
     f.inner = ctk.CTkFrame(f, fg_color=TILE, corner_radius=0)
     f.inner.grid(row=0, column=0, sticky="nw", padx=16, pady=16)
-    f.value = ctk.CTkLabel(f, text="", font=font(46, "light"), text_color=TEXT, anchor="w")   # its state, big
+    f.value = ctk.CTkLabel(f, text="", font=font(46 if not is_rtl() else 40, "light"), text_color=TEXT,
+                           anchor="w")   # its state, big
     f.value.grid(row=1, column=0, sticky="w", padx=16)
     ctk.CTkLabel(f, text=name, font=font(34, "light"), text_color=TEXT, anchor="w").grid(row=2, column=0,
                                                                                          sticky="w", padx=16)
@@ -981,16 +985,19 @@ class App(ctk.CTk):
             if rtl_:
                 tx = ix - ch * 0.16
                 room = tx - x0 - 10
-            small = font(max(8, int(icon * 0.16)))
+            small = font(max(10, int(icon * 0.16)))       # (floors raised: critique 2026-11-30, too small)
             short = tr({"pause / resume gestures": "resume" if paused else "pause all",
                         "open the keyboard": "keyboard"}.get(what, what))     # (translated before it's cut)
             measure = tkfont.Font(family=small[0], size=small[1]).measure
             while len(short) > 3 and measure(short) > room:                    # cut it to fit the card
                 short = short[:-2] + "…"
+            # the name sits on the card's middle line, what it does hangs under it: a fixed gap between the
+            # two, whatever the font (Arabic's taller letters made them touch, critique 2026-11-30)
             side = "e" if rtl_ else "w"
-            c.create_text(tx, y0 + ch * 0.4, text=lab, anchor=side, fill=fg if fired else (TEXT if on else DIM),
-                          font=font(max(9, int(icon * 0.2))))
-            c.create_text(tx, y0 + ch * 0.66, text=short, anchor=side,
+            mid = y0 + ch * 0.53
+            c.create_text(tx, mid - 1, text=lab, anchor="s" + side, fill=fg if fired else (TEXT if on else DIM),
+                          font=font(max(11, int(icon * 0.2))))
+            c.create_text(tx, mid + 3, text=short, anchor="n" + side,
                           fill=fg if fired else ((CYAN_HI if connected else TEXT) if on else DIM), font=small)
 
     def _draw_cards(self, c, cards, cols):
@@ -1103,13 +1110,15 @@ class App(ctk.CTk):
         names = e.view_names
         n = len(waves)
         lane = wave_h / max(n, 1)
-        left = 110 if big else 0
+        left = 110 if big else 0                    # the sensor names' column (big page only)
+        rtl_ = is_rtl()
+        x_lo = 0 if rtl_ else left                  # where the waves and bars start (Arabic: names on the right)
         points = waves.shape[1]
         # each point's time: the newest was taken at waves_at, the rest 1/100 s apart going back
         times = waves_at - (points - 1 - np.arange(points)) / 100.0
         end = self.wave_end if self.wave_end is not None else times[-1]
-        xs = left + (w - left) * (times - (end - WAVE_VIEW_S)) / WAVE_VIEW_S
-        on_screen = (xs >= left - 2) & (xs <= w + 2)
+        xs = x_lo + (w - left) * (times - (end - WAVE_VIEW_S)) / WAVE_VIEW_S
+        on_screen = (xs >= x_lo - 2) & (xs <= x_lo + w - left + 2)
         for i, wave in enumerate(waves):
             mid = lane * (i + 0.5)
             scale = lane * 0.42 / max(30.0, float(abs(wave).max()))     # each lane fits its own wave
@@ -1118,10 +1127,11 @@ class App(ctk.CTk):
                 c.create_line(*pts, fill=WAVE_COLS[i % 4], width=2 if big else 1.6, smooth=False)
             if big:
                 q = (quality or ["steady"] * n)[i]
-                c.create_oval(0, mid - 6, 12, mid + 6, fill=QUALITY_COL[q], outline="")
-                c.create_text(22, mid - 9, text=names[i] if i < len(names) else f"ch{i + 1}", anchor="w",
+                dot_x, tx, side = (w - 12, w - 22, "e") if rtl_ else (0, 22, "w")
+                c.create_oval(dot_x, mid - 6, dot_x + 12, mid + 6, fill=QUALITY_COL[q], outline="")
+                c.create_text(tx, mid - 9, text=names[i] if i < len(names) else f"ch{i + 1}", anchor=side,
                               fill=TEXT, font=font(14))
-                c.create_text(22, mid + 11, text=q, anchor="w", fill=DIM, font=font(12))
+                c.create_text(tx, mid + 11, text=q, anchor=side, fill=DIM, font=font(13))
         if not big and quality:
             for i, q in enumerate(quality):                      # sensor dots, top right
                 x = w - 12 - (len(quality) - 1 - i) * 26
@@ -1136,8 +1146,8 @@ class App(ctk.CTk):
         bw = (w - left) / len(BANDS)
         for k, (name, lo, hi) in enumerate(BANDS):
             share = bands.get(name, 0)
-            x0 = left + k * bw + 6
-            x1 = left + (k + 1) * bw - 6
+            x0 = x_lo + k * bw + 6
+            x1 = x_lo + (k + 1) * bw - 6
             bar_top = top + (bars_h - 22) * (1 - min(1.0, share * 2))    # 50 % fills the bar
             floor = h - 28                           # room under the bars for the names (and their tails)
             bar_top = top + (floor - top) * (1 - min(1.0, share * 2))
@@ -1532,11 +1542,11 @@ class App(ctk.CTk):
         self._teach_trace(area)
         nums = mirror(ctk.CTkFrame(area, fg_color=BG), 2)
         nums.pack(anchor="w", pady=(22, 0))
-        caught_l = ctk.CTkLabel(nums, text="0 / 0", font=font(54, "light"), text_color=TEXT, fg_color=TILE,
+        caught_l = ctk.CTkLabel(nums, text="0 / 0", font=font(54, "light", latin=True), text_color=TEXT, fg_color=TILE,
                                 width=220, height=110, corner_radius=0)
         caught_l.grid(row=0, column=0)
         ctk.CTkLabel(nums, text="caught", font=font(15), text_color=DIM).grid(row=1, column=0, sticky="w")
-        self_l = ctk.CTkLabel(nums, text="0", font=font(54, "light"), text_color=TEXT, fg_color=TILE,
+        self_l = ctk.CTkLabel(nums, text="0", font=font(54, "light", latin=True), text_color=TEXT, fg_color=TILE,
                               width=220, height=110, corner_radius=0)
         self_l.grid(row=0, column=1, padx=(12, 0))
         ctk.CTkLabel(nums, text="fired by itself", font=font(15), text_color=DIM).grid(row=1, column=1, sticky="w",
@@ -1704,7 +1714,9 @@ class App(ctk.CTk):
         body.grid_rowconfigure(0, weight=1)
         left = ctk.CTkFrame(body, fg_color=BG, width=470)
         left.grid(row=0, column=0, sticky="nsw", padx=(0, 40))
-        self.relax_big = ctk.CTkLabel(left, text="--", font=font(130, "light"), text_color=TEXT)
+        # giant numbers keep the Segoe face in Arabic too: digits read the same, and Dubai's tall line made
+        # these pages overflow on the laptop (critique 2026-11-30)
+        self.relax_big = ctk.CTkLabel(left, text="--", font=font(130, "light", latin=True), text_color=TEXT)
         self.relax_big.pack(anchor="w")
         self.relax_bar = tk.Canvas(left, width=430, height=30, bg=TILE, highlightthickness=0)
         self.relax_bar.pack(anchor="w", pady=(0, 10))
@@ -1768,7 +1780,7 @@ class App(ctk.CTk):
         body.grid_rowconfigure(0, weight=1)
         left = ctk.CTkFrame(body, fg_color=BG)
         left.grid(row=0, column=0, sticky="nsw", padx=(0, 40))
-        self.heart_big = ctk.CTkLabel(left, text="--", font=font(150, "light"), text_color=TEXT)
+        self.heart_big = ctk.CTkLabel(left, text="--", font=font(150, "light", latin=True), text_color=TEXT)
         self.heart_big.pack(anchor="w")
         self.heart_text = ctk.CTkLabel(left, text="", font=font(18), text_color=DIM, wraplength=430, justify="left")
         self.heart_text.pack(anchor="w")
@@ -1887,7 +1899,7 @@ class App(ctk.CTk):
                                         command=self._toggle_lights, switch_width=52, switch_height=26)
         self.lights_box.pack(anchor="w", pady=(22, 0))
         switch_ready(self.lights_box)
-        self.lights_big = ctk.CTkLabel(left, text="--", font=font(130, "light"), text_color=DIM)
+        self.lights_big = ctk.CTkLabel(left, text="--", font=font(130, "light", latin=True), text_color=DIM)
         self.lights_big.pack(anchor="w", pady=(18, 0))
         self.lights_live = ctk.CTkLabel(left, text="", font=font(16), text_color=DIM)
         self.lights_live.pack(anchor="w")
@@ -2117,7 +2129,7 @@ class App(ctk.CTk):
             card.grid(row=i // 3, column=i % 3, sticky="nsew", padx=(0, 10), pady=(0, 10))
             card.grid_propagate(False)
             if num:
-                ctk.CTkLabel(card, text=num, font=font(46, "light"), text_color=CYAN).pack(anchor="w", padx=18,
+                ctk.CTkLabel(card, text=num, font=font(46, "light", latin=True), text_color=CYAN).pack(anchor="w", padx=18,
                                                                                          pady=(12, 0))
             ctk.CTkLabel(card, text=title, font=font(28, "light"), text_color=TEXT).pack(anchor="w", padx=18,
                                                                                         pady=(0 if num else 18, 8))
