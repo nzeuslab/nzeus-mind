@@ -11,6 +11,8 @@ import colorsys
 import json
 import urllib.request
 
+from nzeus_mind.lang import t
+
 FINDER = "https://discovery.meethue.com/"
 
 
@@ -60,9 +62,9 @@ class HueLights:
         try:
             got = _call("GET", f"{b}/lights")
         except (OSError, ValueError):
-            raise RuntimeError(f"couldn't reach the Hue Bridge at {ip}") from None
+            raise RuntimeError(t("couldn't reach the Hue Bridge at {ip}", ip=ip)) from None
         if not isinstance(got, dict):       # a list = an error, e.g. the key was removed from the bridge
-            raise RuntimeError("the Hue Bridge doesn't know this app any more: pair again")
+            raise RuntimeError(t("the Hue Bridge doesn't know this app any more: pair again"))
         lights = {}
         for lid, info in got.items():
             name = info.get("name") or f"light {lid}"

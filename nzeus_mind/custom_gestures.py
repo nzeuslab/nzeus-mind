@@ -18,6 +18,8 @@ from collections import deque
 
 import numpy as np
 
+from nzeus_mind.lang import t
+
 START_DPS = 45          # head turning faster than this (degrees per second) starts a movement
 END_DPS = 20            # ...and slower than this...
 QUIET_S = 0.3           # ...for this long ends it
@@ -88,7 +90,8 @@ class TaughtGesture:
     def learn(cls, name, segments, rate, hint=""):
         """Build a gesture from your tries (each a (samples x 6) movement). Needs at least 3."""
         if len(segments) < 3:
-            raise ValueError(f"Only {len(segments)} movements were seen; do the gesture clearly after each beep.")
+            raise ValueError(t("Only {n} movements were seen; do the gesture clearly after each beep.",
+                               n=len(segments)))
         temps = [features(s) for s in segments]
         # how far each try is from its closest sibling = how much your tries naturally vary
         nearest = np.array([min(distance(t, u) for j, u in enumerate(temps) if j != i)
@@ -96,16 +99,16 @@ class TaughtGesture:
         # an odd try (a different movement caught by mistake) is dropped
         keep = nearest <= max(2 * np.median(nearest), MIN_THRESHOLD)
         if keep.sum() < 3:
-            raise ValueError("Your tries were too different from each other. Do it the same way each time, "
-                             "in one smooth movement.")
+            raise ValueError(t("Your tries were too different from each other. Do it the same way each time, "
+                               "in one smooth movement."))
         temps = [t for t, k in zip(temps, keep) if k]
         segments = [s for s, k in zip(segments, keep) if k]
         threshold = max(MIN_THRESHOLD, 1.5 * float(nearest[keep].max()))
         if threshold > MAX_THRESHOLD:
             # a loose rule would match almost any movement (found on his recording: a learned "tilt"
             # fired 150 times in 23 minutes), so refuse it instead of saving something that misfires
-            raise ValueError("Your tries were too different from each other. Do it the same way each time, "
-                             "in one smooth movement (a held tilt is two movements: use the built-in tilt).")
+            raise ValueError(t("Your tries were too different from each other. Do it the same way each time, "
+                               "in one smooth movement (a held tilt is two movements: use the built-in tilt)."))
         return cls(name, temps, threshold, [len(s) / rate for s in segments], hint)
 
     def score(self, seg, rate):

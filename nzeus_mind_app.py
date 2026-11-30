@@ -23,7 +23,10 @@ from pathlib import Path
 import customtkinter as ctk
 import numpy as np
 
+from nzeus_mind import rtl  # noqa: F401  (Arabic: hooks tkinter so the window reads right to left)
 from nzeus_mind.actions import describe, keys_from_tk
+from nzeus_mind.lang import LANGUAGES, PROBLEM_WORDS, TITLES, is_rtl, set_language, t, tr
+from nzeus_mind.rtl import mirror
 from nzeus_mind.brain import BANDS
 from nzeus_mind.colors import blend
 from nzeus_mind.custom_gestures import Combo, TaughtGesture
@@ -88,21 +91,29 @@ _FONTS = {}
 UI_SCALE = 1.0          # set at start from the screen: a small laptop screen gets slightly smaller text
 
 
-def font(size, kind="text"):
+def font(size, kind="text", latin=False):
     """kind: 'light' for the big tile numbers and page titles, 'text', or 'bold'.
-    Windows 11 names its fonts 'Segoe UI Variable ...', Windows 10 'Segoe UI ...': use what exists."""
-    if not _FONTS:
+    Windows 11 names its fonts 'Segoe UI Variable ...', Windows 10 'Segoe UI ...': use what exists.
+    In Arabic: Dubai (comes with Windows, has Arabic and English letters). latin=True keeps Segoe (the logo)."""
+    lang = "ar" if is_rtl() and not latin else "en"
+    if lang not in _FONTS:
         import tkinter.font
         have = set(tkinter.font.families())
 
         def pick(*names):
             return next((n for n in names if n in have), "TkDefaultFont")
-        _FONTS["light"] = pick("Segoe UI Variable Display Light", "Segoe UI Light", "Segoe UI")
-        _FONTS["text"] = pick("Segoe UI Variable Text", "Segoe UI", "Arial")
-        _FONTS["bold"] = pick("Segoe UI Variable Text Semibold", "Segoe UI Semibold", "Segoe UI")
+        if lang == "ar":
+            _FONTS["ar"] = {"light": pick("Dubai Light", "Dubai", "Segoe UI"), "text": pick("Dubai", "Segoe UI"),
+                            "bold": pick("Dubai Medium", "Dubai", "Segoe UI")}
+        else:
+            _FONTS["en"] = {"light": pick("Segoe UI Variable Display Light", "Segoe UI Light", "Segoe UI"),
+                            "text": pick("Segoe UI Variable Text", "Segoe UI", "Arial"),
+                            "bold": pick("Segoe UI Variable Text Semibold", "Segoe UI Semibold", "Segoe UI")}
     if size <= 17:
         size += 2                         # small text 2 pt bigger (owner: "some text is small")
-    return (_FONTS[kind], max(9, round(size * UI_SCALE)))
+    if lang == "ar":
+        size *= 0.92                      # Dubai stands taller than Segoe at the same size: keep the pages' fit
+    return (_FONTS[lang][kind], max(9, round(size * UI_SCALE)))
 
 
 def hex_color(rgb):
@@ -143,12 +154,13 @@ def relax_tile_color(score):
     return hex_color(blend(score, RELAX_TILE_STOPS))
 
 
-def ago(t):
+def ago(when):
     """'just now', '20 s ago', '3 min ago' or 'never'."""
-    if not t:
-        return "never"
-    s = time.time() - t
-    return "just now" if s < 3 else f"{s:.0f} s ago" if s < 60 else f"{s / 60:.0f} min ago"
+    if not when:
+        return t("never")
+    s = time.time() - when
+    return t("just now") if s < 3 else t("{n} s ago", n=f"{s:.0f}") if s < 60 else \
+        t("{n} min ago", n=f"{s / 60:.0f}")
 
 
 def keyboard_ready(widget, activate, ring=None):
@@ -257,8 +269,12 @@ def back_arrow(parent, command, text="tiles"):
     row.grid_propagate(False)
     row.pack_propagate(False)
     c = tk.Canvas(row, width=22, height=22, bg=BG, highlightthickness=0, cursor="hand2")
-    c.create_line(18, 11, 5, 11, fill=DIM, width=2)
-    c.create_line(10, 5, 4, 11, 10, 17, fill=DIM, width=2)
+    if is_rtl():                              # Arabic reads right to left: "back" points right
+        c.create_line(4, 11, 17, 11, fill=DIM, width=2)
+        c.create_line(12, 5, 18, 11, 12, 17, fill=DIM, width=2)
+    else:
+        c.create_line(18, 11, 5, 11, fill=DIM, width=2)
+        c.create_line(10, 5, 4, 11, 10, 17, fill=DIM, width=2)
     c.pack(side="left", padx=(14, 0))
     lab = ctk.CTkLabel(row, text=text, font=font(17), text_color=DIM, cursor="hand2")
     lab.pack(side="left", padx=(8, 0))
@@ -295,6 +311,7 @@ class Tile(ctk.CTkFrame):
 
     def __init__(self, parent, name, on_open, color=TILE):
         super().__init__(parent, fg_color=color, corner_radius=0, border_width=2, border_color=color)
+        mirror(self, 2)                # Arabic: the corner box (relax) moves to the left side
         self.color = color
         self.flash_until = 0.0
         self.hovered = False
@@ -376,19 +393,22 @@ class Tile(ctk.CTkFrame):
 
 
 class App(ctk.CTk):
-    def __init__(self, headset, gestures_file=None, testing=False):
+    def __init__(self, headset, gestures_file=None, testing=False, engine=None, kb_proc=None):
+        """engine / kb_proc: handed over when the window is rebuilt in another language, so the headset
+        stays connected (and an open keyboard stays known)."""
         super().__init__()
+        self.reload_language = None               # set when the language button asks for a rebuild
         self.mini = None                          # the always-on-top mini bar, when open
         self.seen_signal = False                  # setup step 2: you looked at the brain page while connected
         self._strip_state = None                  # what the step strip / pause button show now (redraw on change)
         self._pause_state = None
-        self.kb_proc = None                       # the hands-free keyboard, while it's open
+        self.kb_proc = kb_proc                    # the hands-free keyboard, while it's open
         self.kb_opening = False                   # Open was clicked; its window isn't started yet
         self.kb_took = False                      # it took the headset from us: connect again when it closes
         ctk.set_appearance_mode("dark")
         self.testing = testing                    # screenshot runs never change your saved settings
-        self.engine = Engine(gestures_file)
-        if not testing:
+        self.engine = engine or Engine(gestures_file)
+        if not testing and engine is None:
             self.engine.calibration_file = CALIBRATION_FILE      # bite + relax calibration kept between runs
         self.title("NZEUS Mind")
         # fit the window to this screen, and never let it stretch the tiles into strips: on a 5120-wide
@@ -461,6 +481,8 @@ class App(ctk.CTk):
         self.page[key] = page
         if title is None:
             return page
+        if is_rtl():                               # Arabic titles put their words in another order
+            title, accent = TITLES.get((title, accent or ""), (title, accent))
         back_arrow(page, lambda: self.show(back), "tiles" if back == "home" else back
                    ).grid(row=0, column=0, sticky="w", padx=34, pady=(18, 0))
         head = ctk.CTkFrame(page, fg_color=BG)
@@ -501,13 +523,22 @@ class App(ctk.CTk):
     def _home(self, headset):
         page = self._new_page("home")
         page.grid_rowconfigure(1, weight=1)
-        top = ctk.CTkFrame(page, fg_color=BG)
+        top = mirror(ctk.CTkFrame(page, fg_color=BG), 3)
         top.grid(row=0, column=0, sticky="ew", padx=44, pady=(22, 18))
         top.grid_columnconfigure(1, weight=1)
         name = ctk.CTkFrame(top, fg_color=BG)
         name.grid(row=0, column=0, sticky="w")
-        ctk.CTkLabel(name, text="nzeus", font=font(76, "light"), text_color=TEXT).pack(side="left")
-        ctk.CTkLabel(name, text=" mind", font=font(76, "light"), text_color=CYAN).pack(side="left")
+        # the logo reads left to right in both languages
+        name_l = ctk.CTkLabel(name, text="nzeus", font=font(76, "light", latin=True), text_color=TEXT)
+        name_r = ctk.CTkLabel(name, text=" mind", font=font(76, "light", latin=True), text_color=CYAN)
+        name_l.pack(side="right" if is_rtl() else "left")     # (in Arabic, "left" would be swapped to right)
+        name_r.pack(side="right" if is_rtl() else "left")
+        # the language, first thing on the first screen: it names the OTHER language, in that language
+        other = "en" if is_rtl() else "ar"
+        self.lang_btn = button(top, LANGUAGES[other], lambda: self._switch_language(other), width=120, height=40)
+        self.lang_btn.configure(font=font(16, latin=True) if other == "en" else
+                                ("Dubai Medium", max(9, round(17 * UI_SCALE))))
+        self.lang_btn.grid(row=0, column=2, sticky="ne", pady=(12, 0))
         status = ctk.CTkFrame(top, fg_color=BG)
         # full width: the words on the left, heart + Disconnect on the right, lined up over Settings (owner
         # 2026-11-29: floating in the middle they "felt weird")
@@ -528,7 +559,7 @@ class App(ctk.CTk):
         self._arrange_tools(False, False)
 
         # the tile wall: 6 columns x 2 rows: brain (left, both rows), gestures and keyboard (right)
-        wall = ctk.CTkFrame(page, fg_color=BG)
+        wall = mirror(ctk.CTkFrame(page, fg_color=BG), 6)          # Arabic: the brain tile on the right
         wall.grid(row=1, column=0, sticky="nsew", padx=(44, 34), pady=(0, 18))
         for c in range(6):
             wall.grid_columnconfigure(c, weight=1, uniform="tile")
@@ -587,7 +618,8 @@ class App(ctk.CTk):
         self.keys_canvas.grid(row=0, column=0, sticky="nsew", padx=16, pady=(16, 8))
         self.keys_canvas.bind("<Button-1>", lambda e: self.show("keyboard"))
         self._keys_drawn = None
-        self.keys_lang = "en"                       # the picture shows the English keys (owner); None = swap with Arabic every 5 s
+        # the picture shows the keys of the app's language (owner: English keys); None = swap every 5 s
+        self.keys_lang = "ar" if is_rtl() else "en"
 
 
     def _status_line(self, parent, bg=BG):
@@ -639,14 +671,14 @@ class App(ctk.CTk):
         c.create_oval(*pt(2, 2), *pt(12.5, 12.5), fill=col, outline="")
         c.create_oval(*pt(11.5, 2), *pt(22, 12.5), fill=col, outline="")
         c.create_polygon(*pt(2.6, 9.5), *pt(12, 20.5), *pt(21.4, 9.5), fill=col, outline="")
-        self.hr_text.configure(text=f"{e.heart:.0f} bpm" if e.heart else "-- bpm",
+        self.hr_text.configure(text=t("{n} bpm", n=f"{e.heart:.0f}") if e.heart else "-- bpm",
                                text_color=TEXT if e.heart else DIM)
 
     def _settings_page(self, headset):
         """Everything you set once, as a wall of tiles like home: headset and start on top; lights, send to
         apps, log and how to use below. A tile you use in place holds its control; the others open a page."""
         page = self._new_page("settings", "", "settings")
-        body = page.body
+        body = mirror(page.body, 6)
         for c in range(6):
             body.grid_columnconfigure(c, weight=1, uniform="set")
         for r in range(2):
@@ -659,9 +691,9 @@ class App(ctk.CTk):
             return tile
 
         # headset: which one, and its address when it needs one
-        t = self.s_headset = put(settings_tile(body, "headset", "the one you wear · Bluetooth ones are found by "
-                                                                "themselves"), 0, 0, 3)
-        conn = ctk.CTkFrame(t.inner, fg_color=TILE)
+        tile = self.s_headset = put(settings_tile(body, "headset", "the one you wear · Bluetooth ones are found "
+                                                                   "by themselves"), 0, 0, 3)
+        conn = mirror(ctk.CTkFrame(tile.inner, fg_color=TILE), 3)
         conn.pack(anchor="w")
         self.headset = option_menu(conn, list(LABEL_TO_KIND), lambda _: self._headset_changed(), width=300)
         self.headset.configure(fg_color=FIELD)
@@ -674,8 +706,9 @@ class App(ctk.CTk):
         self._headset_changed()
 
         # start: hands-free start
-        t = self.s_start = put(settings_tile(body, "start", "for hands-free use: a helper turns this on once"), 0, 3, 3)
-        self.auto_connect = ctk.CTkSwitch(t.inner, text="Connect by itself when the app starts", font=font(16),
+        tile = self.s_start = put(settings_tile(body, "start", "for hands-free use: a helper turns this on once"),
+                                  0, 3, 3)
+        self.auto_connect = ctk.CTkSwitch(tile.inner, text="Connect by itself when the app starts", font=font(16),
                                           progress_color=CYAN, command=self._toggle_auto_connect,
                                           switch_width=52, switch_height=26)
         self.auto_connect.pack(anchor="w")
@@ -702,7 +735,7 @@ class App(ctk.CTk):
         self.step_cells = []
         for i, (text, page) in enumerate(SETUP):
             go = (lambda p=page: self.show(p)) if page else self._toggle_connect
-            cell = button(parent, f"   {i + 1}  {text}   ", go, height=40, width=60)
+            cell = button(parent, f"   {i + 1}  {t(text)}   ", go, height=40, width=60)
             cell.pack(side="left", padx=(0, 6))
             self.step_cells.append(cell)
 
@@ -726,9 +759,9 @@ class App(ctk.CTk):
         self.step_strip.grid()
         first = done.index(False)
         for i, (cell, ok) in enumerate(zip(self.step_cells, done)):
-            text = f"   {i + 1}  {SETUP[i][0]}"
+            text = f"   {i + 1}  {t(SETUP[i][0])}"
             if ok:
-                cell.configure(text=text + "  · done   ", fg_color=BG, hover_color=TILE, text_color=GREEN)
+                cell.configure(text=text + f"  · {t('done')}   ", fg_color=BG, hover_color=TILE, text_color=GREEN)
             elif i == first and i > 0:
                 cell.configure(text=text + "   ", fg_color=CYAN, hover_color=CYAN_HI, text_color=BG)
             else:
@@ -746,8 +779,7 @@ class App(ctk.CTk):
         for i, b in enumerate(([self.pause_btn] if show_pause else []) + [self.mini_btn, self.settings_btn]):
             b.pack(side="left", padx=(0 if i == 0 else 8, 0))
 
-    PROBLEM_WORDS = ("can't", "couldn't", "didn't work", "not available", "failed", "must be", "problem",
-                     "lost", "turn sending on first", "charge it")
+    PROBLEM_WORDS = PROBLEM_WORDS              # (in both languages: lang.py)
 
     def _show_note(self, text, now):
         """Show what the app just said along the bottom for 6 s; amber when something went wrong."""
@@ -763,7 +795,7 @@ class App(ctk.CTk):
         can always reach."""
         self.engine.gestures_enabled = on
         self.gest_switch.select() if on else self.gest_switch.deselect()
-        self.engine.say("Gestures on." if on else "Gestures paused: nothing fires until you resume.")
+        self.engine.say(t("Gestures on.") if on else t("Gestures paused: nothing fires until you resume."))
 
     def _show_pause(self):
         paused = not self.engine.gestures_enabled
@@ -794,7 +826,7 @@ class App(ctk.CTk):
         sw = self.winfo_screenwidth() / scale
         w, h = 860, 112
         m.geometry(f"{w}x{h}+{int(sw - w - 40)}+40")
-        row = ctk.CTkFrame(m, fg_color=BG)
+        row = mirror(ctk.CTkFrame(m, fg_color=BG), 4)
         row.pack(fill="both", expand=True, padx=8, pady=8)
         row.grid_rowconfigure(0, weight=1)
         for c, weight in enumerate((2, 1, 1)):
@@ -843,7 +875,7 @@ class App(ctk.CTk):
         elif e.relax_score is None or not e.bands:
             state = ("relax --", None)
         else:
-            state = (f"relax {e.relax_score * 100:.0f}%", relax_tile_color(e.relax_score))
+            state = (t("relax {n}%", n=f"{e.relax_score * 100:.0f}"), relax_tile_color(e.relax_score))
         if state == self._relax_shown:
             return
         self._relax_shown = state
@@ -861,29 +893,35 @@ class App(ctk.CTk):
     def _gesture_tile(self, tile, connected, now, mini=False):
         """The last gesture AND what it did ('nod' / '-> play / pause · just now'): cause and effect."""
         e = self.engine
-        g, t = e.last_gesture
-        if g and now - t < 0.4 and e.board.specs.get(g, "none") != "none":     # only when it did something
+        g, when = e.last_gesture
+        if g and now - when < 0.4 and e.board.specs.get(g, "none") != "none":     # only when it did something
             tile.flash()
         if not e.gestures_enabled:
             tile.set_list(False)
             pg = e.pause_gesture()
-            tile.show("paused", f"{e.board.label(pg)} to resume" if pg else "nothing fires · press Resume")
+            tile.show("paused", t("{g} to resume", g=e.board.label(pg)) if pg else "nothing fires · press Resume")
         elif connected and e.fired and now - e.fired[-1][0] < 10:
             ft, gl, what, app = e.fired[-1]
             tile.set_list(False)
-            tile.show(gl, f"→ {what}" + (f" in {app}" if app else "") + f" · {ago(ft)}")
+            tile.show(gl, (t("→ {what} in {app}", what=what, app=app) if app else t("→ {what}", what=what))
+                      + f" · {ago(ft)}")
         else:
             # nothing just fired: show what each gesture does, so you don't have to remember it
-            mapped = [f"{lab} → {what}" for _, lab, _, _, what in e.board.rows() if what != "off"]
+            mapped = [t("{g} → {what}", g=lab, what=what) for _, lab, _, _, what in e.board.rows() if what != "off"]
             room = 2 if mini else 5
-            lines = mapped[:room] + ([f"+ {len(mapped) - room} more"] if len(mapped) > room else [])
+            lines = mapped[:room] + ([t("+ {n} more", n=len(mapped) - room)] if len(mapped) > room else [])
             tile.set_list(True)
-            last = ""
-            if e.fired:
-                ft, gl, what, app = e.fired[-1]
-                last = f"last: {gl} → {what}" + (f" in {app}" if app else "") + f" · {ago(ft)}"
+            last = self._last_fired(e) if e.fired else ""
             tile.show("\n".join(lines) or "nothing set yet: pick what each gesture does",
                       "gestures" if mini else (last if connected else ""))
+
+    @staticmethod
+    def _last_fired(e):
+        """'last: nod → play / pause in Spotify · 20 s ago' (the newest gesture that did something)."""
+        ft, gl, what, app = e.fired[-1]
+        if app:
+            return t("last: {g} → {what} in {app} · {ago}", g=gl, what=what, app=app, ago=ago(ft))
+        return t("last: {g} → {what} · {ago}", g=gl, what=what, ago=ago(ft))
 
     def _gesture_cards(self, connected, now):
         """One card per built-in gesture (+ one for yours): its picture, its name, what it does.
@@ -893,11 +931,10 @@ class App(ctk.CTk):
         last = ""
         pause_g = e.pause_gesture()
         if paused:
-            last = (f"paused · {e.board.label(pause_g)} to resume" if pause_g else
+            last = (t("paused · {g} to resume", g=e.board.label(pause_g)) if pause_g else
                     "paused · nothing fires · press Resume gestures")
         elif connected and e.fired:
-            ft, gl, what, app = e.fired[-1]
-            last = f"last: {gl} → {what}" + (f" in {app}" if app else "") + f" · {ago(ft)}"
+            last = self._last_fired(e)
         self.t_gest.show("", last)
         rows = e.board.rows()
         built = [(n, lab, what) for n, lab, _, kind, what in rows if kind == "built in"]
@@ -905,7 +942,7 @@ class App(ctk.CTk):
         cards = [(n, lab, what, bool(e.board.last.get(n)) and now - e.board.last[n] < 0.6) for n, lab, what in built]
         if yours:
             mine_on = any(now - e.board.last.get(n, 0) < 0.6 for n in yours)
-            cards.append(("yours", f"+{len(yours)} yours", "taught + combos", mine_on))
+            cards.append(("yours", t("+{n} yours", n=len(yours)), "taught + combos", mine_on))
         c = self.cards_canvas
         w, h = c.winfo_width(), c.winfo_height()
         key = (w, h, paused, connected, tuple(cards))
@@ -918,14 +955,19 @@ class App(ctk.CTk):
         gap = 8
         cw, ch = (w - gap * (cols - 1)) / cols, (h - gap * (rows_n - 1)) / rows_n
         icon = min(ch * 0.72, cw * 0.38)
+        rtl_ = is_rtl()                  # Arabic: the first card on the right, the figure right of its words
         for i, (name, lab, what, fired) in enumerate(cards):
             x0, y0 = (i % cols) * (cw + gap), (i // cols) * (ch + gap)
+            if rtl_:
+                x0 = w - cw - x0
             on = what != "off" and (not paused or name == pause_g)     # paused: only pause / resume works
             acts = what != "off"
             bg = (CYAN if acts else LINE) if fired else (TILE_HI if on else FIELD)
             fg = (BG if acts else TEXT) if fired else (TEXT if on else LINE)
             c.create_rectangle(x0, y0, x0 + cw, y0 + ch, fill=bg, outline="")
             ix, iy = x0 + ch * 0.14, y0 + (ch - icon) / 2
+            if rtl_:
+                ix = x0 + cw - ch * 0.14 - icon
             if name == "yours":
                 c.create_text(ix + icon / 2, iy + icon / 2, text="+", fill=fg, font=font(int(icon * 0.5), "light"))
             else:
@@ -935,15 +977,20 @@ class App(ctk.CTk):
                     self._pictures[key] = ImageTk.PhotoImage(gesture_picture(name, int(icon), fg))
                 c.create_image(ix, iy, image=self._pictures[key], anchor="nw")
             tx = ix + icon + ch * 0.16
+            room = x0 + cw - tx - 10
+            if rtl_:
+                tx = ix - ch * 0.16
+                room = tx - x0 - 10
             small = font(max(8, int(icon * 0.16)))
-            short = {"pause / resume gestures": "resume" if paused else "pause all",
-                     "open the keyboard": "keyboard"}.get(what, what)
+            short = tr({"pause / resume gestures": "resume" if paused else "pause all",
+                        "open the keyboard": "keyboard"}.get(what, what))     # (translated before it's cut)
             measure = tkfont.Font(family=small[0], size=small[1]).measure
-            while len(short) > 3 and measure(short) > x0 + cw - tx - 10:      # cut it to fit the card
+            while len(short) > 3 and measure(short) > room:                    # cut it to fit the card
                 short = short[:-2] + "…"
-            c.create_text(tx, y0 + ch * 0.4, text=lab, anchor="w", fill=fg if fired else (TEXT if on else DIM),
+            side = "e" if rtl_ else "w"
+            c.create_text(tx, y0 + ch * 0.4, text=lab, anchor=side, fill=fg if fired else (TEXT if on else DIM),
                           font=font(max(9, int(icon * 0.2))))
-            c.create_text(tx, y0 + ch * 0.66, text=short, anchor="w",
+            c.create_text(tx, y0 + ch * 0.66, text=short, anchor=side,
                           fill=fg if fired else ((CYAN_HI if connected else TEXT) if on else DIM), font=small)
 
     def _draw_cards(self, c, cards, cols):
@@ -957,22 +1004,26 @@ class App(ctk.CTk):
         gap = 10
         cw, ch = (w - gap * (cols - 1)) / cols, (h - gap * (rows_n - 1)) / rows_n
         icon = int(min(ch * 0.62, cw * 0.32))
+        rtl_ = is_rtl()                  # Arabic: the first card on the right, the figure right of its words
         for i, (pic, title, sub, hot) in enumerate(cards):
             x0, y0 = (i % cols) * (cw + gap), (i // cols) * (ch + gap)
+            if rtl_:
+                x0 = w - cw - x0
             c.create_rectangle(x0, y0, x0 + cw, y0 + ch, fill=TILE, outline="")
-            tx = x0 + 20
+            tx = x0 + cw - 20 if rtl_ else x0 + 20
             if pic:
                 key = (pic, icon, TEXT)
                 if key not in self._pictures:
                     from PIL import ImageTk
                     self._pictures[key] = ImageTk.PhotoImage(gesture_picture(pic, icon, TEXT))
-                c.create_image(x0 + 18, y0 + (ch - icon) / 2, image=self._pictures[key], anchor="nw")
-                tx = x0 + 18 + icon + 18
-            room = x0 + cw - tx - 14
-            c.create_text(tx, y0 + ch * 0.42, text=title, anchor="sw", fill=TEXT, width=room,
+                px = x0 + cw - 18 - icon if rtl_ else x0 + 18
+                c.create_image(px, y0 + (ch - icon) / 2, image=self._pictures[key], anchor="nw")
+                tx = px - 18 if rtl_ else px + icon + 18
+            room = (tx - x0 if rtl_ else x0 + cw - tx) - 14
+            c.create_text(tx, y0 + ch * 0.42, text=title, anchor="se" if rtl_ else "sw", fill=TEXT, width=room,
                           font=font(max(18, min(34, int(ch * 0.13))), "light"))
-            c.create_text(tx, y0 + ch * 0.48, text=sub, anchor="nw", fill=CYAN_HI if hot else DIM, width=room,
-                          font=font(16))
+            c.create_text(tx, y0 + ch * 0.48, text=sub, anchor="ne" if rtl_ else "nw", fill=CYAN_HI if hot else DIM,
+                          width=room, font=font(16))
 
     def _headset_changed(self):
         """Show the address box and Find only when this headset uses them."""
@@ -984,7 +1035,7 @@ class App(ctk.CTk):
             self.address.grid_remove()
             return
         self.address.grid()
-        self.address.configure(placeholder_text=ADDRESS_HINT[how])
+        self.address.configure(placeholder_text=t(ADDRESS_HINT[how]))
         if saved_address(kind):
             self.address.insert(0, saved_address(kind))
         else:
@@ -1078,8 +1129,8 @@ class App(ctk.CTk):
             # the dots in words, so colour isn't the only clue (and it reads on camera)
             busy = sum(q != "steady" for q in quality)
             c.create_text(w - 12 - (len(quality) - 1) * 26 - 22, 11, anchor="e", font=font(13),
-                          text="contact good" if not busy else f"{busy} sensor{'s' if busy > 1 else ''}: press on",
-                          fill=DIM if not busy else AMBER)
+                          text="contact good" if not busy else "1 sensor: press on" if busy == 1 else
+                          t("{n} sensors: press on", n=busy), fill=DIM if not busy else AMBER)
         # band bars
         top = h - bars_h
         bw = (w - left) / len(BANDS)
@@ -1097,12 +1148,13 @@ class App(ctk.CTk):
                 c.create_rectangle(x0, bar_top, x1, floor, fill=DIM, outline="")
                 if share > 0.02:                    # (no cyan line along the floor of an empty bar)
                     c.create_line(x0, bar_top + 1, x1, bar_top + 1, fill=CYAN, width=3)
-            c.create_text((x0 + x1) / 2, h - 14, text=f"{name}  {share * 100:.0f}%", fill=DIM, font=font(13))
+            c.create_text((x0 + x1) / 2, h - 14, text=t("{band}  {n}%", band=name, n=f"{share * 100:.0f}"),
+                          fill=DIM, font=font(13))
 
     # ---------- gestures ----------
     def _gestures_page(self):
         page = self._new_page("gestures", "", "gestures")
-        body = page.body
+        body = mirror(page.body, 2)
         body.grid_columnconfigure(1, weight=1)
         body.grid_rowconfigure(0, weight=1)
         side = ctk.CTkFrame(body, fg_color=BG, width=430)
@@ -1117,9 +1169,10 @@ class App(ctk.CTk):
         self.bite_canvas.pack(fill="x", padx=16)
         self.bite_text = ctk.CTkLabel(bite, text="", font=font(13), text_color=DIM)
         self.bite_text.pack(anchor="w", padx=16, pady=(4, 0))
-        self.jaw_cal = button(bite, f"Calibrate bite  {JAW_CAL_SECONDS} s", self.engine.calibrate_jaw, primary=True)
+        self.jaw_cal = button(bite, t("Calibrate bite  {s} s", s=JAW_CAL_SECONDS), self.engine.calibrate_jaw,
+                              primary=True)
         self.jaw_cal.pack(fill="x", padx=16, pady=(10, 6))
-        marks = ctk.CTkFrame(bite, fg_color=TILE)
+        marks = mirror(ctk.CTkFrame(bite, fg_color=TILE), 2)
         marks.pack(fill="x", padx=16, pady=(0, 16))
         marks.grid_columnconfigure((0, 1), weight=1, uniform="m")
         button(marks, "Wrong click (F)", lambda: self._mark("false_click")).grid(row=0, column=0, sticky="ew", padx=(0, 4))
@@ -1153,8 +1206,8 @@ class App(ctk.CTk):
             w.lift()
 
         # the list: built in, then yours; built again whenever it changes
-        self.gest_list = ctk.CTkScrollableFrame(body, fg_color=BG, corner_radius=0,
-                                                scrollbar_button_color=BG, scrollbar_button_hover_color=BG)
+        self.gest_list = mirror(ctk.CTkScrollableFrame(body, fg_color=BG, corner_radius=0,
+                                                       scrollbar_button_color=BG, scrollbar_button_hover_color=BG), 5)
         self.gest_scroll_shown = False          # the scrollbar only shows when the list is longer than the page
         self.gest_list.grid(row=0, column=1, sticky="nsew")
         self.gest_list.grid_columnconfigure(4, weight=1)        # spare room goes to the far right
@@ -1171,7 +1224,7 @@ class App(ctk.CTk):
         self.gest_rows = {}
         self.gest_pics = {}                       # name -> (its figure label, shown as on?)
         # ONE graphite box for the whole list: every row shares its columns, so everything lines up
-        box = self.gest_box = ctk.CTkFrame(self.gest_list, fg_color=TILE, corner_radius=0)
+        box = self.gest_box = mirror(ctk.CTkFrame(self.gest_list, fg_color=TILE, corner_radius=0), 4)
         box.grid(row=0, column=0, columnspan=5, sticky="nsew")      # at least as tall as the view (see below)
         box.grid_columnconfigure(3, weight=1)                       # spare room goes to the far right
         r = 0
@@ -1247,10 +1300,11 @@ class App(ctk.CTk):
         title.pack(side="left")
         ctk.CTkLabel(names, text=hint, font=font(13), text_color=DIM).pack(anchor="w")
 
-        cell = ctk.CTkFrame(box, fg_color=TILE)
+        cell = mirror(ctk.CTkFrame(box, fg_color=TILE), 3)
         cell.grid(row=r, column=2, sticky="w", padx=(0, 14))
+        # (narrower on your own rows, so their Remove button fits: 270 + Remove was 36 px too wide, 2026-11-30)
         menu = grouped(option_menu(cell, ACTION_CHOICES, lambda choice, n=name: self._action_chosen(n, choice),
-                                   width=270))                   # (room for Remove on your own rows)
+                                   width=270 if kind == "built in" else 240))
         menu.configure(fg_color=FIELD)                       # one shade darker than the band
         menu.set(action)
         menu.grid(row=0, column=0, sticky="w")
@@ -1301,7 +1355,7 @@ class App(ctk.CTk):
         else:
             ctk.CTkLabel(box, text="open:" if choice == OPEN else "type:", font=font(15), text_color=DIM
                          ).pack(side="left", padx=(0, 8))
-            field = entry(box, width=200, placeholder="https://… or notepad" if choice == OPEN else "On my way!")
+            field = entry(box, width=200, placeholder=t("https://… or notepad") if choice == OPEN else t("On my way!"))
             field.pack(side="left")
             field.focus_set()
             prefix = "open:" if choice == OPEN else "type:"
@@ -1318,7 +1372,7 @@ class App(ctk.CTk):
                 text="Remove", fg_color=TILE_HI, hover_color=LINE, text_color=TEXT))
             return
         self.engine.board.remove(name)
-        self.engine.say(f"Removed {name}.")
+        self.engine.say(t("Removed {name}.", name=name))
         self._build_gesture_rows()
 
     def _toggle_gestures(self):
@@ -1329,7 +1383,7 @@ class App(ctk.CTk):
         page = self._new_page("teach", "teach a", "head gesture", back="gestures")
         body = page.body
         body.grid_columnconfigure(0, weight=1)
-        steps = ctk.CTkFrame(body, fg_color=BG)
+        steps = mirror(ctk.CTkFrame(body, fg_color=BG), 4)
         steps.grid(row=0, column=0, sticky="ew")
         self.teach_steps = []
         for i, text in enumerate(["   1  name it", "   2  do it 5 times", "   3  test it 10 times",
@@ -1357,7 +1411,7 @@ class App(ctk.CTk):
         area = self._teach_stage(0)
         if e.state == "disconnected" or not e.has_motion:
             why = "Connect the headset first." if e.state == "disconnected" else \
-                f"The {label(e.headset_name)} has no motion sensor, so it can't learn head gestures."
+                t("The {name} has no motion sensor, so it can't learn head gestures.", name=label(e.headset_name))
             ctk.CTkLabel(area, text=why, font=font(28, "light"), text_color=TEXT).pack(anchor="w")
             button(area, "Back to gestures", lambda: self.show("gestures")).pack(anchor="w", pady=(20, 0))
             return
@@ -1369,10 +1423,10 @@ class App(ctk.CTk):
         ctk.CTkLabel(area, text="name", font=font(15), text_color=DIM).pack(anchor="w")
         row = ctk.CTkFrame(area, fg_color=BG)
         row.pack(anchor="w", pady=(4, 0))
-        name = entry(row, width=340, placeholder="head shake")
+        name = entry(row, width=340, placeholder=t("head shake"))
         name.pack(side="left")
         name.focus_set()
-        go = lambda: self._teach_record((name.get().strip() or "head shake").lower())  # noqa: E731
+        go = lambda: self._teach_record((name.get().strip() or t("head shake")).lower())  # noqa: E731
         name.bind("<Return>", lambda ev: go())
         button(row, "Start", go, primary=True, width=120).pack(side="left", padx=(10, 0))
         self._teach_trace(area)                       # try the movement here first and see how it looks
@@ -1424,7 +1478,7 @@ class App(ctk.CTk):
         e = self.engine
         e.teaching = True                        # nothing is acted on while you practise
         area = self._teach_stage(1)
-        ctk.CTkLabel(area, text=f"Do your \"{name}\" once after each beep.", font=font(34, "light"),
+        ctk.CTkLabel(area, text=t("Do your \"{name}\" once after each beep.", name=name), font=font(34, "light"),
                      text_color=TEXT).pack(anchor="w")
         tip = ctk.CTkLabel(area, text="Sit still between beeps, looking at the screen.", font=font(16),
                            text_color=DIM)
@@ -1469,13 +1523,14 @@ class App(ctk.CTk):
     def _teach_test(self, g):
         e = self.engine
         area = self._teach_stage(2)
-        ctk.CTkLabel(area, text=f"Do your \"{g.name}\" after each beep.", font=font(34, "light"), text_color=TEXT
+        ctk.CTkLabel(area, text=t("Do your \"{name}\" after each beep.", name=g.name), font=font(34, "light"),
+                     text_color=TEXT
                      ).pack(anchor="w")
         ctk.CTkLabel(area, text="Between tries, sit still and look at the screen. It also counts any time it fires "
                                 "when you didn't.", font=font(16), text_color=DIM).pack(anchor="w", pady=(6, 0))
         boxes = self._teach_boxes(area, 10)
         self._teach_trace(area)
-        nums = ctk.CTkFrame(area, fg_color=BG)
+        nums = mirror(ctk.CTkFrame(area, fg_color=BG), 2)
         nums.pack(anchor="w", pady=(22, 0))
         caught_l = ctk.CTkLabel(nums, text="0 / 0", font=font(54, "light"), text_color=TEXT, fg_color=TILE,
                                 width=220, height=110, corner_radius=0)
@@ -1547,7 +1602,7 @@ class App(ctk.CTk):
         if caught is not None:
             g.hint = f"taught · {caught}/10 test"
         area = self._teach_stage(3)
-        ctk.CTkLabel(area, text=f"What should \"{g.name}\" do?", font=font(34, "light"), text_color=TEXT
+        ctk.CTkLabel(area, text=t("What should \"{name}\" do?", name=g.name), font=font(34, "light"), text_color=TEXT
                      ).pack(anchor="w")
         ctk.CTkLabel(area, text="You can change this any time on the gestures page, including recording a shortcut, "
                                 "opening an app or typing text.", font=font(16), text_color=DIM
@@ -1560,7 +1615,8 @@ class App(ctk.CTk):
 
         def save():
             self.engine.board.add_taught(g, PRESET_SPEC[menu.get()])
-            self.engine.say(f"Learned \"{g.name}\": it will {describe(PRESET_SPEC[menu.get()])}.")
+            self.engine.say(t("Learned \"{name}\": it will {what}.", name=g.name,
+                              what=describe(PRESET_SPEC[menu.get()])))
             self._build_gesture_rows()
             self.show("gestures")
         button(row, "Save gesture", save, primary=True, width=150).pack(side="left", padx=(10, 0))
@@ -1568,7 +1624,7 @@ class App(ctk.CTk):
     # ---------- combo ----------
     def _combo_page(self):
         page = self._new_page("combo", "make a", "combo", back="gestures")
-        body = page.body
+        body = mirror(page.body, 5)
         ctk.CTkLabel(body, text="Two gestures in a row make one more switch. Two deliberate moves rarely happen by "
                                 "accident, so combos are very reliable.", font=font(16), text_color=DIM,
                      wraplength=640, justify="left").grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 22))
@@ -1624,7 +1680,7 @@ class App(ctk.CTk):
             self.combo_msg.configure(text="")
         self._draw_cards(self.combo_canvas, [
             (built.get(first), first, "first", False),
-            (built.get(second), second, f"then, within {self.combo_within.get()}", False),
+            (built.get(second), second, t("then, within {s}", s=self.combo_within.get()), False),
             (None, what, "it does", what != "off")], 3)
 
     def _save_combo(self):
@@ -1636,14 +1692,14 @@ class App(ctk.CTk):
         name = f"{b.label(first)} → {b.label(second)}"
         b.add_combo(Combo(name, first, second, float(self.combo_within.get().split()[0])),
                     PRESET_SPEC[self.combo_action.get()])
-        self.engine.say(f"New combo: {name}.")
+        self.engine.say(t("New combo: {name}.", name=name))
         self._build_gesture_rows()
         self.show("gestures")
 
     # ---------- relax ----------
     def _relax_page(self):
         page = self._new_page("relax", "", "relax")
-        body = page.body
+        body = mirror(page.body, 2)
         body.grid_columnconfigure(1, weight=1)
         body.grid_rowconfigure(0, weight=1)
         left = ctk.CTkFrame(body, fg_color=BG, width=470)
@@ -1655,13 +1711,13 @@ class App(ctk.CTk):
         self.relax_text = ctk.CTkLabel(left, text="", font=font(16), text_color=DIM, wraplength=430, justify="left")
         self.relax_text.pack(anchor="w")
         total = 2 * RELAX_CAL_SECONDS + 5
-        self.relax_cal = button(left, f"Calibrate relax  {total} s", self.engine.calibrate_relax, primary=True,
-                                width=240, height=46)
+        self.relax_cal = button(left, t("Calibrate relax  {s} s", s=total), self.engine.calibrate_relax,
+                                primary=True, width=240, height=46)
         self.relax_cal.pack(anchor="w", pady=(22, 0))
-        ctk.CTkLabel(left, text=f"Calibrating: about {RELAX_CAL_SECONDS} s with eyes open looking at one spot, then "
-                                f"{RELAX_CAL_SECONDS} s with eyes closed and relaxed, with a few seconds to settle "
-                                f"in between ({2 * RELAX_CAL_SECONDS + 5} s in all). Two beeps tell you to open your "
-                                "eyes. After that, the number shows how relaxed you are (alpha brain waves).",
+        ctk.CTkLabel(left, text=t("Calibrating: about {a} s with eyes open looking at one spot, then {a} s with eyes "
+                                  "closed and relaxed, with a few seconds to settle in between ({total} s in all). "
+                                  "Two beeps tell you to open your eyes. After that, the number shows how relaxed "
+                                  "you are (alpha brain waves).", a=RELAX_CAL_SECONDS, total=total),
                      font=font(16), text_color=DIM, wraplength=430, justify="left").pack(anchor="w", pady=(14, 0))
         ctk.CTkLabel(left, text="Close your eyes and relax for 3 s and the \"eyes closed\" gesture fires (pick what "
                                 "it does on the gestures page). Lights can follow this level: settings > lights.",
@@ -1707,7 +1763,7 @@ class App(ctk.CTk):
         # ---------- heart ----------
     def _heart_page(self):
         page = self._new_page("heart", "heart", "rate")
-        body = page.body
+        body = mirror(page.body, 2)
         body.grid_columnconfigure(1, weight=1)
         body.grid_rowconfigure(0, weight=1)
         left = ctk.CTkFrame(body, fg_color=BG)
@@ -1727,7 +1783,7 @@ class App(ctk.CTk):
         # ---------- keyboard ----------
     def _keyboard_page(self):
         page = self._new_page("keyboard", "hands-free", "keyboard")
-        body = page.body
+        body = mirror(page.body, 2)
         body.grid_columnconfigure(1, weight=1)
         body.grid_rowconfigure(0, weight=1)
         left = ctk.CTkFrame(body, fg_color=BG)
@@ -1756,7 +1812,7 @@ class App(ctk.CTk):
         """Left: what it is, the switch, where to, and one giant live number (messages a second) with Send a
         test under it. Right: every message it sends, filling the height."""
         page = self._new_page("send", "send to", "apps", back="settings")
-        body = page.body
+        body = mirror(page.body, 2)
         body.grid_columnconfigure(1, weight=1)
         body.grid_rowconfigure(0, weight=1)
         left = ctk.CTkFrame(body, fg_color=BG)
@@ -1766,7 +1822,7 @@ class App(ctk.CTk):
                                 "address and port.", font=font(16), text_color=DIM, wraplength=430, justify="left"
                      ).pack(anchor="w")
         s = load_settings().get("osc", {})
-        row = ctk.CTkFrame(left, fg_color=BG)
+        row = mirror(ctk.CTkFrame(left, fg_color=BG), 3)
         row.pack(anchor="w", pady=(22, 0))
         self.osc_switch = ctk.CTkSwitch(row, text="sending", font=font(16), progress_color=CYAN,
                                         command=self._toggle_osc, switch_width=52, switch_height=26)
@@ -1799,7 +1855,7 @@ class App(ctk.CTk):
                 ("/nzeus/head", "2 floats", "head tilt sideways and forward (in g: 1 = gravity)"),
                 ("/nzeus/battery", "float", "battery %"),
                 ("/nzeus/test", "int", "1, when you press Send a test")]
-        table = ctk.CTkFrame(body, fg_color=TILE, corner_radius=0)
+        table = mirror(ctk.CTkFrame(body, fg_color=TILE, corner_radius=0), 3)
         table.grid(row=0, column=1, sticky="nsew")
         table.grid_columnconfigure(2, weight=1)
         for i, (addr, typ, what) in enumerate(msgs):
@@ -1818,7 +1874,7 @@ class App(ctk.CTk):
         """Left: what it does, the switch, how many lights in one big number, Look again. Right: every light
         found (untick one to leave it alone), then the two that need a setup step: Hue and Home Assistant."""
         page = self._new_page("lights", "smart", "lights", back="settings")
-        body = page.body
+        body = mirror(page.body, 2)
         body.grid_columnconfigure(1, weight=1)
         body.grid_rowconfigure(0, weight=1)
         left = ctk.CTkFrame(body, fg_color=BG)
@@ -1841,13 +1897,14 @@ class App(ctk.CTk):
                                 "the Govee Home app), WiZ and LIFX.", font=font(15), text_color=DIM,
                      wraplength=430, justify="left").pack(anchor="w", pady=(10, 0))
 
-        right = ctk.CTkFrame(body, fg_color=BG)
+        right = mirror(ctk.CTkFrame(body, fg_color=BG), 2)
         right.grid(row=0, column=1, sticky="nsew")
         right.grid_columnconfigure((0, 1), weight=1, uniform="lightsetup")
         right.grid_rowconfigure(0, weight=1)
         # every light found, grouped by brand, each with a tick
-        self.lights_list = ctk.CTkScrollableFrame(right, fg_color=TILE, corner_radius=0,
-                                                  scrollbar_button_color=TILE_HI, scrollbar_button_hover_color=LINE)
+        self.lights_list = mirror(ctk.CTkScrollableFrame(right, fg_color=TILE, corner_radius=0,
+                                                         scrollbar_button_color=TILE_HI,
+                                                         scrollbar_button_hover_color=LINE), 3)
         self.lights_list.grid(row=0, column=0, columnspan=2, sticky="nsew", pady=(0, 10))
         self.lights_shown = "unset"            # which SmartLights the list was built for
 
@@ -1859,9 +1916,9 @@ class App(ctk.CTk):
                                                                                          pady=(14, 0))
         ctk.CTkLabel(hue, text="Press the round button on your Hue Bridge, then Pair within 30 s.", font=font(15),
                      text_color=DIM, wraplength=380, justify="left").pack(anchor="w", padx=18)
-        row = ctk.CTkFrame(hue, fg_color=TILE)
+        row = mirror(ctk.CTkFrame(hue, fg_color=TILE), 2)
         row.pack(anchor="w", padx=18, pady=(10, 0))
-        self.hue_ip = entry(row, width=200, placeholder="bridge address (optional)")
+        self.hue_ip = entry(row, width=200, placeholder=t("bridge address (optional)"))
         self.hue_ip.grid(row=0, column=0)
         if (s.get("hue") or {}).get("ip"):
             self.hue_ip.insert(0, s["hue"]["ip"])
@@ -1885,9 +1942,9 @@ class App(ctk.CTk):
         self.ha_url = entry(ha, width=330)
         self.ha_url.insert(0, ha_s.get("url") or HA_URL)
         self.ha_url.pack(anchor="w", padx=18, pady=(10, 0))
-        row = ctk.CTkFrame(ha, fg_color=TILE)
+        row = mirror(ctk.CTkFrame(ha, fg_color=TILE), 2)
         row.pack(anchor="w", padx=18, pady=(8, 0))
-        self.ha_token = entry(row, width=232, placeholder="token")
+        self.ha_token = entry(row, width=232, placeholder=t("token"))
         self.ha_token.configure(show="•")
         if ha_s.get("token"):
             self.ha_token.insert(0, ha_s["token"])
@@ -1968,10 +2025,10 @@ class App(ctk.CTk):
                 self.light_notes["hue"] = ("Press the round button on the bridge first, then Pair again.", AMBER)
                 return
             except Exception as e:
-                self.light_notes["hue"] = (f"Couldn't pair: {e}", AMBER)
+                self.light_notes["hue"] = (t("Couldn't pair: {why}", why=str(e)), AMBER)
                 return
             self._lights_settings(lambda s: s.__setitem__("hue", {"ip": bridges[0], "key": k}))
-            self.light_notes["hue"] = (f"paired with the bridge at {bridges[0]}", GREEN)
+            self.light_notes["hue"] = (t("paired with the bridge at {ip}", ip=bridges[0]), GREEN)
             self.engine.find_lights()
         threading.Thread(target=run, daemon=True).start()
 
@@ -1991,7 +2048,7 @@ class App(ctk.CTk):
                 self.light_notes["ha"] = (why[:1].upper() + why[1:] + ".", AMBER)   # keeps "Home Assistant"
                 return
             self._lights_settings(lambda s: s.__setitem__("home_assistant", {"url": url, "token": token}))
-            self.light_notes["ha"] = (f"connected · {n} light{'s' if n != 1 else ''}", GREEN)
+            self.light_notes["ha"] = ("connected · 1 light" if n == 1 else t("connected · {n} lights", n=n), GREEN)
             self.engine.find_lights()
         threading.Thread(target=run, daemon=True).start()
 
@@ -2009,7 +2066,7 @@ class App(ctk.CTk):
                                   text_color=TEXT if n else DIM)
         self.lights_live.configure(
             text="looking for lights…" if e.lights_busy else
-            "lights in use" + (f" · {len(e.lights.found)} found" if e.lights and n != len(e.lights.found) else "")
+            (t("lights in use · {n} found", n=len(e.lights.found)) if n != len(e.lights.found) else "lights in use")
             if e.lights else "")
         enable(self.lights_again, not e.lights_busy)
         if not e.lights_busy:                  # while looking, the switch keeps what you asked for
@@ -2033,7 +2090,7 @@ class App(ctk.CTk):
     # ---------- help ----------
     def _help_page(self):
         page = self._new_page("help", "how to", "use", back="settings")
-        body = page.body
+        body = mirror(page.body, 3)
         steps = [
             ("1", "connect", "Put the headset on (snug, sensors on skin), turn it on, close its phone app. Pick it "
                              "in settings (once) and press Connect. Bluetooth headsets are found by themselves."),
@@ -2056,15 +2113,15 @@ class App(ctk.CTk):
         for r in range(2):
             body.grid_rowconfigure(r, weight=1, uniform="helprow")
         for i, (num, title, text) in enumerate(steps):
-            t = ctk.CTkFrame(body, fg_color=TILE, corner_radius=0)
-            t.grid(row=i // 3, column=i % 3, sticky="nsew", padx=(0, 10), pady=(0, 10))
-            t.grid_propagate(False)
+            card = ctk.CTkFrame(body, fg_color=TILE, corner_radius=0)
+            card.grid(row=i // 3, column=i % 3, sticky="nsew", padx=(0, 10), pady=(0, 10))
+            card.grid_propagate(False)
             if num:
-                ctk.CTkLabel(t, text=num, font=font(46, "light"), text_color=CYAN).pack(anchor="w", padx=18,
-                                                                                      pady=(12, 0))
-            ctk.CTkLabel(t, text=title, font=font(28, "light"), text_color=TEXT).pack(anchor="w", padx=18,
-                                                                                     pady=(0 if num else 18, 8))
-            ctk.CTkLabel(t, text=text, font=font(16), text_color=DIM, wraplength=int(330 * UI_SCALE),
+                ctk.CTkLabel(card, text=num, font=font(46, "light"), text_color=CYAN).pack(anchor="w", padx=18,
+                                                                                         pady=(12, 0))
+            ctk.CTkLabel(card, text=title, font=font(28, "light"), text_color=TEXT).pack(anchor="w", padx=18,
+                                                                                        pady=(0 if num else 18, 8))
+            ctk.CTkLabel(card, text=text, font=font(16), text_color=DIM, wraplength=int(330 * UI_SCALE),
                          justify="left").pack(anchor="w", padx=18)
 
         # ================= actions =================
@@ -2074,7 +2131,7 @@ class App(ctk.CTk):
         Windows refuses a Bluetooth scan from the window's own thread)."""
         kind = self._kind()
         self.find_btn.configure(state="disabled", text="…")
-        self.engine.say(f"Searching for a {label(kind)} for 8 s (turn it on; close its phone app)...")
+        self.engine.say(t("Searching for a {name} for 8 s (turn it on; close its phone app)...", name=label(kind)))
 
         def search():
             try:
@@ -2087,16 +2144,18 @@ class App(ctk.CTk):
     def _found(self, kind, found, error, then_connect=False):
         self.find_btn.configure(state="normal", text="Find")
         if error:
-            self.engine.say(f"Bluetooth search failed: {error}")
+            self.engine.say(t("Bluetooth search failed: {why}", why=str(error)))
         elif not found:
-            self.engine.say("None found. Is it on, unplugged from USB, and not connected to the phone app?")
+            self.engine.say(t("None found. Is it on, unplugged from USB, and not connected to the phone app?"))
         elif kind == self._kind():
             address = found[0][0]                    # the strongest signal = the closest one
             self.address.delete(0, "end")
             self.address.insert(0, address)
             self._remember()
-            more = f" ({len(found)} found, picked the closest)" if len(found) > 1 else ""
-            self.engine.say(f"Found it: {address}{more}." + ("" if then_connect else " Now press Connect."))
+            text = "Found it: {address} ({n} found, picked the closest)." if len(found) > 1 else "Found it: {address}."
+            if not then_connect:
+                text += " Now press Connect."
+            self.engine.say(t(text, address=address, n=len(found)))
             if then_connect:
                 self._toggle_connect()
 
@@ -2148,7 +2207,7 @@ class App(ctk.CTk):
             cmd = [sys.executable, str(Path(__file__).resolve().parent / "type_hands_free.py"), "--headset", self._kind()]
         self.kb_proc = subprocess.Popen(cmd)
         self.kb_opening = False
-        self.engine.say("Opening the hands-free keyboard.")
+        self.engine.say(t("Opening the hands-free keyboard."))
 
     def _kb_busy(self):
         return self.kb_proc is not None and self.kb_proc.poll() is None
@@ -2160,15 +2219,15 @@ class App(ctk.CTk):
         self.kb_proc = None
         if self.kb_took and self.engine.state == "disconnected":
             self.kb_took = False
-            self.engine.say("Keyboard closed: connecting to the headset again.")
+            self.engine.say(t("Keyboard closed: connecting to the headset again."))
             self.after(1500, self._toggle_connect)      # give the headset a moment to be free again
 
     def _idle_note(self):
         """Why we're not connected, when there's more to say than 'not connected'."""
         e = self.engine
         if self._kb_busy():
-            return "the keyboard is using the headset · " + \
-                   ("it comes back here when you close the keyboard" if self.kb_took else "close it to connect here")
+            return ("the keyboard is using the headset · it comes back here when you close the keyboard"
+                    if self.kb_took else "the keyboard is using the headset · close it to connect here")
         return ""                                  # (a failed connect shows on the brain tile: _error_note)
 
     def _error_note(self):
@@ -2188,7 +2247,7 @@ class App(ctk.CTk):
         on = bool(self.osc_switch.get())
         host, port = self.osc_host.get().strip() or DEFAULT_HOST, self.osc_port.get().strip() or str(DEFAULT_PORT)
         if not port.isdigit():
-            self.engine.say("The port must be a number, like 9000.")
+            self.engine.say(t("The port must be a number, like 9000."))
             self.osc_switch.deselect()
             return
         if not self.engine.set_osc(on, host, int(port)) and on:
@@ -2201,10 +2260,10 @@ class App(ctk.CTk):
     def _osc_test(self):
         o = self.engine.osc
         if o is None:
-            self.engine.say("Turn sending on first, then press Send a test.")
+            self.engine.say(t("Turn sending on first, then press Send a test."))
             return
         o.send("/nzeus/test", 1)
-        self.engine.say(f"Sent /nzeus/test 1 to {o.target[0]}:{o.target[1]}.")
+        self.engine.say(t("Sent /nzeus/test 1 to {target}.", target=f"{o.target[0]}:{o.target[1]}"))
 
     def _mark(self, what):
         if isinstance(self.focus_get(), tk.Entry):       # typing an "f" or "m" into a box isn't a mark
@@ -2215,6 +2274,21 @@ class App(ctk.CTk):
     def _close(self):
         self.engine.disconnect()
         self.after(300, self.destroy)
+
+    def _switch_language(self, code):
+        """The language button: remember the choice and rebuild the window in that language. The headset
+        stays connected (main() hands the same engine to the new window)."""
+        if not self.testing:
+            settings = load_settings()
+            settings["language"] = code
+            save_settings(settings)
+        self.reload_language = code
+        self.reload_headset = self._kind()      # (the new window starts on the same headset)
+        if self.mini is not None and self.mini.winfo_exists():
+            self.mini.destroy()
+        for job in self.tk.call("after", "info"):    # the old window's timers (live update...) stop with it
+            self.tk.call("after", "cancel", job)       # (Tcl's own cancel: destroy() tidies up the rest)
+        self.destroy()                          # mainloop() returns; main() opens the new window
 
     # ================= live update, 10 times a second =================
 
@@ -2238,16 +2312,16 @@ class App(ctk.CTk):
         dot = {"disconnected": DIM, "connecting": AMBER, "running": GREEN, "calibrating": AMBER}[e.state]
         self.status_dot.delete("all")
         self.status_dot.create_oval(1, 1, 11, 11, fill=dot, outline="")
-        bits = [{"disconnected": "not connected", "connecting": "connecting… (up to 20 s)", "running": "connected",
-                 "calibrating": "calibrating"}[e.state]]
+        bits = [t({"disconnected": "not connected", "connecting": "connecting… (up to 20 s)", "running": "connected",
+                   "calibrating": "calibrating"}[e.state])]
         if e.state == "disconnected":
-            bits.append(self.headset.get() + "  (change in settings)")
+            bits.append(t("{headset}  (change in settings)", headset=self.headset.get()))
         if connected:
-            bits.append(label(e.headset_name))
+            bits.append(tr(label(e.headset_name)))
         warn = battery_warning(e.battery)
         if e.battery is not None:
-            bits.append(f"battery {e.battery:.0f} %" + ("  charge it soon" if warn == "low" else
-                                                         "  charge it now" if warn == "empty" else ""))
+            bits.append(t("battery {n} %" + ("  charge it soon" if warn == "low" else
+                                             "  charge it now" if warn == "empty" else ""), n=f"{e.battery:.0f}"))
         self.status.configure(text="   ".join(bits), text_color=AMBER if warn == "low" else RED if warn else DIM)
         paused = connected and not e.gestures_enabled
         if paused != self.pause_shown:            # (a flag: "is it on screen" is also False on other pages)
@@ -2338,8 +2412,8 @@ class App(ctk.CTk):
         elif self.current == "relax":
             self._draw_relax_history(now)
             enable(self.relax_cal, e.state == "running", primary=e.relax is None)
-            self.relax_cal.configure(text=f"{'Calibrate' if e.relax is None else 'Recalibrate'} relax  "
-                                          f"{2 * RELAX_CAL_SECONDS + 5} s")
+            self.relax_cal.configure(text=t(("Calibrate" if e.relax is None else "Recalibrate") + " relax  {s} s",
+                                            s=2 * RELAX_CAL_SECONDS + 5))
             self.relax_bar.delete("all")
             if e.state == "calibrating" and e.cal_what == "relax":
                 done = min(1.0, (now - e.cal_start) / e.cal_total)
@@ -2351,43 +2425,49 @@ class App(ctk.CTk):
                                                 outline="")
                 tip = "" if e.relax_rise >= 1.2 else "  (small: check the band sits snugly behind your ears)"
                 if e.relax_failed is not None:            # a new try failed: say so, the earlier one is in use
-                    self.relax_text.configure(text=f"The last calibration didn't work ({e.relax_failed:.1f}×), so "
-                                                   f"your earlier one is still in use. Check the band sits snugly "
-                                                   f"behind your ears and try again.", text_color=AMBER)
+                    self.relax_text.configure(text=t("The last calibration didn't work ({x}×), so your earlier one is "
+                                                     "still in use. Check the band sits snugly behind your ears and "
+                                                     "try again.", x=f"{e.relax_failed:.1f}"), text_color=AMBER)
                 else:
-                    self.relax_text.configure(text=f"your alpha rises {e.relax_rise:.1f}× with eyes closed{tip}",
-                                              text_color=DIM)
+                    self.relax_text.configure(text=t("your alpha rises {x}× with eyes closed" + tip,
+                                                     x=f"{e.relax_rise:.1f}"), text_color=DIM)
             elif e.relax_failed is not None and e.state != "calibrating":
                 self.relax_big.configure(text="--", text_color=TEXT)
-                self.relax_text.configure(text=f"That calibration didn't work: your alpha didn't rise with eyes "
-                                               f"closed ({e.relax_failed:.1f}×). Check the band sits snugly behind "
-                                               f"your ears and press Calibrate again.", text_color=AMBER)
+                self.relax_text.configure(text=t("That calibration didn't work: your alpha didn't rise with eyes "
+                                                 "closed ({x}×). Check the band sits snugly behind your ears and "
+                                                 "press Calibrate again.", x=f"{e.relax_failed:.1f}"), text_color=AMBER)
             else:
                 self.relax_big.configure(text="--", text_color=TEXT)
                 self.relax_text.configure(text_color=DIM)
-                self.relax_text.configure(text=f"calibrating… follow the bar at the top · {max(0, e.cal_total - (now - e.cal_start)):.0f} s left in all" if e.state == "calibrating"
-                                          else "press Calibrate to start" if connected else "connect the headset first")
+                left_s = f"{max(0, e.cal_total - (now - e.cal_start)):.0f}" if e.state == "calibrating" else ""
+                self.relax_text.configure(
+                    text=t("calibrating… follow the bar at the top · {n} s left in all", n=left_s)
+                    if e.state == "calibrating" else "press Calibrate to start" if connected else
+                    "connect the headset first")
         elif self.current == "send":
             o = e.osc
             self.osc_big.configure(text=str(e.osc_rate) if o else "off", text_color=TEXT if o else DIM)
             self.osc_live.configure(
-                text=(f"messages a second · {o.sent} sent" + (f" · {o.errors} failed" if o.errors else ""))
-                if o else "turn sending on to stream", text_color=DIM)
+                text=(t("messages a second · {n} sent · {f} failed", n=o.sent, f=o.errors) if o.errors else
+                      t("messages a second · {n} sent", n=o.sent)) if o else "turn sending on to stream",
+                text_color=DIM)
         elif self.current == "settings":
+            state = {"running": "connected", "calibrating": "connected", "connecting": "connecting…"}.get(
+                e.state, "not connected")
             self.s_headset.value.configure(
-                text={"running": "connected", "calibrating": "connected", "connecting": "connecting…"}.get(
-                    e.state, "not connected") + (f" · {e.battery:.0f}%" if e.battery is not None else ""),
+                text=t("{state} · {n}%", state=state, n=f"{e.battery:.0f}") if e.battery is not None else state,
                 text_color=TEXT if connected else DIM)
             self.s_start.value.configure(text="on" if self.auto_connect.get() else "off",
                                          text_color=TEXT if self.auto_connect.get() else DIM)
             n = e.lights.count if e.lights else 0
-            self.t_lights.show(("on" if e.drive_lights else "off") + (f" · {n} light{'s' if n != 1 else ''}"
-                                                                      if n else ""),
+            on_off = "on" if e.drive_lights else "off"
+            self.t_lights.show(t(on_off + (" · {n} light" if n == 1 else " · {n} lights"), n=n) if n else on_off,
                                "any brand: Govee, WiZ, LIFX, Hue, Home Assistant")
             self.t_lights.value.configure(text_color=TEXT if e.drive_lights else DIM)
         elif self.current == "lights":
             self._show_lights()
-            self.t_send.show(f"on · {e.osc.target[1]}" if e.osc else "off", "OSC to TouchDesigner, Unity, Max…")
+            self.t_send.show(t("on · {port}", port=e.osc.target[1]) if e.osc else "off",
+                             "OSC to TouchDesigner, Unity, Max…")
             self.t_send.value.configure(text_color=TEXT if e.osc else DIM)
         elif self.current == "heart":
             self._draw_pulse(connected)
@@ -2472,11 +2552,12 @@ class App(ctk.CTk):
             left_s = max(0, e.cal_total - (time.time() - e.cal_start)) if step == "relax" else 0
             self.jaw_cal.configure(
                 state="disabled", fg_color=GREEN if step == "done" else AMBER, text_color_disabled=BG,
-                text={"relax": f"Relax your face and jaw  {left_s:.0f} s", "bite": "Now bite down once",
+                text={"relax": t("Relax your face and jaw  {s} s", s=f"{left_s:.0f}"), "bite": "Now bite down once",
                       "done": "Calibrated ✓"}[step])
         else:
             enable(self.jaw_cal, e.state == "running", primary=e.jaw is None)
-            self.jaw_cal.configure(text=f"{'Calibrate' if e.jaw is None else 'Recalibrate'} bite  {JAW_CAL_SECONDS} s")
+            self.jaw_cal.configure(text=t(("Calibrate" if e.jaw is None else "Recalibrate") + " bite  {s} s",
+                                          s=JAW_CAL_SECONDS))
         # bite meter: the line is the click threshold; the bar is full at 3x it
         c = self.bite_canvas
         c.delete("all")
@@ -2490,8 +2571,8 @@ class App(ctk.CTk):
             c.create_rectangle(0, 0, w * frac, 26, fill=RED if e.biting else CYAN, outline="")
             c.create_line(w / 3, 0, w / 3, 26, fill=TEXT, width=2)
             self.bite_text.configure(text="bite until the bar crosses the white line" if step == "bite" else
-                                     f"bite {e.strength:.1f}× resting · a bite crosses the white line · "
-                                     f"{e.clicks} double bites")
+                                     t("bite {x}× resting · a bite crosses the white line · {n} double bites",
+                                       x=f"{e.strength:.1f}", n=e.clicks))
         else:
             self.bite_text.configure(text="calibrate to start" if connected else "connect the headset first")
         # head dot
@@ -2515,9 +2596,9 @@ class App(ctk.CTk):
             if name in self.gest_pics and self.gest_pics[name][1] != (want != "off"):
                 self.gest_pics[name][0].configure(image=self._gesture_picture(name, want != "off"))
                 self.gest_pics[name] = (self.gest_pics[name][0], want != "off")
-            t = e.board.last.get(name)
-            fresh = bool(t) and now - t < 3 and e.board.specs.get(name, "none") != "none"
-            last.configure(text=ago(t), text_color=CYAN if fresh else DIM)
+            when = e.board.last.get(name)
+            fresh = bool(when) and now - when < 3 and e.board.specs.get(name, "none") != "none"
+            last.configure(text=ago(when), text_color=CYAN if fresh else DIM)
             title.configure(text_color=CYAN if fresh else TEXT)
 
 
@@ -2550,7 +2631,9 @@ def main():
     ap.add_argument("--headset", default=load_settings().get("headset", "muse-athena"), choices=list(HEADSETS))
     ap.add_argument("--screenshot", help=argparse.SUPPRESS)          # for automatic visual checks
     ap.add_argument("--demo", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--lang", choices=list(LANGUAGES), help=argparse.SUPPRESS)     # (tests: without saving it)
     args = ap.parse_args()
+    set_language(args.lang or load_settings().get("language", "en"))
     testing = bool(args.demo or args.screenshot)
     gestures_file = None
     if testing:                              # a throwaway gestures file: tests never touch yours
@@ -2564,6 +2647,21 @@ def main():
         import app_selftest
         app_selftest.drive(app, args.screenshot)
     app.mainloop()
+    reopen(app, gestures_file, testing)
+
+
+def reopen(app, gestures_file=None, testing=False, ready=None):
+    """The language button closes the window to rebuild it: open it again in the new language with the same
+    engine (the headset stays connected), as often as it's pressed. ready(app): called on each new window
+    (tests drive it)."""
+    while app.reload_language:
+        set_language(app.reload_language)
+        app = App(app.reload_headset, gestures_file=gestures_file, testing=testing, engine=app.engine,
+                  kb_proc=app.kb_proc)
+        if ready:
+            ready(app)
+        app.mainloop()
+    return app
 
 
 if __name__ == "__main__":

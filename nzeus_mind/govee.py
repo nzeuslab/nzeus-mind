@@ -21,6 +21,8 @@ import socket
 import time
 from pathlib import Path
 
+from nzeus_mind.lang import t
+
 LIGHTS_FILE = Path(__file__).resolve().parent.parent / "govee_lights.local.json"
 PLUGIN_BIN = Path(os.environ.get("APPDATA", "")) / "Elgato/StreamDeck/Plugins/com.nzeus.monitor.sdPlugin/bin"
 SCAN_ADDR = ("239.255.255.250", 4001)   # Govee LAN API: lights listen here for "scan"
@@ -93,7 +95,7 @@ class GoveeLights:
         if self.ips is None:
             self.ips = scan()
         if not self.ips:
-            raise RuntimeError("no Govee lights found (turn on LAN Control in the Govee Home app)")
+            raise RuntimeError(t("no Govee lights found (turn on LAN Control in the Govee Home app)"))
         self.on = None           # last known state, used if the lights don't answer
         self.local_ip = self._local_ip()
 

@@ -9,6 +9,8 @@ import json
 import urllib.error
 import urllib.request
 
+from nzeus_mind.lang import t
+
 DEFAULT_URL = "http://homeassistant.local:8123"
 
 
@@ -38,10 +40,10 @@ class HomeAssistantLights:
         try:
             states = ha._lights()
         except urllib.error.HTTPError as e:
-            raise RuntimeError("Home Assistant said the token is wrong" if e.code == 401 else
-                               f"Home Assistant answered with error {e.code}") from None
+            raise RuntimeError(t("Home Assistant said the token is wrong") if e.code == 401 else
+                               t("Home Assistant answered with error {code}", code=e.code)) from None
         except (OSError, ValueError):
-            raise RuntimeError(f"couldn't reach Home Assistant at {url}") from None
+            raise RuntimeError(t("couldn't reach Home Assistant at {url}", url=url)) from None
         for s in states:
             name = s.get("attributes", {}).get("friendly_name") or s["entity_id"]
             ha.ids[name if name not in ha.ids else s["entity_id"]] = s["entity_id"]

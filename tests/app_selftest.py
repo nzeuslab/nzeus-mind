@@ -14,6 +14,7 @@ from PIL import ImageGrab
 import nzeus_mind.engine as engine_module
 import nzeus_mind_app as appmod
 from nzeus_mind.custom_gestures import Combo
+from nzeus_mind.lang import t           # texts the engine writes are in the app's language (--lang ar)
 
 
 def grab_window(app, path, corner=(20, 20)):
@@ -99,7 +100,7 @@ def drive(app, folder):
         ("esc cancels",   lambda: True,                              lambda: app._back()),
         ("cancelled",     lambda: e.state == "running" and e.jaw is None and app.current == "gestures", lambda: None),
         ("cal jaw",       lambda: True,                              lambda: app.jaw_cal.invoke()),
-        ("calibrating",   lambda: e.state == "calibrating" and "Relax your face" in app.jaw_cal.cget("text"),
+        ("calibrating",   lambda: e.state == "calibrating" and t("Relax your face and jaw") in app.jaw_cal.cget("text"),
                                                                      lambda: shot("gestures_calibrating")),
         # after the relax part: amber "bite once" on the banner AND the button (owner 2026-11-28)
         ("bite asked",    lambda: e.state == "running" and e.jaw and app.banner_look is not None
@@ -136,11 +137,14 @@ def drive(app, folder):
         ("combo shot",    lambda: "does nothing yet" in app.combo_msg.cget("text"), lambda: shot("combo")),
         ("relax",         lambda: True,                              lambda: app.show("relax")),
         ("cal relax",     lambda: True,                              lambda: app.relax_cal.invoke()),
-        ("relax eyes",    lambda: "CLOSED" in e.instruction,         lambda: shot("relax_calibrating")),
+        ("relax eyes",    lambda: e.instruction.startswith(t("Eyes CLOSED, relax (2 beeps = open)")),
+                                                                     lambda: shot("relax_calibrating")),
         ("relax ready",   lambda: e.state == "running" and e.relax_score is not None and len(app.relax_hist) >= 8, lambda: shot("relax")),
         # a failed new try (as a real headset would report it): the page says so in amber
         ("relax failed",  lambda: True,                              lambda: setattr(e, "relax_failed", 0.8)),
-        ("failed said",   lambda: "didn't work" in app.relax_text.cget("text"), lambda: shot("relax_failed_retry")),
+        ("failed said",   lambda: t("The last calibration didn't work ({x}×), so your earlier one is still in use. "
+                                    "Check the band sits snugly behind your ears and try again.", x="").split("(")[0]
+                                  in app.relax_text.cget("text"), lambda: shot("relax_failed_retry")),
         ("failed clear",  lambda: True,                              lambda: setattr(e, "relax_failed", None)),
         ("heart",         lambda: True,                              lambda: app.show("heart")),
         ("heart shot",    lambda: True,                              lambda: shot("heart")),

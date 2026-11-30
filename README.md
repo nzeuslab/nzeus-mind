@@ -171,6 +171,12 @@ Stand-alone versions: `jaw_switch.py`, `relax_light.py`, `stress_test.py` (try t
 
 **Signal test** (`signal_test.py`): a guided, screen-recordable test of every signal for hands-free typing: bite (left/right side), double blink, glance left/right, eyebrows, head tilt and nod, eyes-closed alpha. Scores afterwards which ones are reliable. `--analyse <session folder>` re-scores an old one.
 
+## English and Arabic
+
+The whole app runs in English or Arabic: the button at the top of the first screen switches (it shows the other language's name, **العربية** or **English**). The window rebuilds in that language at once, right to left in Arabic, and the headset stays connected. The choice is remembered.
+
+The Arabic texts live in `nzeus_mind/lang.py` (one table, English → Arabic); `nzeus_mind/rtl.py` makes the window read right to left. A text missing from the table just shows in English. The hands-free keyboard has its own EN / عربي key.
+
 ## Smart lights (optional)
 
 A gesture (or your relax level) can drive your lights over your home network. **Settings > lights** lists every light it found; untick one to leave it alone.
@@ -210,7 +216,8 @@ Check what it can reach: `.\.venv\Scripts\python.exe -m nzeus_mind.lights`. With
 | `tests/test_new_features.py` | Brain bands, heart rate, head gestures, OSC, custom actions, combos; plus (if you have recordings) gestures and taught gestures replayed from a real signal test, and heart rate on real sessions |
 | `tests/test_lights.py` | Smart lights with pretend WiZ, LIFX, Hue and Home Assistant lights on this PC: finding, pairing, on/off, colour, unticked lights |
 | `tests/test_keyboard_lang.py` | Arabic + English keyboard: every key reachable, language switch, capitals, suggestions |
-| `nzeus_mind_app.py --headset fake --screenshot <folder>` | Drives the app by itself and saves screenshots |
+| `tests/test_language_switch.py` | The language button: English → Arabic → English while connected; same connection, settings untouched |
+| `nzeus_mind_app.py --headset fake --screenshot <folder>` | Drives the app by itself and saves screenshots (add `--lang ar` for Arabic) |
 
 ## Scripts (Muse S Athena USB research)
 

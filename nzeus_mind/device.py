@@ -21,6 +21,7 @@ from pathlib import Path
 import numpy as np
 from brainflow.board_shim import BoardIds, BoardShim, BrainFlowInputParams, BrainFlowPresets
 
+from nzeus_mind.lang import t
 from nzeus_mind.paths import load_settings
 
 # Every headset the app offers: short name -> (name on screen, BrainFlow board, how it connects).
@@ -152,13 +153,15 @@ class Headset:
             params.mac_address = address.lower()
         elif how == "port":
             if not address:
-                raise ValueError(f"{label(kind)} needs its dongle's COM port (like COM3): see Device Manager > Ports")
+                raise ValueError(t("{name} needs its dongle's COM port (like COM3): see Device Manager > Ports",
+                                   name=label(kind)))
             params.serial_port = address.upper()
         elif how == "serial":
             if not address and kind in ADDRESS_NEEDED:
-                raise ValueError(f"{label(kind)} needs its device ID in the address box")
+                raise ValueError(t("{name} needs its device ID in the address box", name=label(kind)))
         if how == "mac" and not address and kind in ADDRESS_NEEDED:
-            raise ValueError(f"{label(kind)} needs its Bluetooth address: press Find (headset on) or type it in")
+            raise ValueError(t("{name} needs its Bluetooth address: press Find (headset on) or type it in",
+                               name=label(kind)))
             params.serial_number = address
         params.timeout = 20                  # seconds to wait while connecting
         self.address = address

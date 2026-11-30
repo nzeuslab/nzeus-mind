@@ -27,6 +27,7 @@ from nzeus_mind.gesture_board import GestureBoard
 from nzeus_mind.gestures import EyesClosed, HeadGestures
 from nzeus_mind.heart import HeartRate
 from nzeus_mind.jaw import JawDetector
+from nzeus_mind.lang import t
 from nzeus_mind.osc import OscSender
 from nzeus_mind.recorder import SessionRecorder
 from nzeus_mind.relax import RelaxMeter, WINDOW as RELAX_WINDOW
@@ -160,7 +161,7 @@ class Engine:
             Path(self.calibration_file).parent.mkdir(parents=True, exist_ok=True)
             Path(self.calibration_file).write_text(json.dumps(data, indent=1), encoding="utf-8")
         except OSError as e:
-            self.say(f"Couldn't save the calibration: {e}")
+            self.say(t("Couldn't save the calibration: {why}", why=str(e)))
 
     def set_action(self, spec):
         """What a double bite does (older name, kept for scripts)."""
@@ -179,9 +180,9 @@ class Engine:
             try:
                 self.lights = SmartLights(load_settings().get("lights", {}))
                 n = len(self.lights.found)
-                self.say(f"Found {n} light{'s' if n != 1 else ''}." if n else "No lights found.")
+                self.say(t("Found 1 light.") if n == 1 else t("Found {n} lights.", n=n) if n else t("No lights found."))
                 for brand, why in self.lights.problems.items():
-                    self.say(f"{brand}: {why}")
+                    self.say(t("{brand}: {why}", brand=brand, why=why))
                 if then_drive:
                     self.drive_lights = self.lights.count > 0
             finally:
@@ -209,10 +210,10 @@ class Engine:
         try:
             self.board.set_action(gesture, spec)
             act = self.board.action(gesture)
-            self.say(f"{self.board.label(gesture)} will now: {describe(spec)}")
+            self.say(t("{g} will now: {what}", g=self.board.label(gesture), what=describe(spec)))
             return True
         except Exception as e:
-            self.say(f"Can't use that: {e}")
+            self.say(t("Can't use that: {why}", why=str(e)))
             return False
 
     def moves_since(self, t):
@@ -227,9 +228,9 @@ class Engine:
         if on:
             try:
                 self.osc = OscSender(host, int(port))
-                self.say(f"Sending live signals to {host}:{port} over OSC (/nzeus/...).")
+                self.say(t("Sending live signals to {target} over OSC (/nzeus/...).", target=f"{host}:{port}"))
             except Exception as e:
-                self.say(f"Can't send to {host}:{port}: {e}")
+                self.say(t("Can't send to {target}: {why}", target=f"{host}:{port}", why=str(e)))
         return self.osc is not None
 
     def calibrate_jaw(self):
@@ -253,17 +254,20 @@ class Engine:
         """User feedback: 'false_click' or 'missed'."""
         if self._rec:
             self._rec.event(label, "user button")
-        self.say("Noted: that click was a mistake." if label == "false_click" else "Noted: a double bite was missed.")
+        self.say(t("Noted: that click was a mistake.") if label == "false_click" else
+                 t("Noted: a double bite was missed."))
 
     # ---------- background thread ----------
 
     def _run(self, headset, address=""):
         try:
-            self.say(f"Connecting to {device_label(headset)}" + (f" ({address})" if address else "") + " ...")
+            self.say(t("Connecting to {name} ({address}) ..." if address else "Connecting to {name} ...",
+                       name=device_label(headset), address=address))
             hs = Headset(headset, address=address or None)
             hs.connect()
             self._hs = hs
-            self.say(f"Sensors: {', '.join(hs.eeg_names)}" + ("" if hs.has_motion else "  (no motion sensor)"))
+            self.say(t("Sensors: {names}" + ("" if hs.has_motion else "  (no motion sensor)"),
+                       names=", ".join(hs.eeg_names)))
             self._jaw_ch = pick_two(hs, JAW_SENSORS)
             self._relax_ch = pick_two(hs, RELAX_SENSORS)
             self.view_names = hs.pick_channels(VIEW_SENSORS) or hs.eeg_names[:4]
@@ -289,21 +293,21 @@ class Engine:
                 relax.score = None
                 self.relax = relax
             self.state = "running"
-            self.say(f"Connected. Recording to {self._rec.folder.name}")
+            self.say(t("Connected. Recording to {folder}", folder=self._rec.folder.name))
             if self.jaw or self.relax:
-                self.say("Kept your calibration from earlier (recalibrate any time).")
+                self.say(t("Kept your calibration from earlier (recalibrate any time)."))
             else:
-                self.say("Next: calibrate the bite (gestures page) and relax (click relax on the brain tile).")
+                self.say(t("Next: calibrate the bite (gestures page) and relax (click relax on the brain tile)."))
             self._loop()
         except Exception as e:
-            self.say(f"Connection problem: {e}")
+            self.say(t("Connection problem: {why}", why=str(e)))
             self.last_error = ("lost" if self.state == "running" else "failed", str(e))
         finally:
             if self._hs:
                 self._hs.close()
             if self._rec:
                 self._rec.close()
-                self.say("Session saved.")
+                self.say(t("Session saved."))
             self._hs = self._rec = None
             if self.jaw or self.relax:
                 self._kept[headset] = (self.jaw, self.relax)
@@ -314,7 +318,7 @@ class Engine:
             self.head = (0.0, 0.0)
             self.state = "disconnected"
             self.instruction = ""
-            self.say("Disconnected.")
+            self.say(t("Disconnected."))
 
     def _read(self):
         """Read new headset data, save it, update the battery (and warn once when it gets low)."""
@@ -326,9 +330,10 @@ class Engine:
         if warn and warn != self._battery_warned:
             self._battery_warned = warn
             if warn == "low":
-                self.say(f"Battery low ({self.battery:.0f} %): charge the headset soon.")
+                self.say(t("Battery low ({n} %): charge the headset soon.", n=f"{self.battery:.0f}"))
             else:
-                self.say(f"Battery almost empty ({self.battery:.0f} %): it will switch off any minute. Charge it now.")
+                self.say(t("Battery almost empty ({n} %): it will switch off any minute. Charge it now.",
+                           n=f"{self.battery:.0f}"))
             winsound.Beep(660, 150)
 
     def _wait(self, seconds, collect=None, channels=None, length=1.0, every=TICK):
@@ -339,13 +344,13 @@ class Engine:
             self._read()
             if collect is not None:
                 out.append(self._hs.latest_eeg(channels, length))
-            self.instruction = self.instruction.split(" - ")[0] + f" - {int(end - time.time()) + 1} s"
+            self.instruction = self.instruction.split(" - ")[0] + " - " + t("{s} s", s=int(end - time.time()) + 1)
         return out
 
     def _calibrate_jaw(self):
         self.cal_what, self.cal_start, self.cal_total = "jaw", time.time(), JAW_CAL_SECONDS
         self.state = "calibrating"
-        self.instruction = "Relax your face and jaw"
+        self.instruction = t("Relax your face and jaw")
         self._cancel.clear()
         self._rec.event("jaw_cal_start")
         rest = self._wait(JAW_CAL_SECONDS, collect=True, channels=self._jaw_ch, length=1.0)
@@ -360,14 +365,14 @@ class Engine:
         # step 2: one test bite, so you SEE it work (the loop below watches for it)
         self.bite_ok_at = self.bite_missed_at = 0.0
         self.bite_check_until = time.time() + BITE_CHECK_S
-        self.say("Now bite down once to test it.")
+        self.say(t("Now bite down once to test it."))
         winsound.Beep(1000, 120)
 
     def _calibrate_relax(self):
         self.cal_what, self.cal_start = "relax", time.time()
         self.cal_total = RELAX_WINDOW + 2 * RELAX_CAL_SECONDS + 1
         self.state = "calibrating"
-        self.instruction = "Eyes OPEN, look at one spot"
+        self.instruction = t("Eyes OPEN, look at one spot")
         self._cancel.clear()
         self._wait(RELAX_WINDOW)                       # make sure a full window exists
         self._rec.event("relax_cal_open")
@@ -376,7 +381,7 @@ class Engine:
         if self._halted():
             self._cancelled("relax")
             return
-        self.instruction = "Eyes CLOSED, relax (2 beeps = open)"
+        self.instruction = t("Eyes CLOSED, relax (2 beeps = open)")
         winsound.Beep(800, 300)
         self._wait(1.0)
         self._rec.event("relax_cal_closed")
@@ -394,18 +399,20 @@ class Engine:
         if rise < MIN_RELAX_RISE and self.headset_name != "fake":
             # alpha didn't rise with eyes closed: the level would mean nothing. Keep the earlier calibration.
             self.relax_failed = rise
-            self.say(f"Relax calibration didn't work: your alpha didn't rise with eyes closed ({rise:.1f}×). "
-                     "Check the band sits snugly behind your ears, keep your eyes closed until the two beeps, "
-                     "and try again." + (" Your earlier calibration is still in use." if self.relax else ""))
+            self.say(t("Relax calibration didn't work: your alpha didn't rise with eyes closed ({x}×). "
+                       "Check the band sits snugly behind your ears, keep your eyes closed until the two beeps, "
+                       "and try again.", x=f"{rise:.1f}") +
+                     (" " + t("Your earlier calibration is still in use.") if self.relax else ""))
             return
         self.relax_failed = None
         self.relax_rise = rise
         self.relax = meter
         if rise < MIN_RELAX_RISE:
-            self.say("Simulated headset: its made-up signal can't close its eyes, so this calibration is kept "
-                     "anyway for trying the app.")
+            self.say(t("Simulated headset: its made-up signal can't close its eyes, so this calibration is kept "
+                       "anyway for trying the app."))
         tip = "" if self.relax_rise >= 1.2 else " (small - check the band sits snugly behind your ears)"
-        self.say(f"Relax meter ready: your alpha rises {self.relax_rise:.1f}× with eyes closed{tip}.")
+        self.say(t("Relax meter ready: your alpha rises {x}× with eyes closed" + tip + ".",
+                   x=f"{self.relax_rise:.1f}"))
         self._save_calibration(self.headset_name)
 
     def _cancelled(self, what):
@@ -414,8 +421,8 @@ class Engine:
             return                                     # disconnecting: nothing to say
         self._rec.event(f"{what}_cal_cancelled")
         kept = self.jaw if what == "jaw" else self.relax
-        self.say(f"{'Bite' if what == 'jaw' else 'Relax'} calibration cancelled" +
-                 ("; the earlier one is still in use." if kept else "."))
+        self.say(t(("Bite" if what == "jaw" else "Relax") + " calibration cancelled" +
+                   ("; the earlier one is still in use." if kept else ".")))
 
     def _loop(self):
         last_relax = last_light = last_brain = last_heart = last_osc = 0.0
@@ -443,7 +450,7 @@ class Engine:
                 if checking and self.biting:                        # the test bite: calibrated
                     self.bite_check_until, self.bite_ok_at = 0.0, now
                     self._rec.event("jaw_check_ok", f"strength={self.strength:.2f}")
-                    self.say("Bite calibrated.")
+                    self.say(t("Bite calibrated."))
                     threading.Thread(target=winsound.Beep, args=(1500, 150), daemon=True).start()
                 if "double" in events and now - self.bite_ok_at < 3:
                     events = [e for e in events if e != "double"]  # (biting twice to test isn't a gesture)
@@ -456,7 +463,7 @@ class Engine:
             if self.bite_check_until and now > self.bite_check_until:   # no test bite came
                 self.bite_check_until, self.bite_missed_at = 0.0, now
                 self._rec.event("jaw_check_missed")
-                self.say("No bite seen. Bite a bit harder, or calibrate again.")
+                self.say(t("No bite seen. Bite a bit harder, or calibrate again."))
 
             motion = self._hs.motion(self._new) if self.has_motion else None
             if self._gestures:
@@ -536,7 +543,7 @@ class Engine:
             if not self.teaching:
                 self.fired.append((now, self.board.label(n), self._what_it_does(n, act), self._app_in_front(n)))
             if act:
-                threading.Thread(target=self._do_action, args=(act, self.board.label(n) + " →"),
+                threading.Thread(target=self._do_action, args=(act, self.board.label(n)),
                                  daemon=True).start()
 
     def pause_gesture(self):
@@ -554,8 +561,9 @@ class Engine:
             self._rec.event("action", "gestures on" if on else "gestures paused")
         self.fired.append((now, self.board.label(name), "resumed gestures" if on else "paused gestures", ""))
         threading.Thread(target=self._chime, args=(on,), daemon=True).start()
-        self.say(f"{self.board.label(name)} → " + ("gestures on." if on else
-                 "gestures paused: only this gesture works until you do it again."))
+        self.say(t("{g} → gestures on." if on else
+                   "{g} → gestures paused: only this gesture works until you do it again.",
+                   g=self.board.label(name)))
 
     def _chime(self, on):
         for hz in ((520, 880) if on else (880, 520)):
@@ -598,7 +606,7 @@ class Engine:
         self.last_action = result
         if self._rec:
             self._rec.event("action", result)
-        self.say(f"{what} {result}")
+        self.say(t("{g} → {result}", g=what, result=result))      # "nod → play-pause"
         winsound.Beep(1200, 100)
 
 

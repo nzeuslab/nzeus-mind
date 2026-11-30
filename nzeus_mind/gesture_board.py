@@ -11,6 +11,7 @@ import json
 
 from nzeus_mind.actions import describe, make_action
 from nzeus_mind.custom_gestures import Combo, TaughtGesture
+from nzeus_mind.lang import t
 from nzeus_mind.paths import GESTURES_FILE
 
 # name, what it's called on screen, how to do it
@@ -43,7 +44,8 @@ class GestureBoard:
         for n, g in self.taught.items():
             out.append((n, n, g.hint or "taught by you", "taught", describe(self.specs.get(n))))
         for n, c in self.combos.items():
-            out.append((n, n, f"{self.label(c.first)}, then {self.label(c.second)} within {c.within:g} s",
+            out.append((n, n, t("{a}, then {b} within {s} s", a=self.label(c.first), b=self.label(c.second),
+                                s=f"{c.within:g}"),
                         "combo", describe(self.specs.get(n))))
         return out
 
