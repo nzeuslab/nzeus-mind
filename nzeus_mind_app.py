@@ -1801,6 +1801,16 @@ class App(ctk.CTk):
         self.kb_note.pack(anchor="w", pady=(16, 0))
         self.keyboard_btn = button(left, "Open the keyboard", self._open_keyboard, primary=True, width=240, height=50)
         self.keyboard_btn.pack(anchor="w", pady=(18, 0))
+        # eyes mode: for someone who can only blink (the keyboard scans by itself; a double blink picks)
+        self.kb_eyes = ctk.CTkSwitch(left, text="Eyes only: blink twice to pick", font=font(16),
+                                     progress_color=CYAN, command=self._toggle_kb_eyes,
+                                     switch_width=52, switch_height=26)
+        self.kb_eyes.pack(anchor="w", pady=(24, 0))
+        switch_ready(self.kb_eyes)
+        if load_settings().get("keyboard_control") == "eyes":
+            self.kb_eyes.select()
+        ctk.CTkLabel(left, text="The highlight moves by itself. No head or jaw needed.", font=font(15),
+                     text_color=DIM, wraplength=430, justify="left").pack(anchor="w", pady=(6, 0))
         # how you use it, as cards with the figures
         self.kb_cards = tk.Canvas(body, bg=BG, highlightthickness=0)
         self.kb_cards.grid(row=0, column=1, sticky="nsew")
@@ -2203,9 +2213,18 @@ class App(ctk.CTk):
             cmd = [sys.executable, "--keyboard", "--headset", self._kind()]
         else:
             cmd = [sys.executable, str(Path(__file__).resolve().parent / "type_hands_free.py"), "--headset", self._kind()]
+        if self.kb_eyes.get():
+            cmd += ["--control", "eyes"]
         self.kb_proc = subprocess.Popen(cmd)
         self.kb_opening = False
         self.engine.say(t("Opening the hands-free keyboard."))
+
+    def _toggle_kb_eyes(self):
+        """Remember how the keyboard is controlled: head and jaw, or eyes only."""
+        if not self.testing:
+            settings = load_settings()
+            settings["keyboard_control"] = "eyes" if self.kb_eyes.get() else "head"
+            save_settings(settings)
 
     def _kb_busy(self):
         return self.kb_proc is not None and self.kb_proc.poll() is None

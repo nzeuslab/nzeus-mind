@@ -368,6 +368,8 @@ AR = {
     "It types into the app in front: click into your chat or document first.":
         "تكتب في التطبيق الظاهر أمامك: انقر أولًا داخل المحادثة أو المستند.",
     "Open the keyboard": "فتح لوحة المفاتيح",
+    "Eyes only: blink twice to pick": "بالعينين فقط: ارمش مرتين للاختيار",
+    "The highlight moves by itself. No head or jaw needed.": "يتحرك التحديد تلقائيًا، دون حاجة إلى الرأس أو الفك.",
     "Opening…": "جارٍ الفتح…",
     "Keyboard open": "لوحة المفاتيح مفتوحة",
     "Bite its close key twice (or press Esc) to come back here.":

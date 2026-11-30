@@ -21,6 +21,7 @@ From the project root:
 
     .\.venv\Scripts\python.exe tests\test_release_regressions.py
     .\.venv\Scripts\python.exe tests\test_keyboard_lang.py
+    .\.venv\Scripts\python.exe tests\test_eye_typing.py
     .\.venv\Scripts\python.exe tests\test_language_switch.py
     .\.venv\Scripts\python.exe tests\test_lights.py
     .\.venv\Scripts\python.exe tests\test_signal_analysis.py
@@ -31,6 +32,8 @@ From the project root:
 Add --lang ar for Arabic screenshots. The screenshot run needs a visible Windows desktop.
 
 The jaw and relax replay tests accept an optional path to a wear-test session you record yourself. They skip without a path. Keep recordings private when reporting a bug.
+
+`tests\replay_blinks.py` replays your own recorded sessions through the blink detector (eyes-only typing): how many cued double blinks it catches in a signal test, and how many fire by accident in other sessions.
 
 The app runs the keyboard in a separate process while it owns the headset. The GUI reads updates from the background engine. See [lang.py](../nzeus_mind/lang.py) and [rtl.py](../nzeus_mind/rtl.py) for the main UI translations and layout.
 

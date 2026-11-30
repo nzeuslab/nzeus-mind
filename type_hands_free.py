@@ -13,6 +13,13 @@ NZEUS Mind - HANDS-FREE KEYBOARD. Type Arabic or English with your head and jaw,
 
 Uses the live rules from signal_test.py (tuned on your signal test, 2026-11-26).
 
+EYES MODE (--control eyes): for someone who can only blink. No head, no jaw:
+    the highlight walks by itself: first row by row, then key by key inside the row you picked
+    BLINK TWICE             -> pick the lit row, then the lit key (a suggestion = the whole word)
+    wrong key               -> pick DELETE in the bottom row;  SEND and CLOSE ask for a second double blink
+A headband can't see WHERE you look, only that you blinked, so the keyboard does the moving (nzeus_mind/eyes.py).
+--scan 1.6 makes it slower and easier.
+
 TYPES INTO ANY APP (the default): click the app you want to type in (WhatsApp, Word, a browser...) and
 every key you bite is typed there, like an on-screen keyboard. The keyboard window stays on top but never
 takes the focus. SEND presses Enter (sends the message in chat apps).
@@ -40,7 +47,9 @@ import numpy as np
 
 import signal_test as st
 from nzeus_mind.device import battery_warning
-from nzeus_mind.keyboard import CENTER, CLOSE, DELETE, LANG, SEND, SPACE, Keyboard, has_arabic, word_lang
+from nzeus_mind.eyes import EAR_SENSORS, EYE_SENSORS, SCAN_S, BlinkDetector, Scanner
+from nzeus_mind.keyboard import (CENTER, CLOSE, DELETE, LANG, LAYOUTS, SEND, SPACE, Keyboard, has_arabic,
+                                 word_lang)
 from nzeus_mind.paths import load_settings, save_settings
 
 from nzeus_mind.paths import RECORDINGS  # noqa: E402  (project folder, or Documents\NZEUS Mind in the .exe)
@@ -88,7 +97,12 @@ WORDS = {
            "input_failed": "input failed · reopen the keyboard",
            "connecting": "connecting the headband…", "connecting2": "switch it on if it's off",
            "no_connect": "couldn't connect", "no_connect2": "Is the headband on and charged?",
-           "no_motion": "this headset has no motion sensor"},
+           "no_motion": "this headset has no motion sensor",
+           # eyes mode (--control eyes): the highlight moves by itself, a double blink picks
+           "hint_eyes": "blink twice to pick · the highlight moves by itself",
+           "help1_eyes": "blink twice = pick the lit row, then the key",
+           "help2_eyes": "wrong key? pick delete in the bottom row",
+           "blinks": "your blinks", "no_eyes": "this headset has no forehead sensors"},
     "ar": {"hint": "ميّل راسك للتنقّل · نزّله أو ارفعه لتغيير الصف · عضّة للكتابة",
            "where": "يكتب في التطبيق المفتوح قدامك",
            "suggestions": "اقتراحات", "head": "راسك", "bite": "عضّتك",
@@ -104,7 +118,11 @@ WORDS = {
            "input_failed": "تعذّرت الكتابة · أعد فتح لوحة المفاتيح",
            "connecting": "نتصل بالجهاز…", "connecting2": "شغّله إذا كان طافي",
            "no_connect": "ما قدرنا نتصل", "no_connect2": "هل الجهاز شغّال ومشحون؟",
-           "no_motion": "هذي السماعة ما فيها حساس حركة"},
+           "no_motion": "هذي السماعة ما فيها حساس حركة",
+           "hint_eyes": "ارمش مرتين للاختيار · التحديد يتحرك بروحه",
+           "help1_eyes": "رمشتين = اختيار الصف، بعدين الحرف",
+           "help2_eyes": "غلطت؟ اختار «حذف» من الصف الأخير",
+           "blinks": "رمشك", "no_eyes": "هذي السماعة ما فيها حساسات جبهة"},
 }
 
 
@@ -339,6 +357,22 @@ def demo_plan(kb, text):
     return plan
 
 
+def eye_demo_targets(kb, text):
+    """For tests of eyes mode: the keys to pick, in order. \b = the delete key, \n = SEND (picked twice: it
+    asks "sure?"). A letter from the other language first picks the EN / عربي key."""
+    out = []
+    lang = kb.lang
+    for ch in text:
+        target = {" ": SPACE, "\b": DELETE, "\n": SEND}.get(ch, ch.lower())
+        if not any(target in row for row in LAYOUTS[lang]):
+            out.append(LANG)
+            lang = "en" if lang == "ar" else "ar"
+        out.append(target)
+        if target == SEND:
+            out.append(SEND)
+    return out
+
+
 def run(args):
     import pygame
     from nzeus_mind.device import Headset
@@ -365,7 +399,12 @@ def run(args):
                         return
                     time.sleep(3)
                     hs = Headset(args.headset)
-            if not hs.has_motion:
+            if args.control == "eyes":               # eyes mode needs the forehead sensors, not the motion sensor
+                if not hs.pick_channels(EYE_SENSORS):
+                    hs.close()
+                    result["why"] = "no_eyes"
+                    return
+            elif not hs.has_motion:
                 hs.close()
                 result["why"] = "no_motion"
                 return
@@ -537,6 +576,16 @@ def run(args):
 
     live = st.Live(fs)
     head_in = HeadInput(live)
+    # ----- eyes mode: a double blink is the only switch; the highlight scans by itself -----
+    eyes = args.control == "eyes"
+    blink_det = scan = None
+    blink_at, double_at = 0.0, 0.0       # when the last blink / double blink was seen (for the indicator)
+    if eyes:
+        def board_rows(wanted):
+            return [hs.eeg_rows[hs.eeg_names.index(n)] for n in hs.pick_channels(wanted)[:2]]
+        fore_rows, ear_rows = board_rows(EYE_SENSORS), board_rows(EAR_SENSORS)
+        blink_det = BlinkDetector(fs)
+    eye_targets = deque(eye_demo_targets(kb, args.demo)) if (eyes and args.demo) else deque()
     motion_buf = deque(maxlen=60)
     cal = Calibration(wait_for_still=args.headset != "fake")
     t_start = time.time()
@@ -547,14 +596,16 @@ def run(args):
     calibrated = False
     flash = (None, 0.0)                  # (row, col) of the last pressed key, time
     toast = ("", 0.0)
-    plan = deque(demo_plan(kb, args.demo)) if args.demo else deque()
+    plan = deque(demo_plan(kb, args.demo)) if (args.demo and not eyes) else deque()
     demo_next = t_start + 3.0
     typed = 0
     shots = 0
     clock = pygame.time.Clock()
 
     def do(action, now):
+        """Carry out one keyboard action. For "press", returns what the key did (see Keyboard.press)."""
         nonlocal flash, toast, typed, running
+        result = None
         if action == "left":
             kb.move(-1)
         elif action == "right":
@@ -588,9 +639,9 @@ def run(args):
                     settings["keyboard_lang"] = kb.lang
                     save_settings(settings)
             elif result == "arm-send":
-                toast = ("BITE AGAIN TO SEND", now)
+                toast = ("BLINK TWICE AGAIN TO SEND" if eyes else "BITE AGAIN TO SEND", now)
             elif result == "arm-close":
-                toast = ("BITE AGAIN TO CLOSE", now)
+                toast = ("BLINK TWICE AGAIN TO CLOSE" if eyes else "BITE AGAIN TO CLOSE", now)
             elif result == "center":
                 # the last second of head motion (about 50 samples) = your new "straight"
                 if head_in.center_now(np.array(list(motion_buf)[-50:]) if len(motion_buf) else None, now):
@@ -623,6 +674,12 @@ def run(args):
                 rec.event("sent", f"{len(msg)} chars")
                 toast = ("SENT" + (" TO WHATSAPP" if args.whatsapp else " (COPIED)"), now)
                 kb.text = ""
+        return result
+
+    def eye_pick(now):
+        """Eyes mode: a double blink. Goes into the lit row, or types the lit key."""
+        if scan.pick(now):
+            scan.after_press(do("press", now), now)
 
     key_rects = []                        # where each key is on screen (for mouse clicks), filled when drawing
     running = True
@@ -635,7 +692,10 @@ def run(args):
                 hit = next(((ri, ci) for rect, ri, ci in key_rects if rect.collidepoint(e.pos)), None)
                 if hit:                                       # a click = move there + bite
                     kb.row, kb.col = hit
-                    do("press", now)
+                    pressed_result = do("press", now)
+                    if scan is not None:                      # eyes mode: the scan starts over after a click
+                        scan.level = "keys"
+                        scan.after_press(pressed_result, now)
             elif e.type == pygame.KEYDOWN:
                 if e.key == pygame.K_ESCAPE:
                     running = False
@@ -648,7 +708,10 @@ def run(args):
                 elif e.key == pygame.K_UP:
                     do("up", now)
                 elif e.key in (pygame.K_RETURN, pygame.K_SPACE):
-                    do("press", now)
+                    if scan is not None:                      # eyes mode practice: Enter = a double blink
+                        eye_pick(now)
+                    elif not eyes:
+                        do("press", now)
                 elif e.key == pygame.K_f:
                     rec.event("fail_mark", "")
                     toast = ("MISTAKE MARKED", now)
@@ -682,6 +745,16 @@ def run(args):
         eeg_new = new.get("eeg")
         if eeg_new is not None and eeg_new.size:
             last_data = now                  # headband still sending (see "HEADBAND LOST" below)
+            if eyes:                         # every new sample goes through the blink detector
+                ears_new = eeg_new[ear_rows] if ear_rows else None
+                for name, _ in blink_det.feed(eeg_new[fore_rows], ears_new):
+                    if name == "blink":
+                        blink_at = now
+                    else:                    # a double blink = the switch
+                        double_at = now
+                        rec.event("detect", "blink2")
+                        if scan is not None and not args.demo:
+                            eye_pick(now)
         level = hs.battery(new)
         if level is not None:
             battery = level
@@ -709,11 +782,28 @@ def run(args):
             if calibrated and head_in.recenter(motion, nums, now):   # auto re-center (see HeadInput)
                 rec.event("recenter", "")
                 toast = ("RE-CENTERED", now)
-            if calibrated and not args.demo:                 # (the demo types by itself instead)
+            if calibrated and not args.demo and not eyes:    # (the demo types by itself instead)
                 for a in head_in.actions(nums["head"], now, nums.get("nod_dy")):
                     do(a, now)
             else:
                 head_in.queue.clear()
+            if eyes and nums.get("gyro", 0) > st.GYRO_DPS:
+                blink_det.block(0.5)                         # the head is moving: the sensors shift, not a blink
+        if eyes and calibrated:
+            if scan is None:
+                scan = Scanner(kb, now, args.scan)           # the highlight starts walking
+            scan.tick(now)
+            # test runs "blink" by themselves when the wanted row, then the wanted key, is lit
+            if eye_targets and now - scan.lit_since > 0.45 and now >= demo_next:
+                target = eye_targets[0]
+                row = kb.rows()[kb.row]
+                if scan.level == "rows" and target in row:
+                    eye_pick(now)
+                    demo_next = now + 0.5
+                elif scan.level == "keys" and row[kb.col] == target:
+                    eye_targets.popleft()
+                    eye_pick(now)
+                    demo_next = now + 0.5
         if typer and typer.sent != kb.text:                   # text waiting (another app wasn't in front)
             typer.sync(kb.text)
         if plan and calibrated and now >= demo_next:          # demo: type by itself
@@ -789,7 +879,7 @@ def run(args):
             cx_ = cursor_x - int(8 * s) if rtl else cursor_x + int(4 * s)
             pygame.draw.rect(screen, CYAN, (cx_, cy, int(4 * s), msg_line_h - int(12 * s)))
         if not kb.text:
-            say_center("hint", DIM, box.centerx, box.centery - int(10 * s))
+            say_center("hint_eyes" if eyes else "hint", DIM, box.centerx, box.centery - int(10 * s))
             if typer:
                 say_center("where", DIM, box.centerx, box.centery + int(22 * s))
 
@@ -802,14 +892,22 @@ def run(args):
                 r = pygame.Rect(int(grid_x + ci * (kw + gap)), top + ri * (row_h + gap), int(kw), row_h)
                 key_rects.append((r, ri, ci))
                 here = (ri, ci) == (kb.row, kb.col)
+                in_row = False
+                if eyes:
+                    # eyes mode: a whole row is lit while choosing the row; then one key, its row dimly lit
+                    row_lit = scan is not None and ri == kb.row and bool(key) and key != CENTER
+                    here = row_lit and (scan.level == "rows" or ci == kb.col)
+                    in_row = row_lit and not here
                 pressed = flash[0] == (ri, ci) and now - flash[1] < 0.25
                 armed = (key == SEND and now < kb.send_armed_until) or (key == CLOSE and now < kb.close_armed_until)
                 if pressed:
                     pygame.draw.rect(screen, TEXT, r)                  # a white blink: typed
-                elif here:
+                elif here and not (eyes and armed):
                     pygame.draw.rect(screen, CYAN, r)                  # where you are
                 elif armed:
-                    pygame.draw.rect(screen, AMBER, r)                 # "Sure?": bite again
+                    pygame.draw.rect(screen, AMBER, r)                 # "Sure?": bite (or blink twice) again
+                elif in_row:
+                    pygame.draw.rect(screen, CYAN_GLOW, r)             # the row you're in (eyes mode)
                 else:
                     pygame.draw.rect(screen, TILE if ri else FIELD, r)  # flat keys, suggestions sunk
                 key_names = LABELS[kb.lang]
@@ -831,25 +929,39 @@ def run(args):
             if ri == 0:
                 say_left("suggestions", DIM, M, top - int(24 * s), right=W - M)
 
-        # bottom: what your head and jaw are doing right now
+        # bottom: what your head and jaw (or, in eyes mode, your eyelids) are doing right now
         pygame.draw.rect(screen, TILE, pad)
-        say_left("head", DIM, pad.x + int(10 * s), pad.y + int(6 * s), right=pad.right - int(10 * s))
-        cx, cy = pad.centerx, pad.centery + int(8 * s)
-        pygame.draw.line(screen, LINE, (pad.x + 8, cy), (pad.right - 8, cy), 1)
-        pygame.draw.line(screen, LINE, (cx, pad.y + 30), (cx, pad.bottom - 8), 1)
-        hx, hy = nums["head"]
-        dot = (int(cx + hx * (pad.width / 2 - 16)), int(cy + hy * (pad.height / 2 - 26)))
-        pygame.draw.circle(screen, CYAN_GLOW, dot, int(16 * s))
-        pygame.draw.circle(screen, CYAN, dot, int(10 * s))
         pygame.draw.rect(screen, TILE, meter)
-        say_left("bite", DIM, meter.x + int(10 * s), meter.y + int(6 * s), right=meter.right - int(10 * s))
-        ear = float(max(nums["emg_x"][0], nums["emg_x"][3]))
-        fill = min(1.0, ear / (st.BITE_X * 1.5))
         bar = pygame.Rect(meter.x + int(10 * s), meter.y + int(30 * s), meter.width - int(20 * s), int(26 * s))
         pygame.draw.rect(screen, FIELD, bar)
-        pygame.draw.rect(screen, CYAN_HI if ear > st.BITE_X else CYAN, (bar.x, bar.y, int(bar.width * fill), bar.height))
-        lx = bar.x + int(bar.width * st.BITE_X / (st.BITE_X * 1.5))
-        pygame.draw.line(screen, (255, 255, 255), (lx, bar.y - 4), (lx, bar.bottom + 4), 1)
+        if eyes:
+            # two dots: the first lights on every blink it sees, both light on a double blink (= a pick)
+            say_left("blinks", DIM, pad.x + int(10 * s), pad.y + int(6 * s), right=pad.right - int(10 * s))
+            cy = pad.centery + int(8 * s)
+            picked = now - double_at < 0.6
+            for k, lit in enumerate((picked or now - blink_at < 0.35, picked)):
+                cx = pad.centerx + int((k - 0.5) * 64 * s)
+                pygame.draw.circle(screen, (TEXT if picked else CYAN) if lit else FIELD, (cx, cy), int(22 * s))
+            # the bar fills until the highlight moves on: the rhythm to blink to
+            if scan is not None and scan.next > scan.lit_since:
+                left = max(0.0, min(1.0, (now - scan.lit_since) / (scan.next - scan.lit_since)))
+                pygame.draw.rect(screen, CYAN, (bar.x, bar.y, int(bar.width * left), bar.height))
+        else:
+            say_left("head", DIM, pad.x + int(10 * s), pad.y + int(6 * s), right=pad.right - int(10 * s))
+            cx, cy = pad.centerx, pad.centery + int(8 * s)
+            pygame.draw.line(screen, LINE, (pad.x + 8, cy), (pad.right - 8, cy), 1)
+            pygame.draw.line(screen, LINE, (cx, pad.y + 30), (cx, pad.bottom - 8), 1)
+            hx, hy = nums["head"]
+            dot = (int(cx + hx * (pad.width / 2 - 16)), int(cy + hy * (pad.height / 2 - 26)))
+            pygame.draw.circle(screen, CYAN_GLOW, dot, int(16 * s))
+            pygame.draw.circle(screen, CYAN, dot, int(10 * s))
+            say_left("bite", DIM, meter.x + int(10 * s), meter.y + int(6 * s), right=meter.right - int(10 * s))
+            ear = float(max(nums["emg_x"][0], nums["emg_x"][3]))
+            fill = min(1.0, ear / (st.BITE_X * 1.5))
+            pygame.draw.rect(screen, CYAN_HI if ear > st.BITE_X else CYAN,
+                             (bar.x, bar.y, int(bar.width * fill), bar.height))
+            lx = bar.x + int(bar.width * st.BITE_X / (st.BITE_X * 1.5))
+            pygame.draw.line(screen, (255, 255, 255), (lx, bar.y - 4), (lx, bar.bottom + 4), 1)
         mins = max(1e-6, (now - t_start) / 60)
         right = meter.right - int(10 * s)
         if kb.lang == "en":
@@ -859,8 +971,10 @@ def run(args):
             r = say_left("typed", DIM, 0, bar.bottom + int(8 * s), right=right, number=str(typed))
             say_left("rate", DIM, 0, bar.bottom + int(8 * s), right=r.left - int(40 * s), number=f"{typed / mins:.1f}")
         help_size = "m" if kb.lang == "en" else "s"          # (the Arabic font runs wider)
-        say_left("help1", TEXT, meter.x + int(10 * s), bar.bottom + int(36 * s), size=help_size, right=right)
-        say_left("help2", TEXT, meter.x + int(10 * s), bar.bottom + int(64 * s), size=help_size, right=right)
+        say_left("help1_eyes" if eyes else "help1", TEXT, meter.x + int(10 * s), bar.bottom + int(36 * s),
+                 size=help_size, right=right)
+        say_left("help2_eyes" if eyes else "help2", TEXT, meter.x + int(10 * s), bar.bottom + int(64 * s),
+                 size=help_size, right=right)
         if not calibrated and cal.waiting_for_still:      # the 8 s are up, but the head is still moving
             say_left("still", AMBER, meter.x + int(10 * s), bar.bottom + int(96 * s), size="m", right=right)
         elif not calibrated:
@@ -910,6 +1024,11 @@ def main():
     ap.add_argument("--type-into", choices=["app", "window"], default="app",
                     help="app = type into whichever app you click (default); window = keep the text here, SEND copies it")
     ap.add_argument("--whatsapp", help="with --type-into window: phone number with country code (e.g. 965XXXXXXXX), sent messages go there")
+    ap.add_argument("--control", choices=["head", "eyes"], default="head",
+                    help="head = tilt, nod and bite (default); eyes = the highlight moves by itself and a "
+                         "double blink picks (for people who can only blink)")
+    ap.add_argument("--scan", type=float, default=SCAN_S,
+                    help="eyes mode: seconds each row / key stays lit (default 1.2; bigger = slower and easier)")
     ap.add_argument("--size", default="720x1280")
     ap.add_argument("--big", action="store_true", help="full screen height, no title bar (for filming)")
     ap.add_argument("--wide", action="store_true", help="wide keyboard across the ultrawide (for filming)")
