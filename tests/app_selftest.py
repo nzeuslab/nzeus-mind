@@ -47,6 +47,7 @@ def drive(app, folder):
     e = app.engine
     t0 = time.time()
     n = [0]
+    result = {"finished": False}
 
     def shot(name):
         n[0] += 1
@@ -82,6 +83,13 @@ def drive(app, folder):
 
     def cancel_edit():
         app._build_gesture_rows()
+
+    def press_enter(widget):
+        # Grabbing a screenshot can change focus on Windows. Restore it immediately before the event.
+        app.focus_force()
+        widget.focus_set()
+        app.update()
+        widget.event_generate("<Return>")
 
     steps = [
         ("start",         lambda: True,                              lambda: (shot("home_disconnected"),
@@ -189,12 +197,12 @@ def drive(app, folder):
         ("relax ring",    lambda: str(app.focus_get()) == str(app.relax_box)
                                   and app.relax_box.cget("border_color") == appmod.CYAN, lambda: shot("home_relax_focus")),
         ("relax tab",     lambda: print("tab after brain tile:", app.t_brain.tk_focusNext()) or True,
-                                                                     lambda: app.relax_box.event_generate("<Return>")),
+                                                                     lambda: press_enter(app.relax_box)),
         ("relax opened",  lambda: app.current == "relax",            lambda: app.show("home")),
         ("heart focus",   lambda: True,                              lambda: (app.focus_force(), app.hr_box.focus_set())),
         ("heart ring",    lambda: str(app.focus_get()) == str(app.hr_box)
                                   and app.hr_box.cget("border_color") == appmod.CYAN, lambda: shot("home_heart_focus")),
-        ("heart enter",   lambda: True,                              lambda: app.hr_box.event_generate("<Return>")),
+        ("heart enter",   lambda: True,                              lambda: press_enter(app.hr_box)),
         ("heart opened",  lambda: app.current == "heart",            lambda: app.show("home")),
         # hands-free pause: look up is set to pause (not eyes closed: the simulator can trigger that by itself) / resume (throwaway gestures file), done twice
         ("pause gesture", lambda: True,                              lambda: (e.set_gesture_action("look-up", "pause"),
@@ -231,8 +239,16 @@ def drive(app, folder):
         if cond():
             print(f"step: {name}")
             steps.pop(0)
-            act()
+            try:
+                act()
+            except Exception:
+                app.destroy()
+                raise
         if steps:
             app.after(800, tick)
+        else:
+            result["finished"] = True
+            print(f"PASS: {n[0]} page screenshots and mini bar")
 
     app.after(1500, tick)
+    return result

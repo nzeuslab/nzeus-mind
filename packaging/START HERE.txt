@@ -45,6 +45,8 @@ HANDS-FREE KEYBOARD (Arabic + English) - TYPES INTO ANY APP (needs a headset wit
   Sit still for the first 8 s.
 - Click the app you want to type in (WhatsApp, Word, a browser...). The keyboard stays on top
   and its top bar shows "Typing into: ...".
+- If you switch apps mid-message, return to the original text box. To start over in
+  another app, close and reopen the keyboard.
 - Tilt left/right = move, nod down / head back = row, bite = type,
   left-side bite = delete, right-side bite = space, top row = word suggestions,
   SEND = bite twice within 3 s = presses Enter (sends in chat apps).

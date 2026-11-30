@@ -397,7 +397,7 @@ class Tile(ctk.CTkFrame):
 
 
 class App(ctk.CTk):
-    def __init__(self, headset, gestures_file=None, testing=False, engine=None, kb_proc=None):
+    def __init__(self, headset, gestures_file=None, testing=False, engine=None, kb_proc=None, kb_took=False):
         """engine / kb_proc: handed over when the window is rebuilt in another language, so the headset
         stays connected (and an open keyboard stays known)."""
         super().__init__()
@@ -408,7 +408,7 @@ class App(ctk.CTk):
         self._pause_state = None
         self.kb_proc = kb_proc                    # the hands-free keyboard, while it's open
         self.kb_opening = False                   # Open was clicked; its window isn't started yet
-        self.kb_took = False                      # it took the headset from us: connect again when it closes
+        self.kb_took = kb_took                    # it took the headset from us: connect again when it closes
         ctk.set_appearance_mode("dark")
         self.testing = testing                    # screenshot runs never change your saved settings
         self.engine = engine or Engine(gestures_file)
@@ -2642,8 +2642,10 @@ def main():
     if testing:
         sys.path.insert(0, str(Path(__file__).parent / "tests"))
         import app_selftest
-        app_selftest.drive(app, args.screenshot)
+        result = app_selftest.drive(app, args.screenshot)
     app.mainloop()
+    if testing and not result["finished"]:
+        raise SystemExit(1)
     reopen(app, gestures_file, testing)
 
 
@@ -2653,8 +2655,12 @@ def reopen(app, gestures_file=None, testing=False, ready=None):
     (tests drive it)."""
     while app.reload_language:
         set_language(app.reload_language)
+        opening = app.kb_opening
         app = App(app.reload_headset, gestures_file=gestures_file, testing=testing, engine=app.engine,
-                  kb_proc=app.kb_proc)
+                  kb_proc=app.kb_proc, kb_took=app.kb_took)
+        if opening:
+            app.kb_opening = True
+            app._keyboard_when_free(time.time())
         if ready:
             ready(app)
         app.mainloop()

@@ -510,6 +510,9 @@ AR = {
     "Connection problem: {why}": "مشكلة في الاتصال: {why}",
     "Session saved.": "حُفظت الجلسة.",
     "Disconnected.": "قُطع الاتصال.",
+    "EEG signal lost. Actions are paused until it returns.": "انقطعت إشارة الدماغ. توقفت الأوامر حتى تعود الإشارة.",
+    "EEG signal restored.": "عادت إشارة الدماغ.",
+    "Not enough EEG to calibrate. Check the headset and try again.": "إشارة الدماغ غير كافية للمعايرة. تحقّق من الجهاز وحاول مجددًا.",
     "Battery low ({n} %): charge the headset soon.": "البطارية منخفضة ({n}%): اشحن الجهاز قريبًا.",
     "Battery almost empty ({n} %): it will switch off any minute. Charge it now.":
         "البطارية شبه فارغة ({n}%): سينطفئ الجهاز في أي لحظة. اشحنه الآن.",

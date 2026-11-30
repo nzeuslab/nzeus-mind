@@ -4,6 +4,10 @@
 #
 # One folder (not one single .exe): it starts much faster and antivirus programs trust it more.
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
+from importlib.metadata import distribution, distributions
+from pathlib import Path
+from shutil import copy2, copytree
+import sys
 
 ROOT = SPECPATH + "\\.."
 
@@ -56,9 +60,37 @@ exe = EXE(
 )
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="NZEUS Mind")
 
-# the short how-to sits next to the .exe (Windows line endings so Notepad shows it right)
-import os as _os
-with open(_os.path.join(SPECPATH, "START HERE.txt"), encoding="utf-8") as _f:
-    _text = _f.read()
-with open(_os.path.join(DISTPATH, "NZEUS Mind", "START HERE.txt"), "w", encoding="utf-8", newline="\r\n") as _f:
-    _f.write(_text)
+release = Path(DISTPATH) / "NZEUS Mind"
+copy2(Path(ROOT) / "LICENSE", release / "LICENSE")
+copy2(Path(SPECPATH) / "START HERE.txt", release / "START HERE.txt")
+
+# PyInstaller does not include every wheel's notices. Keep the upstream files together
+# with the package name and version so they can be checked in the portable ZIP.
+notice_packages = {
+    "bleak", "brainflow", "charset-normalizer", "customtkinter", "darkdetect", "numpy", "packaging",
+    "pillow", "psutil", "pygame-ce", "pynput", "pyinstaller", "scipy", "six", "threadpoolctl", "typing-extensions",
+}
+notice_packages.update(d.metadata["Name"] for d in distributions()
+                       if d.metadata.get("Name", "").lower().replace("_", "-").startswith("winrt-"))
+notices = release / "THIRD-PARTY-NOTICES"
+notices.mkdir(exist_ok=True)
+copy2(Path(SPECPATH) / "THIRD-PARTY-SOURCES.txt", notices / "SOURCES.txt")
+copy2(Path(sys.base_prefix) / "LICENSE.txt", notices / "Python-LICENSE.txt")
+pygame_version = distribution("pygame-ce").version
+copytree(Path(SPECPATH) / f"pygame-ce-{pygame_version}-notices",
+         notices / f"pygame-ce-{pygame_version}" / "native", dirs_exist_ok=True)
+copytree(Path(SPECPATH) / "runtime-notices", notices / "runtime", dirs_exist_ok=True)
+for name in sorted(notice_packages):
+    dist = distribution(name)
+    files = [file for file in dist.files or () if file.name.lower().startswith(
+        ("license", "copying", "notice", "lgpl", "copyright")) and file.locate().is_file()]
+    if not files:
+        raise RuntimeError(f"Missing distribution notices for {name} {dist.version}")
+    folder = notices / f"{name}-{dist.version}"
+    for file in files:
+        # Preserve nesting: NumPy and SciPy contain several distinct files named LICENSE.
+        if ".." in file.parts:
+            continue
+        dest = folder / file
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        copy2(file.locate(), dest)

@@ -294,7 +294,7 @@ def made_up_custom():
     def relax_cal(rise, headset="muse-athena", before=None):
         e = Engine(Path(tempfile.mkdtemp()) / "r.json")
         e._hs, e._rec, e.headset_name, e.relax, e._relax_ch = _Hs(), _Rec(), headset, before, []
-        e._wait = lambda *a, **k: []
+        e._wait = lambda *a, **k: [None] * 20 if k.get("collect") else []
         real = engine_mod.RelaxMeter.calibrate
         engine_mod.RelaxMeter.calibrate = lambda self, o, c: rise
         try:

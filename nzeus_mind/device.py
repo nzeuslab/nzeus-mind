@@ -79,6 +79,7 @@ PRESETS = {
 }
 
 KEEP_SECONDS = 10          # how much recent EEG to keep for the detectors
+EEG_GAP_SECONDS = 1.0     # longer gaps break a detector's continuous sample window
 LIGHT_SECONDS = 12         # recent heart-sensor light kept (heart rate uses 10 s)
 
 # Which sensors each feature prefers, best first (headsets name their sensor spots differently).
@@ -159,10 +160,10 @@ class Headset:
         elif how == "serial":
             if not address and kind in ADDRESS_NEEDED:
                 raise ValueError(t("{name} needs its device ID in the address box", name=label(kind)))
+            params.serial_number = address
         if how == "mac" and not address and kind in ADDRESS_NEEDED:
             raise ValueError(t("{name} needs its Bluetooth address: press Find (headset on) or type it in",
                                name=label(kind)))
-            params.serial_number = address
         params.timeout = 20                  # seconds to wait while connecting
         self.address = address
 
@@ -213,6 +214,7 @@ class Headset:
         self.recent_light = None             # newest LIGHT_SECONDS of light data (light rows only)
 
         self.recent = None                   # newest KEEP_SECONDS of EEG-stream data (all rows)
+        self.last_eeg_data = None           # monotonic arrival time, independent of the drawing clock
         # a steady clock for the EEG: the headband sends samples in bursts (4-24 at a time), so "when did it
         # arrive" jumps about. Counting samples instead gives each one an even time, so the waves can glide.
         self.eeg_count = 0                   # EEG samples received so far
@@ -252,9 +254,16 @@ class Headset:
             try:
                 new[name] = self.board.get_board_data(preset=preset)
             except Exception:
+                if name == "eeg":
+                    raise                    # the primary stream failed: disconnect instead of showing cached data
                 del self.streams[name]       # stream turned out not to exist: stop asking
         eeg = new.get("eeg")
         if eeg is not None and eeg.size:
+            now = time.monotonic()
+            if self.last_eeg_data is not None and now - self.last_eeg_data >= EEG_GAP_SECONDS:
+                self.recent = self.recent_light = self.eeg_clock0 = None
+                self.eeg_count = 0
+            self.last_eeg_data = now
             self.recent = eeg if self.recent is None else np.hstack([self.recent, eeg])
             self.recent = self.recent[:, -KEEP_SECONDS * self.sample_rate:]
             self.eeg_count += eeg.shape[1]
@@ -305,6 +314,8 @@ class Headset:
         """The newest `seconds` of EEG for the given channels, as a (channels x samples) array in microvolts."""
         n = int(seconds * self.sample_rate)
         rows = [self.eeg_rows[self.eeg_names.index(name)] for name in names]
+        if self.recent is None:
+            return np.empty((len(rows), 0))
         return self.recent[rows, -n:]
 
     def close(self):

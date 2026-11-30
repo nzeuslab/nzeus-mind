@@ -123,7 +123,7 @@ Open the **hands-free keyboard** tile and press **Open the keyboard**. The app l
 
 **Hands-free start** (for someone who can't use a mouse; a helper sets it up once): in **Settings**, turn on **Connect by itself when the app starts**, calibrate the bite and relax once, and set a gesture or combo to **open the keyboard**. From then on: open the app, it connects, the gesture opens the keyboard, and its close key brings you back. Inside the keyboard: bite = type, bite on the **left side only** = delete, on the **right side only** = space.
 
-**It types into the app in front** (open it first, or click it once), like an on-screen keyboard: WhatsApp, Telegram, Word, Notepad, a browser, a search box. The keyboard sits on the right of the screen, stays on top, and never takes the focus away from your app. Its top bar shows **Typing into: …** with the app's name; if it says **open the app to type in**, click the text box you want once. Letters typed before that aren't lost: they're typed in as soon as you click an app.
+**Choose the text box before typing.** The keyboard stays on top and shows **Typing into: …** with the app's name. Once a message starts, the keyboard keeps it with that window and Windows control until you press Send. If you switch away, go back to the original text box to continue. To start over in another app, close and reopen the keyboard. Keep the cursor at the end of the text while composing.
 
 | Do this | It does |
 |---|---|

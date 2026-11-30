@@ -1,0 +1,21 @@
+NZEUS Mind's project license is next to the executable. This directory holds
+separate upstream notices for the bundled dependencies.
+
+Pygame CE 2.5.8 source and its native dependency notices:
+https://github.com/pygame-community/pygame-ce/tree/2.5.8
+https://github.com/pygame-community/pygame-ce/tree/c8200a9/docs/licenses
+
+Additional native dependencies:
+https://github.com/libsdl-org/SDL_ttf/tree/release-2.24.0
+https://github.com/openssl/openssl/tree/openssl-3.0.19
+https://github.com/harfbuzz/harfbuzz/tree/8.1.1
+https://github.com/tcltk/tcl/tree/core-8-6-15
+https://github.com/dbry/WavPack/tree/5.6.0
+https://github.com/libxmp/libxmp/tree/libxmp-4.6.3
+
+Pynput 1.8.2:
+https://pypi.org/project/pynput/1.8.2/#files
+
+The dependency directory names record the installed package versions. When
+updating the build environment, review the compiled libraries and their
+notices against the resulting package before distributing it.

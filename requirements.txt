@@ -7,5 +7,6 @@ brainflow
 muselsl
 pynput
 customtkinter
+pygame-ce==2.5.8
 # OpenMuse: install from GitHub, NOT from PyPI (the PyPI "OpenMuse" is an unrelated project)
 OpenMuse @ https://github.com/DominiqueMakowski/OpenMuse/zipball/main

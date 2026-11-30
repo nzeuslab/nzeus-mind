@@ -11,7 +11,8 @@ the whole message, and sync() compares it with what was already typed. One funct
 delete, space and whole suggested words, and nothing gets typed twice.
 
 Nothing is typed into NZEUS Mind's own windows: if one of them is in front, the text waits and is typed
-as soon as you click into another app.
+until the intended app is in front. After typing starts, the message stays with that window
+and focused control until Enter succeeds.
 """
 import ctypes
 import os
@@ -44,12 +45,21 @@ class INPUT(ctypes.Structure):
     _fields_ = [("type", wintypes.DWORD), ("u", _INPUTUNION)]
 
 
+class GUITHREADINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD),
+                *[(name, wintypes.HWND) for name in ("hwndActive", "hwndFocus", "hwndCapture",
+                                                    "hwndMenuOwner", "hwndMoveSize", "hwndCaret")],
+                ("rcCaret", wintypes.RECT)]
+
+
 user32.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
 user32.SendInput.restype = wintypes.UINT
 user32.GetForegroundWindow.restype = wintypes.HWND
 user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
 user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+user32.GetGUIThreadInfo.argtypes = [wintypes.DWORD, ctypes.POINTER(GUITHREADINFO)]
+user32.GetGUIThreadInfo.restype = wintypes.BOOL
 
 
 def _key(vk=0, scan=0, flags=0):
@@ -65,19 +75,25 @@ def _send(inputs):
 
 def press_vk(vk, times=1):
     """Press and release a normal key (Backspace, Enter) `times` times."""
-    return _send([k for _ in range(times) for k in (_key(vk=vk), _key(vk=vk, flags=KEYEVENTF_KEYUP))])
+    return _send(_virtual_keys(vk, times))
+
+
+def _virtual_keys(vk, times=1):
+    return [k for _ in range(times) for k in (_key(vk=vk), _key(vk=vk, flags=KEYEVENTF_KEYUP))]
 
 
 def type_text(text):
     """Type text as Unicode key presses (each UTF-16 unit is one press, so every script works)."""
+    return not text or _send(_unicode_keys(text))
+
+
+def _unicode_keys(text):
     units = text.encode("utf-16-le")
     codes = [int.from_bytes(units[i:i + 2], "little") for i in range(0, len(units), 2)]
-    if not codes:
-        return True
     keys = []
     for c in codes:
         keys += [_key(scan=c, flags=KEYEVENTF_UNICODE), _key(scan=c, flags=KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)]
-    return _send(keys)
+    return keys
 
 
 def foreground():
@@ -93,6 +109,15 @@ def foreground():
     return hwnd, pid.value, buf.value
 
 
+def focused_control(hwnd):
+    """Return the focused Windows control if it still belongs to this foreground window."""
+    info = GUITHREADINFO()
+    info.cbSize = ctypes.sizeof(info)
+    if user32.GetGUIThreadInfo(0, ctypes.byref(info)) and info.hwndActive == hwnd:
+        return info.hwndFocus
+    return None
+
+
 def diff(old, new):
     """How to turn `old` into `new` by typing at the end: (backspaces, text to type)."""
     same = 0
@@ -106,6 +131,8 @@ def diff(old, new):
 class AppTyper:
     def __init__(self, own_pids=(), own_titles=("NZEUS Mind",)):
         self.sent = ""                      # what has been typed into the app since the last Enter
+        self._destination = None
+        self.input_failed = False
         self.own_pids = set(own_pids)
         self.own_titles = tuple(own_titles)
         # tests set this so a test run can only ever type into the test's own text box, never into
@@ -114,30 +141,62 @@ class AppTyper:
 
     def target(self):
         """Title of the app that would receive the typing, or None if it's one of ours / nothing."""
+        dest = self._current_destination()
+        if self._accepts(dest):
+            return dest[2] or "(untitled window)"
+        return None
+
+    @property
+    def waiting_for_original(self):
+        return self._destination is not None and not self.target()
+
+    def _current_destination(self):
         hwnd, pid, title = foreground()
         if not hwnd or pid in self.own_pids or title.startswith(self.own_titles):
             return None
         if self.only_into and title != self.only_into:
             return None
-        return title or "(untitled window)"
+        # the focused text box, when Windows can tell (some apps, like UWP ones, don't say: None still types)
+        return hwnd, pid, title, focused_control(hwnd)
+
+    @staticmethod
+    def _key(dest):
+        """Which window and text box a message belongs to. NOT the title: many apps change their title while
+        you type (Notepad adds "*", a chat app shows "(1)" when a message arrives), and that must not freeze
+        the message (2026-11-30)."""
+        return None if dest is None else (dest[0], dest[1], dest[3])
+
+    def _accepts(self, dest):
+        return dest is not None and not self.input_failed and \
+            (self._destination is None or self._key(dest) == self._key(self._destination))
 
     def sync(self, text):
         """Make the app's text match `text`. Returns True if the app is up to date."""
+        dest = self._current_destination()
+        if not self._accepts(dest):
+            return False
         if text == self.sent:
             return True
-        if self.target() is None:
-            return False                    # wait: typed as soon as another app is in front
         back, add = diff(self.sent, text)
-        ok = (press_vk(VK_BACK, back) if back else True) and type_text(add)
-        if ok:
-            self.sent = text
-        return ok
+        keys = _virtual_keys(VK_BACK, back) + _unicode_keys(add)
+        if self._key(self._current_destination()) != self._key(dest):     # focus moved this very moment
+            return False
+        self._destination = dest
+        if not _send(keys):
+            # Windows may have delivered only part of the batch. Retrying could corrupt the text.
+            self.input_failed = True
+            return False
+        self.sent = text
+        return True
 
     def enter(self):
         """Press Enter (sends the message in chat apps) and start a new message."""
-        if self.target() is None:
+        dest = self._current_destination()
+        if self._destination is None or not self._accepts(dest):
             return False
         if press_vk(VK_RETURN):
             self.sent = ""
+            self._destination = None
             return True
+        self.input_failed = True
         return False

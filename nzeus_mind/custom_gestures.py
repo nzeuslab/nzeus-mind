@@ -135,6 +135,9 @@ class Combo:
         self.name, self.first, self.second, self.within = name, first, second, float(within)
         self._first_at = None
 
+    def reset(self):
+        self._first_at = None
+
     def see(self, gesture, now):
         """Tell the combo a gesture happened. Returns True when the combo completes."""
         if self._first_at is not None and now - self._first_at > self.within:

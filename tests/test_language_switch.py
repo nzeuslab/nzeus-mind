@@ -45,6 +45,16 @@ first_engine = app.engine
 step = {"n": 0}
 
 
+class KeyboardProcess:
+    exit_code = None
+
+    def poll(self):
+        return self.exit_code
+
+
+keyboard = KeyboardProcess()
+
+
 def first_window():
     app.engine.connect("fake")
     app.after(4000, lambda: (check("connected in English", app.engine.state == "running"),
@@ -52,7 +62,14 @@ def first_window():
                              app.lang_btn.invoke()))
 
 
+def begin_handoff():
+    """Keep the real rebuild but stand in for the second process until it closes."""
+    app.kb_proc = keyboard
+    app.kb_took = True
+
+
 app.after(1500, first_window)
+app.after(4500, begin_handoff)
 app.mainloop()
 check("asked to rebuild in Arabic", app.reload_language == "ar")
 
@@ -85,9 +102,23 @@ def ready(app):
             app.lang_btn.invoke()                       # and back to English
         else:
             check("window 3 is English", not lang.is_rtl() and app.lang_btn.cget("text") == "العربية")
+            check("keyboard handoff survived both language changes", app.kb_proc is keyboard and app.kb_took)
             if shots:
                 grab_window(app, shots / "after_switch_back_english.png")
-            app._close()                                # (a normal close: no rebuild)
+            app.engine.disconnect()
+            after_disconnect()
+
+    def after_disconnect():
+        if app.engine.state != "disconnected":
+            app.after(100, after_disconnect)
+            return
+        keyboard.exit_code = 0
+        # The normal refresh loop now sees the closed keyboard and reconnects the fake board.
+        app.after(5000, after_reconnect)
+
+    def after_reconnect():
+        check("closing keyboard after switches reconnects", app.engine.state == "running" and app.kb_proc is None)
+        app._close()
     app.after(2500, in_new_window)
 
 

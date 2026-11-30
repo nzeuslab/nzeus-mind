@@ -62,7 +62,6 @@ CAL_STILL_G = 0.04         # ...(the head moved less than this, g)
 CAL_MAX_EXTRA_S = 10.0     # ...waiting at most this much longer for that still moment
 RECONNECT_AFTER_S = 4.0    # no data this long = reconnect by itself (2026-11-26: Bluetooth dropped mid-take)
 LOST_AFTER_S = 2.0         # no data for this long = show "HEADBAND LOST" (2026-11-26: it switched off mid-test)
-ARABIC_FONT = r"C:\Windows\Fonts\DUBAI-MEDIUM.TTF"
 # the names written on the special keys, in each layout
 LABELS = {"ar": {SEND: "إرسال", SPACE: "مسافة", DELETE: "حذف", LANG: "EN", CLOSE: "إغلاق", CENTER: "توسيط"},
           "en": {SEND: "Send", SPACE: "space", DELETE: "delete", LANG: "عربي", CLOSE: "close", CENTER: "center"}}
@@ -85,6 +84,8 @@ WORDS = {
            "lost": "headband lost", "lost2": "Is it on and charged? Trying to reconnect by itself.",
            "title": "hands-free keyboard", "calibrating": "calibrating", "battery": "battery",
            "typing_into": "typing into:", "open_app": "open the app to type in",
+           "return_to_app": "return to the original text box",
+           "input_failed": "input failed · reopen the keyboard",
            "connecting": "connecting the headband…", "connecting2": "switch it on if it's off",
            "no_connect": "couldn't connect", "no_connect2": "Is the headband on and charged?",
            "no_motion": "this headset has no motion sensor"},
@@ -99,6 +100,8 @@ WORDS = {
            "lost": "انقطع الاتصال بالجهاز", "lost2": "هل هو شغّال ومشحون؟ نحاول نرجع نتصل تلقائياً.",
            "title": "لوحة مفاتيح بدون يدين", "calibrating": "معايرة", "battery": "البطارية",
            "typing_into": "يكتب في:", "open_app": "افتح التطبيق اللي تبي تكتب فيه",
+           "return_to_app": "عُد إلى خانة النص الأصلية",
+           "input_failed": "تعذّرت الكتابة · أعد فتح لوحة المفاتيح",
            "connecting": "نتصل بالجهاز…", "connecting2": "شغّله إذا كان طافي",
            "no_connect": "ما قدرنا نتصل", "no_connect2": "هل الجهاز شغّال ومشحون؟",
            "no_motion": "هذي السماعة ما فيها حساس حركة"},
@@ -405,13 +408,20 @@ def run(args):
     mono_l = pygame.font.Font(seg_light if os.path.exists(seg_light) else ui, int(34 * s))
     ui_s = pygame.font.Font(ui, int(16 * s))               # app titles (any language)
 
+    # Dubai Medium (comes with Windows 10/11) is the keyboard's look; an older or trimmed Windows may lack it,
+    # so fall back to any font with Arabic letters
+    dubai = r"C:\Windows\Fonts\DUBAI-MEDIUM.TTF"
+    arabic_font = dubai if os.path.exists(dubai) else pygame.font.match_font(("Dubai", "Tahoma", "Arial", "Segoe UI"))
+    if arabic_font is None:
+        raise RuntimeError("Install an Arabic-capable Windows font, such as Tahoma or Arial.")
+
     def arabic(size):
-        f = pygame.font.Font(ARABIC_FONT, int(size * s))
+        f = pygame.font.Font(arabic_font, int(size * s))
         f.set_script("Arab")
         f.set_direction(pygame.DIRECTION_RTL)
         return f
     def english(size):
-        f = pygame.font.Font(ARABIC_FONT, int(size * s))   # Dubai has English letters too: same look
+        f = pygame.font.Font(arabic_font, int(size * s))   # Dubai has English letters too: same look
         f.set_script("Latn")
         f.set_direction(pygame.DIRECTION_LTR)
         return f
@@ -598,7 +608,8 @@ def run(args):
                     toast = ("SENT (ENTER)", now)
                     kb.text = ""
                 else:
-                    toast = ("CLICK THE APP TO TYPE IN", now)
+                    toast = (word("input_failed" if typer.input_failed else
+                                  "return_to_app" if typer.waiting_for_original else "open_app"), now)
             elif result == "send":
                 msg = kb.text.strip()
                 OUTBOX.parent.mkdir(parents=True, exist_ok=True)
@@ -730,7 +741,8 @@ def run(args):
         if typer:                                             # which app the keys go to
             where = typer.target()
             label_ = f"{word('typing_into')} {where}" if where and kb.lang == "en" else \
-                (where if where else word("open_app"))                # (Arabic: just the app's name)
+                (where if where else word("input_failed" if typer.input_failed else
+                                          "return_to_app" if typer.waiting_for_original else "open_app"))
             if calibrated:
                 run_r = pygame.Rect(run_r.x, run_r.y, title_r.width, run_r.height)
             room = timer_r.left - run_r.right - int(24 * s)

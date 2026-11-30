@@ -20,7 +20,7 @@ import nzeus_mind.jaw as jaw_settings
 from nzeus_mind.actions import describe
 from nzeus_mind.brain import BrainView
 from nzeus_mind.colors import relax_color
-from nzeus_mind.device import JAW_SENSORS, RELAX_SENSORS, Headset, battery_warning, pick_two
+from nzeus_mind.device import EEG_GAP_SECONDS, JAW_SENSORS, RELAX_SENSORS, Headset, battery_warning, pick_two
 from nzeus_mind.device import label as device_label
 from nzeus_mind.custom_gestures import MotionEvents
 from nzeus_mind.gesture_board import GestureBoard
@@ -264,8 +264,8 @@ class Engine:
             self.say(t("Connecting to {name} ({address}) ..." if address else "Connecting to {name} ...",
                        name=device_label(headset), address=address))
             hs = Headset(headset, address=address or None)
-            hs.connect()
             self._hs = hs
+            hs.connect()
             self.say(t("Sensors: {names}" + ("" if hs.has_motion else "  (no motion sensor)"),
                        names=", ".join(hs.eeg_names)))
             self._jaw_ch = pick_two(hs, JAW_SENSORS)
@@ -301,7 +301,7 @@ class Engine:
             self._loop()
         except Exception as e:
             self.say(t("Connection problem: {why}", why=str(e)))
-            self.last_error = ("lost" if self.state == "running" else "failed", str(e))
+            self.last_error = ("lost" if self.state in ("running", "calibrating") else "failed", str(e))
         finally:
             if self._hs:
                 self._hs.close()
@@ -342,8 +342,11 @@ class Engine:
         while time.time() < end and not self._halted():
             time.sleep(every)
             self._read()
-            if collect is not None:
-                out.append(self._hs.latest_eeg(channels, length))
+            eeg = self._new.get("eeg")
+            if collect is not None and eeg is not None and eeg.size:
+                window = self._hs.latest_eeg(channels, length)
+                if window.shape[1] >= int(length * self._hs.sample_rate):
+                    out.append(window)
             self.instruction = self.instruction.split(" - ")[0] + " - " + t("{s} s", s=int(end - time.time()) + 1)
         return out
 
@@ -356,6 +359,9 @@ class Engine:
         rest = self._wait(JAW_CAL_SECONDS, collect=True, channels=self._jaw_ch, length=1.0)
         if self._halted():
             self._cancelled("jaw")
+            return
+        if len(rest) < JAW_CAL_SECONDS / (2 * TICK):
+            self.say(t("Not enough EEG to calibrate. Check the headset and try again."))
             return
         det = JawDetector(self._hs.sample_rate)
         det.calibrate(rest)
@@ -389,6 +395,9 @@ class Engine:
                               length=RELAX_WINDOW, every=RELAX_EVERY)
         if self._halted():
             self._cancelled("relax")
+            return
+        if min(len(open_w), len(closed_w)) < RELAX_CAL_SECONDS / (2 * RELAX_EVERY):
+            self.say(t("Not enough EEG to calibrate. Check the headset and try again."))
             return
         winsound.Beep(1000, 150)
         winsound.Beep(1000, 150)
@@ -426,21 +435,57 @@ class Engine:
         last_relax = last_light = last_brain = last_heart = last_osc = 0.0
         last_rgb = None
         t0 = time.time()
+        last_eeg = time.monotonic()
+        signal_lost = False
+        relax_samples = False
+        self._eyes = EyesClosed()
         while not self._stop.is_set():
             if self._task:
                 task, self._task = self._task, None
                 (self._calibrate_jaw if task == "jaw" else self._calibrate_relax)()
                 self.state, self.instruction = "running", ""
+                self._eyes.since = None
+                last_eeg = self._hs.last_eeg_data or last_eeg
                 continue
 
             time.sleep(TICK)
             self._read()
             now = time.time()
+            tick = time.monotonic()
+            eeg = self._new.get("eeg")
+            fresh = eeg is not None and eeg.size > 0
+            if tick - last_eeg >= EEG_GAP_SECONDS and not signal_lost:
+                signal_lost = True
+                relax_samples = False
+                self._eyes.since = None
+                self._eyes.armed = False
+                if self.jaw:
+                    self.jaw.reset()
+                if self.relax:
+                    self.relax.score = None
+                for combo in list(self.board.combos.values()):
+                    combo.reset()
+                self._gestures = HeadGestures() if self.has_motion else None
+                self._moves = MotionEvents(self.motion_rate) if self.has_motion else None
+                self.recent_moves.clear()
+                self.relax_score = self.bands = self.waves = self.waves_at = self.quality = None
+                self.heart = self.heart_wave = None
+                self.strength, self.biting, self.head = 0.0, False, (0.0, 0.0)
+                self.say(t("EEG signal lost. Actions are paused until it returns."))
+            if fresh:
+                last_eeg = tick
+                relax_samples = True
+                if signal_lost:
+                    signal_lost = False
+                    self.say(t("EEG signal restored."))
+            if signal_lost:
+                continue
 
             checking = self.bite_check_until > now                # waiting for the test bite
             listening = self.gestures_enabled or self.pause_gesture() is not None or checking
-            if self.jaw and listening:
-                self.strength, events = self.jaw.update(self._hs.latest_eeg(self._jaw_ch, 1.0), now - t0)
+            jaw_window = self._hs.latest_eeg(self._jaw_ch, 1.0) if self.jaw and listening and fresh else None
+            if jaw_window is not None and jaw_window.shape[1] >= self._hs.sample_rate:
+                self.strength, events = self.jaw.update(jaw_window, now - t0)
                 self.biting = self.jaw.biting
                 self._rec.strength(self.strength, self.biting)
                 for e in events:
@@ -504,13 +549,17 @@ class Engine:
                 last_osc = now
                 self._send_osc()
 
-            if self.relax and self.relax_enabled and now - last_relax >= RELAX_EVERY:
+            if self.relax and self.relax_enabled and relax_samples and now - last_relax >= RELAX_EVERY:
                 last_relax = now
-                score = self.relax.update(self._hs.latest_eeg(self._relax_ch, RELAX_WINDOW))
+                relax_samples = False
+                window = self._hs.latest_eeg(self._relax_ch, RELAX_WINDOW)
+                if window.shape[1] < int(RELAX_WINDOW * self._hs.sample_rate):
+                    continue
+                score = self.relax.update(window)
                 if score is not None:
                     self.relax_score = score
                     self._rec.event("relax", f"{score:.3f}")
-                    if (self.gestures_enabled or self.pause_gesture() is not None) and                             self._eyes.update(score, now):
+                    if (self.gestures_enabled or self.pause_gesture() is not None) and self._eyes.update(score, now):
                         self._gesture("eyes-closed", now)
                     rgb = relax_color(score)
                     if self.drive_lights and self.lights and now - last_light >= LIGHT_EVERY and rgb != last_rgb:
