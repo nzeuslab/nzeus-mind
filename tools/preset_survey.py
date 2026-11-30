@@ -3,8 +3,9 @@ Try several sensor presets over USB and report what each one streams.
 A preset tells the headband which sensors to switch on (it is re-sent every
 session by the official tools, so it is not a permanent setting).
 
-Run:  .venv\Scripts\python.exe preset_survey.py
+Run:  .venv\Scripts\python.exe -m tools.preset_survey --port COM3
 """
+import argparse
 import json
 import time
 from collections import Counter
@@ -12,7 +13,6 @@ from pathlib import Path
 
 import serial
 
-PORT = "COM16"
 SECONDS = 3
 # Preset names seen in Muse tools (the 10xx ones are Athena-era). Unknown ones are just refused.
 PRESETS = ["p20", "p21", "p22", "p50", "p51", "p1034", "p1035", "p1041", "p1042",
@@ -53,9 +53,12 @@ def summarise(raw):
 
 
 def main():
-    out = Path(__file__).parent / "recordings" / "preset_survey"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", required=True, help="The headset's COM port in Device Manager")
+    args = parser.parse_args()
+    out = Path(__file__).resolve().parents[1] / "recordings" / "preset_survey"
     out.mkdir(parents=True, exist_ok=True)
-    with serial.Serial(PORT, 115200, timeout=0) as port:
+    with serial.Serial(args.port, 115200, timeout=0) as port:
         port.dtr = port.rts = True
         for preset in PRESETS:
             send(port, "h"); read_for(port, 0.4)

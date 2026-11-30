@@ -26,7 +26,7 @@ from nzeus_mind.paths import load_settings
 
 # Every headset the app offers: short name -> (name on screen, BrainFlow board, how it connects).
 # How it connects decides what the "address" box means:
-#   "mac"    Bluetooth address, like 00:55:DA:12:34:56 (optional for most: BrainFlow searches by name)
+#   "mac"    Bluetooth address, like 00:55:DA:XX:XX:XX (optional for most: BrainFlow searches by name)
 #   "port"   the USB dongle's COM port, like COM3 (needed)
 #   "serial" the device's serial number / ID (optional, except the Neurosity Crown)
 #   "none"   nothing to fill in

@@ -7,16 +7,15 @@ scaled to the same size, so one noisy channel can't decide on its own.
 It only answers when the pulse stands out clearly ("clarity"); moving or talking breaks the pulse,
 and then it says nothing instead of guessing.
 
-Found on the Muse S Athena (2026-11-25 wear test): 80-83 bpm at rest, two methods agreeing.
-Nobody wearing it gave a fake ~45 bpm "pulse" from room light flicker, so readings need the
-headset on the skin; the clarity check is tuned to reject that.
+Room light produced a false pulse in a bench test. Use the headset on the skin
+and treat an estimate as a signal for experiments.
 """
 import numpy as np
 from scipy.signal import butter, sosfiltfilt, welch
 
 WINDOW_S = 10.0          # seconds of light data per reading
 LOW_BPM, HIGH_BPM = 42, 180
-MIN_CLARITY = 6.0        # pulse peak must be this many times the average (tuned on his recordings)
+MIN_CLARITY = 6.0        # pulse peak must be this many times the average
 
 
 class HeartRate:

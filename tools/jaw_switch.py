@@ -8,11 +8,11 @@ While it runs, help it learn:
     F = "that click was a mistake"   (false click)
     M = "I double-bit and nothing happened"   (missed)
 
-Run:  .venv\Scripts\python.exe jaw_switch.py                 (Muse S Athena over Bluetooth, lights or play/pause)
-      .venv\Scripts\python.exe jaw_switch.py --action play-pause        (pause/play music)
-      .venv\Scripts\python.exe jaw_switch.py --action keys:ctrl+alt+f9  (any shortcut)
-      .venv\Scripts\python.exe jaw_switch.py --action beep   (just beep)
-      .venv\Scripts\python.exe jaw_switch.py --headset fake  (test without a headset)
+Run:  .venv\Scripts\python.exe -m tools.jaw_switch                 (Muse S Athena over Bluetooth, lights or play/pause)
+      .venv\Scripts\python.exe -m tools.jaw_switch --action play-pause        (pause/play music)
+      .venv\Scripts\python.exe -m tools.jaw_switch --action keys:ctrl+alt+f9  (any shortcut)
+      .venv\Scripts\python.exe -m tools.jaw_switch --action beep   (just beep)
+      .venv\Scripts\python.exe -m tools.jaw_switch --headset fake  (test without a headset)
       add --no-record to skip recording
 Stop: Ctrl+C
 """

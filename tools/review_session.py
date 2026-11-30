@@ -2,8 +2,8 @@ r"""
 Look back at a recorded NZEUS Mind session: summary + a chart of the bite strength
 with every click and every F / M label you pressed.
 
-Run:  .venv\Scripts\python.exe review_session.py            (newest session)
-      .venv\Scripts\python.exe review_session.py <folder>   (a specific one)
+Run:  .venv\Scripts\python.exe -m tools.review_session            (newest session)
+      .venv\Scripts\python.exe -m tools.review_session <folder>   (a specific one)
 """
 import csv
 import json
@@ -14,7 +14,7 @@ import matplotlib
 matplotlib.use("Agg")                     # draw to a file, no window
 import matplotlib.pyplot as plt
 
-SESSIONS = Path(__file__).resolve().parent / "recordings" / "sessions"
+SESSIONS = Path(__file__).resolve().parents[1] / "recordings" / "sessions"
 
 
 def read_csv(path):

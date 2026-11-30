@@ -2,7 +2,7 @@ r"""
 Muse S Athena: record sensor data over the USB cable (no Bluetooth).
 
 What it does:
-  1. Opens the headband's USB serial port (COM16 on NZEUSLAB).
+  1. Opens the headband's USB serial port.
   2. Sends the same start commands the Bluetooth apps use: h (halt), preset, dc001 (start).
   3. Saves every byte for N seconds to a .raw file (the untouched original).
   4. Sends h (halt) to stop the stream.
@@ -10,8 +10,8 @@ What it does:
      writes one CSV per sensor (EEG, IMU, OPTICS, ...) with the hex turned into numbers.
 
 Run:
-  .venv\Scripts\python.exe muse_usb_stream.py --seconds 20
-  .venv\Scripts\python.exe muse_usb_stream.py --seconds 20 --preset p1041 --tag eyes-closed
+  .venv\Scripts\python.exe -m tools.muse_usb_stream --port COM3 --seconds 20
+  .venv\Scripts\python.exe -m tools.muse_usb_stream --port COM3 --seconds 20 --preset p1041
 """
 import argparse
 import csv
@@ -83,13 +83,13 @@ def parse(raw):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--port", default="COM16")
+    ap.add_argument("--port", required=True, help="The headset's COM port in Device Manager")
     ap.add_argument("--seconds", type=float, default=10)
     ap.add_argument("--preset", default="p1041")
     ap.add_argument("--tag", default="test", help="short label for the file name")
     args = ap.parse_args()
 
-    out_dir = Path(__file__).parent / "recordings"
+    out_dir = Path(__file__).resolve().parents[1] / "recordings"
     out_dir.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     base = out_dir / f"{stamp}_{args.preset}_{args.tag}"

@@ -66,7 +66,7 @@ LOST_AFTER_S = 2.0         # no data for this long = show "HEADBAND LOST" (2026-
 LABELS = {"ar": {SEND: "إرسال", SPACE: "مسافة", DELETE: "حذف", LANG: "EN", CLOSE: "إغلاق", CENTER: "توسيط"},
           "en": {SEND: "Send", SPACE: "space", DELETE: "delete", LANG: "عربي", CLOSE: "close", CENTER: "center"}}
 SURE = {"ar": "أكيد؟", "en": "Sure?"}                     # SEND after the first bite
-# the same colours as the NZEUS Mind window (DESIGN.md), so the keyboard looks like part of the app
+# the same colours as the NZEUS Mind window, so the keyboard looks like part of the app
 BG, FIELD, TILE, TILE_HI, LINE = (0, 0, 0), (13, 17, 23), (22, 27, 34), (32, 40, 51), (48, 54, 61)
 TEXT, DIM = (255, 255, 255), (154, 164, 174)
 CYAN, CYAN_HI, CYAN_GLOW = (34, 211, 238), (103, 232, 249), (14, 58, 68)

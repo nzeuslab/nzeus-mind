@@ -3,7 +3,7 @@ Show which frequencies are in each EEG channel of a recording, and save a chart.
 Useful to spot mains hum (50 Hz in Kuwait) and, when worn, brain rhythms
 like alpha (8-12 Hz, stronger with eyes closed).
 
-Run:  .venv\Scripts\python.exe eeg_spectrum.py recordings\2026-11-25_171104_p1041_on-desk
+Run:  .venv\Scripts\python.exe -m tools.eeg_spectrum recordings\example-session
 """
 import sys
 
@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.signal import welch
 
-from analyse_recording import load
+from tools.analyse_recording import load
 
 FS = 256                                   # EEG samples per second
 UV_PER_COUNT = 1450.0 / 16383.0            # microvolts per raw count (from OpenMuse)

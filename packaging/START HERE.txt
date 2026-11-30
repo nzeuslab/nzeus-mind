@@ -1,5 +1,5 @@
 NZEUS Mind - build things that react to your brain, muscles and heart (Windows)
-Full guide: github.com/nzeuslab/nzeus-mind  (section "How to use")
+Full guide: github.com/nzeuslab/nzeus-mind/blob/main/docs/guide.md
 
 START
 1. Double-click "NZEUS Mind.exe".
@@ -55,6 +55,6 @@ HANDS-FREE KEYBOARD (Arabic + English) - TYPES INTO ANY APP (needs a headset wit
 
 YOUR DATA
 Recordings are saved in Documents\NZEUS Mind; your gestures and settings in %APPDATA%\NZEUS Mind.
-They never leave your PC.
+OSC sends live measurements to the destination you choose when enabled.
 
 Not a medical device. Code, help and updates: github.com/nzeuslab/nzeus-mind

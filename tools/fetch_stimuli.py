@@ -6,7 +6,7 @@ eegnb/stimuli/visual/face_house. Originally from Haxby et al. (2001), Science 29
 2425-2430. Licence: Creative Commons Attribution-ShareAlike 3.0 (credit the authors).
 The pictures are NOT stored in this repo; this script fetches them into stimuli/.
 
-Run:  .venv\Scripts\python.exe fetch_stimuli.py
+Run:  .venv\Scripts\python.exe -m tools.fetch_stimuli
 """
 import json
 import urllib.request
@@ -16,7 +16,7 @@ from pathlib import Path
 from PIL import Image
 
 API = "https://api.github.com/repos/NeuroTechX/EEG-ExPy/contents/eegnb/stimuli/visual/face_house"
-OUT = Path(__file__).resolve().parent / "stimuli" / "face_house"
+OUT = Path(__file__).resolve().parents[1] / "stimuli" / "face_house"
 HEADERS = {"User-Agent": "nzeus-mind-stimuli-fetch"}
 
 

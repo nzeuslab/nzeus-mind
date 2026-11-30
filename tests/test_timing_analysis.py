@@ -15,7 +15,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import nzeus_mind.muse_clock as mc          # noqa: E402
-import vision_timing_test as vt             # noqa: E402
+from tools import vision_timing_test as vt             # noqa: E402
 
 TRUE_DELAY, TRUE_JITTER = 40.0, 5.0         # ms
 

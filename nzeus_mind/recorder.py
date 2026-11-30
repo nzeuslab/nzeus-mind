@@ -2,7 +2,7 @@
 Session recorder: every time an NZEUS Mind app runs, save what happened so we can
 learn from it later (tune detectors now, train AI builds later).
 
-One folder per session, e.g. recordings/sessions/2026-11-25_191502_jaw-switch/
+One folder per session, e.g. recordings/sessions/YYYY-MM-DD_HHMMSS-jaw-switch/
     info.json       headset, channel names, settings, start time, rest level
     eeg.csv         raw EEG (BrainFlow format: one row per sample, one column per data row)
     motion.csv      accelerometer + gyro (if the headset has them)

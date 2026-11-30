@@ -6,8 +6,8 @@ amber = alert, violet = settling, deep blue = relaxed.
 Calibration (once per session, ~45 s): 20 s eyes open, then 20 s eyes closed.
 A beep tells you when to close and open your eyes.
 
-Run:  .venv\Scripts\python.exe relax_light.py
-      .venv\Scripts\python.exe relax_light.py --headset fake --no-lights   (test)
+Run:  .venv\Scripts\python.exe -m tools.relax_light
+      .venv\Scripts\python.exe -m tools.relax_light --headset fake --no-lights   (test)
 Stop: Ctrl+C
 """
 import argparse

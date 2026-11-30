@@ -2,7 +2,7 @@ r"""
 Quick look at a recording made by muse_usb_stream.py.
 Prints min / max / average / spread for every channel of every sensor.
 
-Run:  .venv\Scripts\python.exe analyse_recording.py recordings\2026-11-25_171104_p1041_on-desk
+Run:  .venv\Scripts\python.exe -m tools.analyse_recording recordings\example-session
       (give the file name WITHOUT the _EEG.csv / .raw ending)
 """
 import csv

@@ -1,0 +1,37 @@
+# Build and test
+
+## Run from the code (Windows)
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe nzeus_mind_app.py
+```
+
+Build the .exe yourself:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pyinstaller
+.\.venv\Scripts\python.exe -m PyInstaller --noconfirm --distpath dist --workpath build "packaging\NZEUS Mind.spec"
+```
+
+## Test with simulated input
+
+From the project root:
+
+    .\.venv\Scripts\python.exe tests\test_release_regressions.py
+    .\.venv\Scripts\python.exe tests\test_keyboard_lang.py
+    .\.venv\Scripts\python.exe tests\test_language_switch.py
+    .\.venv\Scripts\python.exe tests\test_lights.py
+    .\.venv\Scripts\python.exe tests\test_signal_analysis.py
+    .\.venv\Scripts\python.exe tests\test_typer_diff.py
+    .\.venv\Scripts\python.exe tests\test_timing_analysis.py
+    .\.venv\Scripts\python.exe nzeus_mind_app.py --headset fake --screenshot build\preview
+
+Add --lang ar for Arabic screenshots. The screenshot run needs a visible Windows desktop.
+
+The jaw and relax replay tests accept an optional path to a wear-test session you record yourself. They skip without a path. Keep recordings private when reporting a bug.
+
+The app runs the keyboard in a separate process while it owns the headset. The GUI reads updates from the background engine. See [lang.py](../nzeus_mind/lang.py) and [rtl.py](../nzeus_mind/rtl.py) for the main UI translations and layout.
+
+See [bench tools](../tools/README.md) for the experimental scripts.

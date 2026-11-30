@@ -6,8 +6,8 @@ screen: the screen flashes white 40 times, the app writes down the exact PC time
 flash, and the headset records when its light sensors saw it. If the delay between the
 two is STEADY, our sample times are precise enough to catch "what did I see" brain waves.
 
-Run:  .venv\Scripts\python.exe vision_timing_test.py
-      .venv\Scripts\python.exe vision_timing_test.py --analyse <folder>   (re-check an old run)
+Run:  .venv\Scripts\python.exe -m tools.vision_timing_test
+      .venv\Scripts\python.exe -m tools.vision_timing_test --analyse <folder>   (re-check an old run)
 Needs: headband ON (not worn), USB unplugged, phone app closed. Not for people with
 photosensitive epilepsy (the screen flashes).
 """
@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 FLASHES = 40
 FLASH_ON = 0.25                     # seconds white
 DARK_MIN, DARK_MAX = 0.6, 1.0       # seconds black between flashes (random, so nothing locks in)

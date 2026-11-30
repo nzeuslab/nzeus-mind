@@ -6,7 +6,7 @@ counts every click. Any click outside the "double bites" step is a false click,
 so you don't need to press anything. It only beeps; your lights stay as they are.
 
 Have ready: something to chew (gum or a snack) and a drink.
-Run:  .venv\Scripts\python.exe stress_test.py
+Run:  .venv\Scripts\python.exe -m tools.stress_test
 """
 import argparse
 import signal

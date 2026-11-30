@@ -1,8 +1,8 @@
 # Muse S Athena USB probe: asks "what version are you?" and prints any reply.
 # Only sends version requests (read-only). Nothing is written or changed on the headband.
-# Run:  powershell -ExecutionPolicy Bypass -File usb_version_probe.ps1
+# Run: .\tools\usb_version_probe.ps1 -Port COM3
 
-$portName = 'COM16'
+param([Parameter(Mandatory)][string]$Port)
 
 # Each test = a name + the exact bytes to send.
 # Over Bluetooth, Muse commands are: [length byte] + text + newline.
@@ -14,7 +14,7 @@ $tests = @(
   @{ Name = 'v1 (plain text + CR LF)';                 Bytes = [System.Text.Encoding]::ASCII.GetBytes("v1`r`n") }
 )
 
-$p = New-Object System.IO.Ports.SerialPort $portName, 115200
+$p = New-Object System.IO.Ports.SerialPort $Port, 115200
 $p.DtrEnable = $true   # tell the device someone is listening
 $p.RtsEnable = $true
 $p.Open()

@@ -12,8 +12,8 @@ SAFETY: while you WEAR it on the USB cable, the sensors on your skin are wired t
 the computer. Use a laptop running on battery (charger unplugged) or a USB
 isolator, not the mains-powered desktop.
 
-Run:  .venv\Scripts\python.exe wear_tests.py
-      .venv\Scripts\python.exe wear_tests.py --report-only recordings\wear_2026-...
+Run:  .venv\Scripts\python.exe -m tools.wear_tests --port COM3
+      .venv\Scripts\python.exe -m tools.wear_tests --report-only recordings\wear_2026-...
 """
 import argparse
 import time
@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 from scipy.signal import welch, butter, filtfilt
 
-import muse_usb_stream as mus
+from tools import muse_usb_stream as mus
 
 STEPS = [
     ("rest-open",   20, "Sit still, eyes OPEN, look at one spot."),
@@ -114,13 +114,15 @@ def report(folder):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--port", default="COM16")
+    ap.add_argument("--port", help="The headset's COM port in Device Manager")
     ap.add_argument("--report-only", help="folder of an earlier run")
     args = ap.parse_args()
     if args.report_only:
         report(Path(args.report_only))
         return
-    folder = Path(__file__).parent / "recordings" / f"wear_{datetime.now():%Y-%m-%d_%H%M%S}"
+    if not args.port:
+        ap.error("--port is required when capturing a new session")
+    folder = Path(__file__).resolve().parents[1] / "recordings" / f"wear_{datetime.now():%Y-%m-%d_%H%M%S}"
     folder.mkdir(parents=True)
     print(__doc__.split("Run:")[0])
     run_steps(folder, args.port)

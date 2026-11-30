@@ -9,8 +9,8 @@ Bands (how fast the waves are, in waves per second = Hz):
     beta 13-30   alert, thinking
     gamma 30-45  very fast; on a forehead headset mostly muscle (jaw, eyebrows)
 
-Signal check (per sensor, last 2 s, measured on his recordings 2026-11-27): a still sensor on the skin
-reads ~3-15 uV; bites and movement 50-300 uV; a flat line means no signal at all.
+The signal check uses the last two seconds per sensor. Movement and jaw
+activity raise the reading, while a flat line indicates missing signal.
 """
 import numpy as np
 from scipy.signal import butter, iirnotch, sosfiltfilt, tf2sos, welch

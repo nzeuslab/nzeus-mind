@@ -4,13 +4,13 @@
 # check the headband is still healthy before the next command.
 #
 # Example:
-#   powershell -ExecutionPolicy Bypass -File muse_usb_cmd.ps1 -Commands s -Listen 2
-#   powershell -ExecutionPolicy Bypass -File muse_usb_cmd.ps1 -Commands d,h -Listen 3
+#   .\tools\muse_usb_cmd.ps1 -Port COM3 -Commands s -Listen 2
+#   .\tools\muse_usb_cmd.ps1 -Port COM3 -Commands d,h -Listen 3
 param(
   [string[]]$Commands,          # commands to send, in order (e.g. s, d, h)
   [double]$Listen = 2,          # seconds to listen after each command
-  [string]$Port = 'COM16',
-  [string]$OutDir = "$PSScriptRoot\logs"
+  [Parameter(Mandatory)][string]$Port,
+  [string]$OutDir = (Join-Path (Split-Path $PSScriptRoot) 'logs')
 )
 
 # Read everything that arrives for $seconds and return it as a byte array

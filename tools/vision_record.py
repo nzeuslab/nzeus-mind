@@ -14,8 +14,8 @@ Fairness rules (so a model can't "cheat" later):
 Session: 4 blocks x 60 pictures (~1 min each) with rests = ~6 minutes.
 Do 3 sessions on different days before training (stage 3).
 
-Run:  .venv\Scripts\python.exe vision_record.py
-      .venv\Scripts\python.exe vision_record.py --images stimuli\face_house --blocks 4
+Run:  .venv\Scripts\python.exe -m tools.vision_record
+      .venv\Scripts\python.exe -m tools.vision_record --images stimuli\face_house --blocks 4
 Test without headset:  --no-headset --auto
 """
 import argparse
@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 ON = 0.3                          # seconds a picture stays on screen
 GAP_MIN, GAP_MAX = 0.6, 1.0       # seconds of grey between pictures
 SIZE = 360                        # picture size on screen (pixels)

@@ -12,10 +12,10 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-import muse_usb_stream as mus                     # noqa: E402
+from tools import muse_usb_stream as mus                     # noqa: E402
 from nzeus_mind.relax import RelaxMeter, WINDOW   # noqa: E402
 
-FOLDER = ROOT / "recordings" / "wear_2026-11-25_173724"
+FOLDER = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 FS = 256
 UV = 1450.0 / 16383.0
 CHANNELS = [2, 5]                  # over USB: v2 = TP9, v5 = TP10
@@ -32,8 +32,8 @@ def windows(sig, step=0.5):
 
 
 def main():
-    if not FOLDER.exists():
-        print("Recording not found (private data on the lab PC). Skipping.")
+    if FOLDER is None or not FOLDER.is_dir():
+        print("SKIP: pass the path to your own wear-test session.")
         return
     eo, ec = load("rest-open"), load("rest-closed")
     half_o, half_c = eo.shape[1] // 2, ec.shape[1] // 2
