@@ -30,3 +30,6 @@ reel/
 # The built app (goes on the GitHub Releases page, not in the code)
 dist/
 build/
+
+# Google's face-tracking model for the gaze test (4 MB download, not ours to store)
+models/
