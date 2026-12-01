@@ -20,6 +20,7 @@ No pictures are saved: only numbers (recordings\gaze\<time>.json and .npz), so t
 later without you sitting through it again.
 
 Run:   .venv\Scripts\python.exe tools\gaze_test.py
+       add  --film reel\footage\eyes   to record the window for a reel (clean screen, running clock, N = new take)
 Keys:  SPACE = start / skip to the next part    ESC = quit
        first screen, when a calibration is remembered:  K = straight to the keyboard   X = forget it
        in the play part:  T = practice (hit 12 amber keys: gives a score)
@@ -42,7 +43,7 @@ from nzeus_mind.keyboard import LAYOUTS  # noqa: E402
 from nzeus_mind.paths import RECORDINGS  # noqa: E402
 
 BG, TILE, TEXT, DIM = (0, 0, 0), (22, 27, 34), (255, 255, 255), (154, 164, 174)
-CYAN, LIT, AMBER, GREEN = (34, 211, 238), (10, 52, 60), (240, 160, 32), (63, 185, 80)
+CYAN, LIT, AMBER, GREEN = (0, 215, 234), (0, 46, 52), (240, 160, 32), (63, 185, 80)   # cyan = the lab's #00d7ea
 SETTLE_S = 0.9            # your eyes travel to a new dot: nothing is collected for this long
 COLLECT_S = 1.2           # ...then this long is collected
 # dots: the corners, the edges, the middle and 4 in between (each 0..1 of the area)
@@ -133,6 +134,9 @@ def main():
     ap.add_argument("--max-seconds", type=float, default=0, help=argparse.SUPPRESS)
     ap.add_argument("--fake", action="store_true", help=argparse.SUPPRESS)      # no camera: check the screens
     ap.add_argument("--shots", default="", help=argparse.SUPPRESS)              # folder for a picture of each part
+    ap.add_argument("--film", default="", metavar="FOLDER",
+                    help="for filming a reel: records this window into FOLDER (needs ffmpeg), hides the help "
+                         "text and shows a running clock. On the keyboard, N starts a new take")
     args = ap.parse_args()
 
     pygame.init()
@@ -141,6 +145,24 @@ def main():
     os.environ["SDL_VIDEO_WINDOW_POS"] = f"{(dw - W) // 2},40"
     screen = pygame.display.set_mode((W, H), pygame.NOFRAME)
     pygame.display.set_caption("NZEUS Mind - gaze test")
+    rec = None
+    if args.film and not args.fake:                                  # record this window, from now until it closes
+        import subprocess
+        pygame.display.flip()
+        pygame.event.pump()
+        Path(args.film).mkdir(parents=True, exist_ok=True)
+        video = Path(args.film) / f"screen-{time.strftime('%Y-%m-%d_%H%M%S')}.mkv"
+        try:
+            # (crop: with Windows display scaling the grab comes out bigger than the window, with the window
+            # in its top-left corner. Cropping to the window's own size is right with or without scaling.)
+            pygame.mouse.set_visible(False)
+            rec = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "gdigrab", "-framerate", "30",
+                                    "-draw_mouse", "0", "-i", "title=NZEUS Mind - gaze test",
+                                    "-vf", f"crop={W - W % 2}:{H - H % 2}:0:0", "-c:v", "h264_nvenc", "-preset", "p5",
+                                    "-cq", "19", "-pix_fmt", "yuv420p", str(video)],
+                                   stdin=subprocess.PIPE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except OSError as e:
+            print("Could not start the screen recording (is ffmpeg installed?):", e)
     s = H / 1100
     seg = r"C:\Windows\Fonts\segoeui.ttf"
     segl = r"C:\Windows\Fonts\segoeuil.ttf"
@@ -211,6 +233,9 @@ def main():
     recentres = 0
     cur, held, raw, looked, flash = None, None, None, [], None     # keyboard: the key under the dot, its history
     typed, picks, deletes = "", 0, 0                                # typing: the text, and how it went
+    take_no, take_t0 = 1, None                                      # filming: which take, and when it began
+    consolas = r"C:\Windows\Fonts\consola.ttf"
+    f_clock = pygame.font.Font(consolas if os.path.exists(consolas) else None, int(34 * s))
     pick_log = []
     rtl = args.lang == "ar"
     order = [k for row in LAYOUTS[args.lang][:5] for k in (reversed(row) if rtl else row)]   # commonest first
@@ -306,6 +331,9 @@ def main():
                 remembered = 0
             elif e.type == pygame.KEYDOWN and phase == "play" and e.key == pygame.K_r:
                 begin("recentre")
+            elif e.type == pygame.KEYDOWN and phase == "play" and e.key == pygame.K_n:
+                typed, take_no, take_t0 = "", take_no + 1, now       # a new take: empty text, clock back to zero
+                pick_log.append([round(now - t_start, 2), "take", take_no])
             elif e.type == pygame.KEYDOWN and phase == "play" and e.key == pygame.K_t:
                 start_practice()
             elif e.type == pygame.KEYDOWN and phase == "play" and e.key == pygame.K_v:
@@ -379,7 +407,8 @@ def main():
                    "I lost your eyes: face the camera" if h is None else
                    f"eyes on the centre dot · touch the marks with the white circle · {len(left)} left" if left
                    else "all done")
-            say(f_s, msg, AMBER if far or h is None else DIM, W // 2, H - int(40 * s))
+            if not args.film or far or h is None:
+                say(f_s, msg, AMBER if far or h is None else DIM, W // 2, H - int(40 * s))
             if (not left and el > HEAD_MIN_S * quick) or el > HEAD_MAX_S * quick:
                 fit_err = gaze.fit()
                 t_fit = time.time()
@@ -427,9 +456,10 @@ def main():
             glow(px(target), r, CYAN if phase == "calibrate" else AMBER)
             label = {"calibrate": "look at each dot", "check": "accuracy check",
                      "recentre": "re-centre: look at the dot"}[phase]
-            say(f_s, label + (f"  {idx + 1}/{len(pts)}" if len(pts) > 1 else "")
-                + ("" if tracking else "   -   I lost your eyes: face the camera"), DIM if tracking else AMBER,
-                W // 2, H - int(40 * s))
+            if not args.film or not tracking:
+                say(f_s, label + (f"  {idx + 1}/{len(pts)}" if len(pts) > 1 else "")
+                    + ("" if tracking else "   -   I lost your eyes: face the camera"), DIM if tracking else AMBER,
+                    W // 2, H - int(40 * s))
 
         else:                                                        # play / practice: the typing keyboard
             gap = int(10 * s)
@@ -547,8 +577,13 @@ def main():
             elif typed:
                 img = f_key.render(typed[-40:], True, TEXT)
                 screen.blit(img, img.get_rect(center=strip.center))
-            else:
+            elif not args.film:
                 say(f_m, "look at a key, then blink twice to pick it", DIM, W // 2, strip.y + int(22 * s))
+            if args.film and phase == "play":                      # a running clock: proof the take is unbroken
+                take_t0 = take_t0 or now
+                el_take = now - take_t0
+                img = f_clock.render(f"{int(el_take // 60):02d}:{el_take % 60:04.1f}", True, DIM)
+                screen.blit(img, img.get_rect(midleft=(strip.left + int(24 * s), strip.centery)))
             wait2 = (not gaze.closing and gaze.blinks and now - gaze.last_blink() < 0.6)   # one blink seen: waiting
             for j in range(2):                                     # two small lamps: your blinks
                 on = gaze.closing or (wait2 and j == 0)
@@ -559,9 +594,12 @@ def main():
                 note = f"   ·   practice: {practices[-1]['right']} of {practices[-1]['keys']} right"
             if getattr(gaze, "forgot", 0):
                 note += "   ·   the camera view had changed: the old calibration was dropped"
-            say(f_s, "T = practice   ·   V = 12 dots: fine-tune   ·   R = re-centre   ·   C = full calibration   ·   "
-                     "ESC = done" + note + ("" if tracking else "   ·   I lost your eyes"),
-                DIM if tracking else AMBER, W // 2, H - int(40 * s))
+            if not args.film:
+                say(f_s, "T = practice   ·   V = 12 dots: fine-tune   ·   R = re-centre   ·   C = full calibration   ·   "
+                         "ESC = done" + note + ("" if tracking else "   ·   I lost your eyes"),
+                    DIM if tracking else AMBER, W // 2, H - int(40 * s))
+            elif not tracking:
+                say(f_s, "I lost your eyes", AMBER, W // 2, H - int(40 * s))
 
         # every new camera frame, as numbers (no picture): for improving the maths later
         if gaze.latest is not None and gaze.latest[0] != last_logged:
@@ -590,6 +628,12 @@ def main():
         clock.tick(60)
 
     gaze.stop()
+    if rec is not None:                                              # finish the video file before the window goes
+        try:
+            rec.communicate(b"q", timeout=15)
+        except Exception:
+            rec.kill()
+        print("Screen recording saved in", args.film)
     pygame.quit()
     if not args.fake and gaze.calibrated:
         gaze.save(cal_file)
