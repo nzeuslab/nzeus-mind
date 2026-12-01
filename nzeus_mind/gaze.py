@@ -16,7 +16,7 @@ at dots; then keep looking at one dot while turning the head) finds the 11 numbe
 every face, seat and camera (MODEL_START).
 
 Why not a plain straight-line fit from the numbers to the screen? That was the first version. Measured on
-the owner's runs (2026-11-30): it only knows the head position it was calibrated in. When he sat a little
+real runs (2026-11-30): it only knows the head position it was calibrated in. After sitting a little
 differently the whole screen slid 4-6 cm, and adding the head numbers to it made it worse (wild when the
 head left the range it had seen). The line-of-sight version, calibrated in one sitting and used in the
 next, was typically 2.5-5 cm off with almost no sideways slide.
@@ -48,6 +48,26 @@ from pathlib import Path
 import numpy as np
 
 MODEL = Path(__file__).resolve().parent.parent / "models" / "face_landmarker.task"
+# Google's face-tracking model for MediaPipe (Apache 2.0 licence). It is not stored in this project:
+# fetch_model() downloads it once (about 4 MB).
+MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/"
+             "float16/1/face_landmarker.task")
+
+
+def fetch_model(path=MODEL):
+    """Download the face-tracking model if it isn't there yet. Returns the path."""
+    import urllib.request
+    path = Path(path)
+    if path.exists() and path.stat().st_size > 1_000_000:
+        return path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix(".part")
+    urllib.request.urlretrieve(MODEL_URL, part)
+    if part.stat().st_size < 1_000_000:                         # an error page, not the model
+        part.unlink()
+        raise OSError("the download was too small to be the model")
+    part.replace(path)
+    return path
 
 # MediaPipe face-mesh point numbers (the person's own left / right)
 R_OUTER, R_INNER, R_TOP, R_BOTTOM, R_IRIS = 33, 133, 159, 145, 468
@@ -65,10 +85,10 @@ BLINK_FALL = 0.12         # ...back to within this of normal: it is over
 BLINK_SOFT = 0.10         # lids this far off normal: the picture is not used for the gaze point (lids distort it)
 BLINK_SHUT = 0.85         # this shut, whatever is normal: the iris can't be seen at all
 BLINK_MAX_S = 0.8         # shut for longer than this is not a blink (a new place to look, or eyes resting).
-                          # (His ordinary blinks measure 0.35-0.4 s this way, deliberate ones longer:
+                          # (Ordinary blinks measure 0.35-0.4 s this way, deliberate ones longer:
                           # 0.45 was too tight and would have thrown picks away.)
 GAP_S = 0.6               # two blinks at most this far apart = a double blink
-# The 11 numbers of gaze_model(), as fitted on the owner's two full runs. A new calibration starts from
+# The 11 numbers of gaze_model(), as fitted on two full runs on one setup. A new calibration starts from
 # these and is pulled gently back towards them (PRIOR) wherever its own dots can't tell (for example, dots
 # with a still head can't separate "eyes a bit to the left" from "screen a bit to the left").
 MODEL_START = np.array([5.8, 0.56, -12.4, 2.66, 0.64,          # eye: sideways gain + middle; up-down gains + middle
@@ -78,7 +98,7 @@ PRIOR = 1.0               # (tested 0.001 to 10 on the two runs: 1 was the safes
 KEEP = 4000               # samples remembered between sessions (about 3 minutes of looking at dots)
 VIEW_TOL = 0.2            # remembered samples only count while the face is the same size in the picture, within
                           # this (0.2 = 20 %). Zooming or moving the camera changes it far more (it halved when
-                          # the owner zoomed in), and old samples mixed with new ones wreck the fit: 6 of 12 keys
+                          # the camera was zoomed in), and old samples mixed with new ones wreck the fit: 6 of 12 keys
 # camera modes to try, sharpest first (width, height). A mode is used if it gives 15+ pictures a second.
 # (4K is not in the list: the MX Brio answered a 4K request with 1080p anyway, and every mode tried costs
 # about 8 seconds of start-up, because this camera is slow to change settings.)
@@ -188,7 +208,7 @@ class Stare:
     While you stare it gives the middle (median) of the last WINDOW seconds, so one odd picture doesn't
     move it. NEED pictures in a row further than JUMP away mean you looked elsewhere: it starts again there.
     (The first version used a "1 euro" filter. It glided between places, so the dot crossed the keys in
-    between and lit them one after another: on the owner's run, more key flips than with no smoothing.)"""
+    between and lit them one after another: on a recorded run, more key flips than with no smoothing.)"""
 
     def __init__(self, window=0.6, jump=(0.06, 0.11), need=2):
         self.window, self.jump, self.need = window, jump, need

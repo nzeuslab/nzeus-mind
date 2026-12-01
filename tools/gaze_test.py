@@ -11,7 +11,7 @@ What happens (about a minute, no headset needed):
     5. TYPE         a glowing dot follows your eyes over the full keyboard; the key under it lights up.
                     BLINK TWICE to pick it. Every pick also teaches it a little: the dot should have been
                     on the middle of the key you chose, so it shifts a third of the way there.
-                    (the dot is free, not snapped to the key: the owner tried both and prefers this)
+                    (the dot is free, not snapped to the key: both were tried, and free felt better)
 
 The calibration is remembered (recordings\gaze\my_calibration.npz) and every new round is added to it, so it
 keeps getting better and next time you can go straight to the keyboard (K). The camera must not move:
@@ -19,7 +19,9 @@ if it did, press X on the first screen to forget and start fresh.
 No pictures are saved: only numbers (recordings\gaze\<time>.json and .npz), so the maths can be improved
 later without you sitting through it again.
 
-Run:   .venv\Scripts\python.exe tools\gaze_test.py
+First time:   .venv\Scripts\python.exe -m pip install -r requirements-gaze.txt
+              .venv\Scripts\python.exe tools\gaze_test.py --get-model
+Run:   .venv\Scripts\python.exe tools\gaze_test.py          (--lang en for English letters)
        add  --film reel\footage\eyes   to record the window for a reel (clean screen, running clock, N = new take)
 Keys:  SPACE = start / skip to the next part    ESC = quit
        first screen, when a calibration is remembered:  K = straight to the keyboard   X = forget it
@@ -38,7 +40,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from nzeus_mind.gaze import GazeTracker  # noqa: E402
+from nzeus_mind.gaze import MODEL, MODEL_URL, GazeTracker, fetch_model  # noqa: E402
 from nzeus_mind.keyboard import LAYOUTS  # noqa: E402
 from nzeus_mind.paths import RECORDINGS  # noqa: E402
 
@@ -137,7 +139,17 @@ def main():
     ap.add_argument("--film", default="", metavar="FOLDER",
                     help="for filming a reel: records this window into FOLDER (needs ffmpeg), hides the help "
                          "text and shows a running clock. On the keyboard, N starts a new take")
+    ap.add_argument("--get-model", action="store_true",
+                    help="download Google's face-tracking model (about 4 MB, needed once) and exit")
     args = ap.parse_args()
+    if args.get_model:
+        print("Downloading the face-tracking model from", MODEL_URL)
+        print("Saved:", fetch_model())
+        return
+    if not args.fake and not MODEL.exists():
+        print("The face-tracking model is missing. Get it once (about 4 MB, from Google) with:")
+        print("    .venv\\Scripts\\python.exe tools\\gaze_test.py --get-model")
+        return
 
     pygame.init()
     dw, dh = pygame.display.get_desktop_sizes()[0]
@@ -473,9 +485,9 @@ def main():
                 return pygame.Rect(int(kb.x + col * (kw + gap)), int(kb.y + row * (kh + gap)),
                                    int(kw * wide + gap * (wide - 1)), int(kh * tall + gap * (tall - 1)))
 
-            # every letter has its own key (the owner tried letter groups and hated them), commonest first;
-            # the last column is space and delete, both tall. (No "clear all" key: on his first real try a
-            # mis-aimed double blink picked it and wiped what he had typed.)
+            # every letter has its own key (picking a letter group first was tried and felt worse), commonest first;
+            # the last column is space and delete, both tall. (No "clear all" key: on the first real try a
+            # mis-aimed double blink picked it and wiped the text.)
             tiles = [(cell(i // COLS, i % COLS), ("letter", ch)) for i, ch in enumerate(order)]
             tiles += [(cell(0, COLS, tall=2), ("space",)), (cell(2, COLS, tall=2), ("delete",))]
             actions = [t[1] for t in tiles]

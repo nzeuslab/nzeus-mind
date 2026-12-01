@@ -138,6 +138,45 @@ Close the keyboard with its window's **X**. Words you send often are learned and
 
 **Keep the text in the keyboard window instead** (the older mode, code version): `type_hands_free.py --type-into window`. Then SEND copies the message to the clipboard and saves it in `recordings\keyboard\outbox.txt`, and `--whatsapp <number>` also sends it to that WhatsApp chat.
 
+### 8. Eye typing with a webcam (experimental, code version)
+
+Look at a letter, and a glowing dot follows your eyes. Blink twice to type it. This needs **no headband**: only a normal webcam. It's a separate test tool for now, not part of the app or the download.
+
+**Set it up once** (after the steps in [Build and test](development.md)):
+
+    .\.venv\Scripts\python.exe -m pip install -r requirements-gaze.txt
+    .\.venv\Scripts\python.exe tools\gaze_test.py --get-model
+
+The second line downloads Google's face-tracking model (about 4 MB) into `models\`.
+
+**Run it:**
+
+    .\.venv\Scripts\python.exe tools\gaze_test.py
+
+Add `--lang en` for English letters. Then:
+
+1. Sit the way you will type, with light on your face, and press **SPACE**.
+2. Look at each of the 13 dots until it's gone.
+3. Keep your eyes on the centre dot and move your head so the white circle touches the 8 marks. This teaches it your head movement.
+4. Look at 12 more dots. They measure the accuracy and fine-tune it.
+5. The keyboard: the key under the dot lights up. **Blink twice** to type it.
+
+| Key | What it does |
+|---|---|
+| **K** (first screen) | skip the dots and use the calibration it remembers |
+| **V** | 12 dots again: do this at the start of each sitting |
+| **R** | re-centre, if the dot has slid to one side |
+| **T** | practice: look at 12 highlighted keys and get a score |
+| **C** | the full calibration again (added to what it knows) |
+| **X** (first screen) | forget the calibration |
+| **ESC** | quit |
+
+**What to expect:** a webcam sees each eye as a few dozen pixels. On my setup the dot is typically 2 to 3 cm from where I look, so it lights the neighbouring key about half the time. Look a little past your letter until the right key lights, then blink. A dedicated eye tracker is several times more accurate. This is a proof of concept, not an assistive product.
+
+**What helps:** light on your face, your face filling a good part of the picture (zoom the camera if it can), and a camera that doesn't move. If it does move or you change its zoom, the old calibration is dropped by itself.
+
+**Privacy:** nothing leaves your PC and no pictures are saved. Each camera picture is turned into about 23 numbers and thrown away. The calibration and each run's numbers are kept in `recordings\gaze\` so the next start is quicker. Delete that folder any time.
+
 ### Your data
 
 Every session is recorded (brain signals, motion, your clicks and marks) in **Documents\NZEUS Mind\recordings** when you use the ready-made app, or `recordings\` when you run the code. You can delete the files any time. Turning on OSC sends live measurements to the destination you set.

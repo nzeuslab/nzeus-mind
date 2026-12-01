@@ -34,6 +34,7 @@ I tested the **Muse S Athena** on hardware. Other headsets use BrainFlow and are
 ## More
 
 - [User guide](docs/guide.md) for headsets, the keyboard, lights and OSC
+- [Eye typing with a webcam](docs/guide.md#8-eye-typing-with-a-webcam-experimental-code-version): no headband needed, experimental, runs from the source
 - [Build and test](docs/development.md) if you want to run the source
 - [Muse S Athena bench notes](docs/muse-athena.md) and [experimental tools](tools/README.md)
 
