@@ -1,3 +1,5 @@
-# Extra packages for the webcam eye-typing test (tools/gaze_test.py). Not needed for the app itself.
+# Packages for the standalone webcam keyboard (tools/gaze_test.py).
 #   .venv\Scripts\python.exe -m pip install -r requirements-gaze.txt
 mediapipe==1.2.3
+numpy
+pygame-ce==2.5.8

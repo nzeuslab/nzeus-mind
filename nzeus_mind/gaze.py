@@ -40,34 +40,64 @@ The CAMERA must not move after calibration: if it does, calibrate again.
 Nothing leaves the PC, and no pictures are saved: each frame is turned into ~25 numbers and thrown away.
 The model file (models/face_landmarker.task, from Google) is loaded from disk.
 """
+import hashlib
 import math
+import os
+import shutil
+import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
 
 import numpy as np
 
-MODEL = Path(__file__).resolve().parent.parent / "models" / "face_landmarker.task"
-# Google's face-tracking model for MediaPipe (Apache 2.0 licence). It is not stored in this project:
-# fetch_model() downloads it once (about 4 MB).
+MODEL_DIR = Path(__file__).resolve().parent.parent / "models"
+if getattr(sys, "frozen", False):
+    # The portable app can run from a read-only directory. Cache Google's model per user.
+    MODEL_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "NZEUS Eye Keyboard" / "models"
+MODEL = MODEL_DIR / "face_landmarker.task"
+MODEL_SHA256 = "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
 MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/"
              "float16/1/face_landmarker.task")
 
 
+def model_is_ready(path=MODEL):
+    try:
+        with Path(path).open("rb") as file:
+            return hashlib.file_digest(file, "sha256").hexdigest() == MODEL_SHA256
+    except FileNotFoundError:
+        return False
+
+
 def fetch_model(path=MODEL):
-    """Download the face-tracking model if it isn't there yet. Returns the path."""
+    """Cache the pinned Google model only after the complete download verifies."""
     import urllib.request
     path = Path(path)
-    if path.exists() and path.stat().st_size > 1_000_000:
+    if model_is_ready(path):
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_suffix(".part")
-    urllib.request.urlretrieve(MODEL_URL, part)
-    if part.stat().st_size < 1_000_000:                         # an error page, not the model
-        part.unlink()
-        raise OSError("the download was too small to be the model")
-    part.replace(path)
+    with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".part", delete=False) as temp:
+        part = Path(temp.name)
+    try:
+        with urllib.request.urlopen(MODEL_URL, timeout=20) as response, part.open("wb") as sink:
+            shutil.copyfileobj(response, sink)
+        if not model_is_ready(part):
+            raise OSError("The downloaded face model did not match Google's expected file. Please retry.")
+        part.replace(path)
+    finally:
+        part.unlink(missing_ok=True)
     return path
+
+
+def create_face_landmarker(mp, model_path):
+    """Open the same video-mode face tracker for the webcam and the packaged runtime check."""
+    vision = mp.tasks.vision
+    return vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(
+        base_options=mp.tasks.BaseOptions(model_asset_buffer=Path(model_path).read_bytes()),
+        running_mode=vision.RunningMode.VIDEO, num_faces=1,
+        output_face_blendshapes=True, output_facial_transformation_matrixes=True))
+
 
 # MediaPipe face-mesh point numbers (the person's own left / right)
 R_OUTER, R_INNER, R_TOP, R_BOTTOM, R_IRIS = 33, 133, 159, 145, 468
@@ -318,21 +348,13 @@ class GazeTracker:
         if cap is None:
             self.status = "no camera"
             return
-        vision = mp.tasks.vision
-
-        def tracker():
-            return vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(
-                base_options=mp.tasks.BaseOptions(model_asset_path=str(self.model)),
-                running_mode=vision.RunningMode.VIDEO, num_faces=1,
-                output_face_blendshapes=True, output_facial_transformation_matrixes=True))
-
         t0 = time.time()
         frames, tick = 0, t0
         low = None
         try:
-            with tracker() as landmarker:
+            with create_face_landmarker(mp, self.model) as landmarker:
                 if self.compare and self.mode[:2] != LOW:
-                    low = tracker()
+                    low = create_face_landmarker(mp, self.model)
                 while not self._stop.is_set():
                     ok, frame = cap.read()
                     if not ok:

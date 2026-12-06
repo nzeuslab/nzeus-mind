@@ -1,5 +1,17 @@
 # NZEUS Mind
 
+## Webcam eye keyboard
+
+اكتب بعيونك باستخدام كاميرا الكمبيوتر. طالع الحرف، ولما يضوي ارمش مرتين عشان ينكتب.
+
+**[نزّل لوحة المفاتيح لويندوز · Download the webcam keyboard for Windows x64](https://github.com/nzeuslab/nzeus-mind/releases/download/eye-keyboard-v0.1.0/NZEUS-Eye-Keyboard-v0.1.0-Windows-x64.zip)**
+
+[![Illustrated webcam beside the real Arabic keyboard, with the gaze point on ك](docs/assets/eye-keyboard-hero.webp)](https://github.com/nzeuslab/nzeus-mind/releases/tag/eye-keyboard-v0.1.0)
+
+Extract the ZIP and open **NZEUS Eye Keyboard.exe**. All you need is a Windows x64 PC and an ordinary webcam. The first launch downloads a 4 MB tracking model from Google. After that it runs offline. Press **Space** to calibrate, look at a letter and blink twice to type inside the app. [Setup and controls](docs/guide.md#8-eye-typing-with-a-webcam) · [Release notes](https://github.com/nzeuslab/nzeus-mind/releases/tag/eye-keyboard-v0.1.0)
+
+## Headband app
+
 Use a jaw clench or a head movement to control your Windows PC. I built NZEUS Mind with a Muse S Athena to try hands-free shortcuts and typing in Arabic and English. It also shows live signals and can control lights or send signals to another app.
 
 [**Download NZEUS Mind v0.1 beta for Windows**](https://github.com/nzeuslab/nzeus-mind/releases/download/v0.1-beta/NZEUS-Mind-v0.1-windows.zip) · [Project and demo](https://nzeuslab.com/projects/nzeus-mind/) · [Report a bug](https://github.com/nzeuslab/nzeus-mind/issues/new)
@@ -34,7 +46,7 @@ I tested the **Muse S Athena** on hardware. Other headsets use BrainFlow and are
 ## More
 
 - [User guide](docs/guide.md) for headsets, the keyboard, lights and OSC
-- [Eye typing with a webcam](docs/guide.md#8-eye-typing-with-a-webcam-experimental-code-version): no headband needed, experimental, runs from the source
+- [Webcam keyboard controls](docs/guide.md#8-eye-typing-with-a-webcam)
 - [Build and test](docs/development.md) if you want to run the source
 - [Muse S Athena bench notes](docs/muse-athena.md) and [experimental tools](tools/README.md)
 

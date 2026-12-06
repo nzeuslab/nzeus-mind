@@ -176,14 +176,16 @@ def main():
         except OSError as e:
             print("Could not start the screen recording (is ffmpeg installed?):", e)
     s = H / 1100
-    seg = r"C:\Windows\Fonts\segoeui.ttf"
-    segl = r"C:\Windows\Fonts\segoeuil.ttf"
-    f_s = pygame.font.Font(seg if os.path.exists(seg) else None, int(22 * s))
-    f_m = pygame.font.Font(seg if os.path.exists(seg) else None, int(30 * s))
-    f_l = pygame.font.Font(segl if os.path.exists(segl) else None, int(64 * s))
-    dubai = r"C:\Windows\Fonts\DUBAI-MEDIUM.TTF"
-    f_key = pygame.font.Font(dubai if os.path.exists(dubai) else None, int(56 * s))
-    if args.lang == "ar" and os.path.exists(dubai):
+    fonts = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "Fonts"
+    seg = fonts / "segoeui.ttf"
+    segl = fonts / "segoeuil.ttf"
+    f_s = pygame.font.Font(seg if seg.is_file() else None, int(22 * s))
+    f_m = pygame.font.Font(seg if seg.is_file() else None, int(30 * s))
+    f_l = pygame.font.Font(segl if segl.is_file() else None, int(64 * s))
+    # Dubai is optional on Windows. Segoe UI also has the Arabic glyphs we need.
+    key_font = next((p for p in (fonts / "DUBAI-MEDIUM.TTF", seg) if p.is_file()), None)
+    f_key = pygame.font.Font(key_font, int(56 * s))
+    if args.lang == "ar" and key_font:
         f_key.set_script("Arab")
         f_key.set_direction(pygame.DIRECTION_RTL)
 
@@ -252,9 +254,9 @@ def main():
     rtl = args.lang == "ar"
     order = [k for row in LAYOUTS[args.lang][:5] for k in (reversed(row) if rtl else row)]   # commonest first
     order += ["\u061f" if rtl else "("]                               # 35 letters + 1 = 4 rows of 9
-    f_big = pygame.font.Font(dubai if os.path.exists(dubai) else None, int(84 * s))
-    f_word = pygame.font.Font(dubai if os.path.exists(dubai) else None, int(42 * s))
-    if rtl and os.path.exists(dubai):
+    f_big = pygame.font.Font(key_font, int(84 * s))
+    f_word = pygame.font.Font(key_font, int(42 * s))
+    if rtl and key_font:
         for f in (f_big, f_word):
             f.set_script("Arab")
             f.set_direction(pygame.DIRECTION_RTL)

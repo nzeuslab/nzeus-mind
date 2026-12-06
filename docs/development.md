@@ -15,6 +15,17 @@ Build the .exe yourself:
 .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --distpath dist --workpath build "packaging\NZEUS Mind.spec"
 ```
 
+## Build the standalone webcam keyboard on Windows x64
+
+In a Python 3.13 virtual environment, run these commands to build the portable folder.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-gaze.txt pyinstaller
+.\.venv\Scripts\python.exe -m PyInstaller --noconfirm --distpath dist --workpath build "packaging\NZEUS Eye Keyboard.spec"
+```
+
+Zip the whole `dist\NZEUS Eye Keyboard` folder. The first launch downloads the pinned Google model into the user's local cache. To check the packaged model loader without opening a webcam, run the executable with `--get-model`, then with `--check-runtime`. The existing `--fake --max-seconds 5` option exercises the keyboard window with simulated input.
+
 ## Test with simulated input
 
 From the project root:

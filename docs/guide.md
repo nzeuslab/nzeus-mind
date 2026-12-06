@@ -138,11 +138,15 @@ Close the keyboard with its window's **X**. Words you send often are learned and
 
 **Keep the text in the keyboard window instead** (the older mode, code version): `type_hands_free.py --type-into window`. Then SEND copies the message to the clipboard and saves it in `recordings\keyboard\outbox.txt`, and `--whatsapp <number>` also sends it to that WhatsApp chat.
 
-### 8. Eye typing with a webcam (experimental, code version)
+<a id="8-eye-typing-with-a-webcam-experimental-code-version"></a>
 
-Look at a letter, and a glowing dot follows your eyes. Blink twice to type it. This needs **no headband**: only a normal webcam. It's a separate test tool for now, not part of the app or the download.
+### 8. Eye typing with a webcam
 
-**Set it up once** (after the steps in [Build and test](development.md)):
+Look at a letter and a glowing dot follows your eyes. Blink twice to type it inside the webcam keyboard. The keyboard opens in Arabic and works with an ordinary webcam.
+
+**On Windows x64**, [download the webcam keyboard ZIP](https://github.com/nzeuslab/nzeus-mind/releases/download/eye-keyboard-v0.1.0/NZEUS-Eye-Keyboard-v0.1.0-Windows-x64.zip), extract the entire folder and double-click **NZEUS Eye Keyboard.exe**. Keep the included `_internal` folder beside it. Allow the first launch to download Google's 4 MB face model. The keyboard then runs offline, without a separate Python installation. Windows may identify this beta as unsigned.
+
+**From the source**, create a Python 3.13 virtual environment as in [Build and test](development.md) and run:
 
     .\.venv\Scripts\python.exe -m pip install -r requirements-gaze.txt
     .\.venv\Scripts\python.exe tools\gaze_test.py --get-model
@@ -153,7 +157,7 @@ The second line downloads Google's face-tracking model (about 4 MB) into `models
 
     .\.venv\Scripts\python.exe tools\gaze_test.py
 
-Add `--lang en` for English letters. Then:
+Add `--lang en` for English letters or `--camera 1` to choose a second webcam. Both options also work with the Windows executable.
 
 1. Sit the way you will type, with light on your face, and press **SPACE**.
 2. Look at each of the 13 dots until it's gone.
@@ -175,7 +179,7 @@ Add `--lang en` for English letters. Then:
 
 **What helps:** light on your face, your face filling a good part of the picture (zoom the camera if it can), and a camera that doesn't move. If it does move or you change its zoom, the old calibration is dropped by itself.
 
-**Privacy:** nothing leaves your PC and no pictures are saved. Each camera picture is turned into about 23 numbers and thrown away. The calibration and each run's numbers are kept in `recordings\gaze\` so the next start is quicker. Delete that folder any time.
+The webcam images are processed on your PC. The Windows app stores calibration and session measurements under `Documents\NZEUS Mind\recordings\gaze`. The source version uses the project's `recordings\gaze` folder. The first launch downloads the model from Google and saves it under `%LOCALAPPDATA%\NZEUS Eye Keyboard\models` in the Windows app.
 
 ### Your data
 

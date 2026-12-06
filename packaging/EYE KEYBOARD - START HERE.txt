@@ -1,0 +1,22 @@
+NZEUS Eye Keyboard · Windows x64
+
+فكّ ضغط الملف بالكامل وافتح NZEUS Eye Keyboard.exe.
+أول مرة يحتاج إنترنت لتنزيل ملف تتبّع الوجه من Google. بعدها يشتغل بدون إنترنت.
+حط الكاميرا فوق الشاشة وخل الإضاءة على وجهك. اضغط Space واتبع النقاط بعينك.
+لما يضوي الحرف اللي تبيه، ارمش مرتين وينكتب. للخروج اضغط Esc.
+
+Extract the entire ZIP and open NZEUS Eye Keyboard.exe. Keep the _internal
+folder beside it. On first launch the app downloads a 4 MB face model from
+Google. After that it works offline. No headband or Python install is needed.
+
+Put the webcam above the screen, light your face, press Space and follow the
+calibration prompts. Look at a letter and blink twice when it lights up.
+The word appears inside this app. Press Esc to close. Arabic is the default.
+For an English keyboard, run "NZEUS Eye Keyboard.exe" --lang en.
+To select another webcam, run "NZEUS Eye Keyboard.exe" --camera 1.
+
+Camera images stay on this PC. Calibration and session measurements are saved
+in Documents\NZEUS Mind\recordings\gaze. The model is cached in
+%LOCALAPPDATA%\NZEUS Eye Keyboard\models.
+
+Guide and source: https://github.com/nzeuslab/nzeus-mind
