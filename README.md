@@ -2,13 +2,13 @@
 
 ## Webcam eye keyboard
 
-اكتب بعيونك باستخدام كاميرا الكمبيوتر. طالع الحرف، ولما يضوي ارمش مرتين عشان ينكتب.
+Type with your eyes using an ordinary webcam. Look at a letter and blink twice to select it.
 
-**[نزّل لوحة المفاتيح لويندوز · Download the webcam keyboard for Windows x64](https://github.com/nzeuslab/nzeus-mind/releases/download/eye-keyboard-v0.1.0/NZEUS-Eye-Keyboard-v0.1.0-Windows-x64.zip)**
+**[Download the webcam keyboard for Windows x64](https://github.com/nzeuslab/nzeus-mind/releases/download/eye-keyboard-v0.1.0/NZEUS-Eye-Keyboard-v0.1.0-Windows-x64.zip)**
 
-[![Illustrated webcam beside the real Arabic keyboard, with the gaze point on ك](docs/assets/eye-keyboard-hero.webp)](https://github.com/nzeuslab/nzeus-mind/releases/tag/eye-keyboard-v0.1.0)
+[![Illustrated webcam beside the real Arabic keyboard, with the gaze point on the letter kaf](docs/assets/eye-keyboard-hero.webp)](https://github.com/nzeuslab/nzeus-mind/releases/tag/eye-keyboard-v0.1.0)
 
-Extract the ZIP and open **NZEUS Eye Keyboard.exe**. All you need is a Windows x64 PC and an ordinary webcam. The first launch downloads a 4 MB tracking model from Google. After that it runs offline. Press **Space** to calibrate, look at a letter and blink twice to type inside the app. [Setup and controls](docs/guide.md#8-eye-typing-with-a-webcam) · [Release notes](https://github.com/nzeuslab/nzeus-mind/releases/tag/eye-keyboard-v0.1.0)
+Extract the ZIP and open **NZEUS Eye Keyboard.exe**. The first launch downloads a 4 MB tracking model from Google. After that it runs offline. Press **Space** to calibrate. Your text appears inside the app. [Setup and controls](docs/guide.md#8-eye-typing-with-a-webcam) · [Release notes](https://github.com/nzeuslab/nzeus-mind/releases/tag/eye-keyboard-v0.1.0)
 
 ## Headband app
 
